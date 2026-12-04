@@ -7,6 +7,21 @@
 
 const FName AnanseSetByCaller::ComposureDamage(TEXT("Ananse.ComposureDamage"));
 const FName AnanseSetByCaller::HealthDamage(TEXT("Ananse.HealthDamage"));
+const FName AnanseSetByCaller::WakeGain(TEXT("Ananse.WakeGain"));
+
+UAnanseGE_WakeGain::UAnanseGE_WakeGain()
+{
+	DurationPolicy = EGameplayEffectDurationType::Instant;
+
+	FSetByCallerFloat SetByCaller;
+	SetByCaller.DataName = AnanseSetByCaller::WakeGain;
+
+	FGameplayModifierInfo Mod;
+	Mod.Attribute = UAnanseAttributeSet::GetWakeAttribute();
+	Mod.ModifierOp = EGameplayModOp::Additive;
+	Mod.ModifierMagnitude = FGameplayEffectModifierMagnitude(SetByCaller);
+	Modifiers.Add(Mod);
+}
 
 UAnanseGE_HealthDamage::UAnanseGE_HealthDamage()
 {
@@ -117,6 +132,21 @@ namespace AnanseEffects
 		Spec.Data->SetDuration(Duration, true);
 		Spec.Data->DynamicGrantedTags.AddTag(Tag);
 		return Instigator->ApplyGameplayEffectSpecToTarget(*Spec.Data, Target).WasSuccessfullyApplied();
+	}
+
+	bool ApplyWakeGain(UAbilitySystemComponent* Target, float Amount)
+	{
+		if (!Target || Amount <= 0.f)
+		{
+			return false;
+		}
+		FGameplayEffectSpecHandle Spec = Target->MakeOutgoingSpec(UAnanseGE_WakeGain::StaticClass(), 1.f, Target->MakeEffectContext());
+		if (!Spec.IsValid())
+		{
+			return false;
+		}
+		Spec.Data->SetSetByCallerMagnitude(AnanseSetByCaller::WakeGain, Amount);
+		return Target->ApplyGameplayEffectSpecToSelf(*Spec.Data).WasSuccessfullyApplied();
 	}
 
 	int32 RemoveTimedTag(UAbilitySystemComponent* Target, const FGameplayTag& Tag)

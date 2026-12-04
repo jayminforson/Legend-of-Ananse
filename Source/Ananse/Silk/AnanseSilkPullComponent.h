@@ -80,9 +80,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Yank", meta=(ClampMin="0", Units="cm/s"))
 	float YankLift = 350.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Yank", meta=(ClampMin="0"))
-	float YankComposureDamage = 15.f;
-
 	/** A threaded enemy (after a perfect slip) can be yanked from this far, with no lock needed */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Yank", meta=(ClampMin="0", Units="cm"))
 	float ThreadedRange = 4000.f;

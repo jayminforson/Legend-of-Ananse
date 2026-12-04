@@ -93,6 +93,20 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input|Slip")
 	TObjectPtr<UInputAction> SlipAction;
 
+	/** Light staff attack. If empty, a default is created (Left Mouse / Gamepad X) */
+	UPROPERTY(EditAnywhere, Category="Input|Melee")
+	TObjectPtr<UInputAction> LightAttackAction;
+
+	/** Twist finisher. If empty, a default is created (V / Right Bumper) */
+	UPROPERTY(EditAnywhere, Category="Input|Twist")
+	TObjectPtr<UInputAction> TwistAction;
+
+	UPROPERTY(EditAnywhere, Category="Abilities")
+	TSubclassOf<class UGameplayAbility> LightAttackAbilityClass;
+
+	UPROPERTY(EditAnywhere, Category="Abilities")
+	TSubclassOf<class UGameplayAbility> TwistAbilityClass;
+
 	/** Slip ability granted on possession */
 	UPROPERTY(EditAnywhere, Category="Abilities")
 	TSubclassOf<class UGameplayAbility> SlipAbilityClass;
@@ -163,6 +177,8 @@ protected:
 	void RecallStaffPressed();
 	void SilkPullPressed();
 	void SlipPressed();
+	void LightAttackPressed();
+	void TwistPressed();
 
 	/** Give Ananse his abilities (server only, once) */
 	void GrantDefaultAbilities();
@@ -223,6 +239,32 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Slip")
 	bool TrySlip();
 
+	/** Light staff attack (3-hit combo). Returns false if not allowed right now */
+	UFUNCTION(BlueprintCallable, Category="Melee")
+	bool TryLightAttack();
+
+	/** Twist finisher on a nearby broken enemy. Returns false if there is none */
+	UFUNCTION(BlueprintCallable, Category="Twist")
+	bool TryTwist();
+
+	/** Enemy currently held as a Twist shield (nullptr if none) */
+	UFUNCTION(BlueprintPure, Category="Twist")
+	class AAnanseEnemyBase* GetTwistShield() const { return TwistShield.Get(); }
+
+	void SetTwistShield(class AAnanseEnemyBase* Shield);
+
+	/** If a Twist shield is held, it takes the hit and is released. Returns true if it did */
+	bool ConsumeTwistShield();
+
+	/** Melee combo bookkeeping for UAnanseGA_LightAttack */
+	int32 MeleeComboIndex = 0;
+	double LastMeleeTime = -1000.0;
+	int32 LastMeleeHits = 0;
+
+	/** What the last Twist did (for UI and tests) */
+	UPROPERTY(BlueprintReadOnly, Category="Twist")
+	uint8 LastTwistOutcome = 0;
+
 	/** Called by the slip ability when a slip begins */
 	void NotifySlipStarted();
 
@@ -233,6 +275,7 @@ public:
 private:
 
 	FVector SlipStartLocation = FVector::ZeroVector;
+	TWeakObjectPtr<class AAnanseEnemyBase> TwistShield;
 	bool bAbilitiesGranted = false;
 
 public:
