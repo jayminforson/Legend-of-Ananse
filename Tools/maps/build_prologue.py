@@ -153,7 +153,9 @@ spawn(cls("AnanseExplosivePot"), (5100, 0, 45), label="Path_Pot")
 tower(5900, 375, 500, "Puzzle_Ledge", size=450)  # ledge top at z=500, y 150..600
 box((5900, 165, 600), (450, 30, 200), "Puzzle_Parapet")
 lever = spawn(cls("AnanseSilkLever"), (5900, 500, 500), (0, 180, 0), "Puzzle_Lever")
-spawn(cls("AnanseSilkAnchor"), (5900, 280, 900), label="Puzzle_Anchor")
+# Anchor hangs high over the ledge's path-side edge so it can be seen from the path; landing on the ledge
+puzzle_anchor = spawn(cls("AnanseSilkAnchor"), (5900, 180, 1050), label="Puzzle_Anchor")
+puzzle_anchor.set_landing_offset(unreal.Vector(0, 120, -550))
 story((5550, 0, 150), (100, 600, 300), PROMPT, "",
       "The gate is shut. The lever is up on the ledge: look at the silk anchor above it and pull (F / LB) to zip up.", 9.0, "Tutorial_Puzzle")
 path_gate = gate_in_wall(6400, "Path_Gate")
@@ -202,7 +204,9 @@ story((13050, 400, 150), (100, 700, 300), PROMPT, "",
 climb = [(13450, 400, 500), (13950, 800, 1000), (14450, 400, 1500), (14950, 0, 2000)]
 for i, (x, y, top) in enumerate(climb):
     tower(x, y, top, "Climb_Tower_%d" % i)
-    spawn(cls("AnanseSilkAnchor"), (x, y, top + 400), label="Climb_Anchor_%d" % i)
+    # Anchor hangs over the tower's near (west) edge so the tower top doesn't hide it; land on the centre
+    anchor = spawn(cls("AnanseSilkAnchor"), (x - 170, y, top + 500), label="Climb_Anchor_%d" % i)
+    anchor.set_landing_offset(unreal.Vector(170, 0, -500))
 story((14950, 0, top + 150), (180, 180, 200), CARD, "Toward Nyame's sky",
       "[TODO story] Ananse climbs after his son, into the realm of the Sky God.", 5.0, "Story_End", end=True)
 

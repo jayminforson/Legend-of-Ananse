@@ -1,5 +1,6 @@
 #!/bin/sh
-# Packages a Development Mac build of the arena test map and copies the app to
+# Packages a Development Mac build: starts in the Prologue (Lvl_Prologue); the arena test map
+# is included too (console: open Lvl_SilkArena_Test) and copies the app to
 # ../Builds/Mac/Ananse.app (next to the repo, so it is never committed).
 #
 # Uses the staged app rather than BuildCookRun's -archive copy: on UE 5.7.4 the archive
@@ -13,7 +14,7 @@ OUT="$ROOT/../Builds/Mac"
 
 "$ENGINE/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
 	-project="$ROOT/Ananse.uproject" -platform=Mac -clientconfig=Development \
-	-build -cook -stage -pak -map=/Game/Ananse/Maps/Lvl_SilkArena_Test \
+	-build -cook -stage -pak -map=/Game/Ananse/Maps/Lvl_Prologue+/Game/Ananse/Maps/Lvl_SilkArena_Test \
 	-nop4 -utf8output -unattended
 
 mkdir -p "$OUT"

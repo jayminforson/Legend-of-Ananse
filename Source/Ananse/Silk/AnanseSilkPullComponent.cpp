@@ -10,6 +10,7 @@
 #include "AnanseGameplayEffects.h"
 #include "AnanseComposureTuning.h"
 #include "AnanseGameplayTags.h"
+#include "HAL/IConsoleManager.h"
 #include "AbilitySystemComponent.h"
 #include "Ananse.h"
 #include "AbilitySystemGlobals.h"
@@ -66,11 +67,29 @@ bool UAnanseSilkPullComponent::HasLineOfSight(const AActor* Target, const FVecto
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AnanseSilkLOS), false, GetOwner());
 	Params.AddIgnoredActor(Target);
 	FHitResult Hit;
-	return !GetWorld()->LineTraceSingleByChannel(Hit, GetHandLocation(), To, ECC_Visibility, Params);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, GetHandLocation(), To, ECC_Visibility, Params))
+	{
+		return true;
+	}
+	// Also fine if the camera can see it (Ananse's body or a ledge edge can hide it from the hand)
+	if (const APawn* Pawn = Cast<APawn>(GetOwner()))
+	{
+		if (AController* Controller = Pawn->GetController())
+		{
+			FVector ViewLocation;
+			FRotator ViewRotation;
+			Controller->GetPlayerViewPoint(ViewLocation, ViewRotation);
+			return !GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation, To, ECC_Visibility, Params);
+		}
+	}
+	return false;
 }
+
+static TAutoConsoleVariable<int32> CVarAnanseDebugSilk(TEXT("Ananse.DebugSilk"), 0, TEXT("1 = log why each silk anchor is or isn't a target"));
 
 AAnanseSilkAnchor* UAnanseSilkPullComponent::FindAnchorInAim() const
 {
+	const bool bDebug = CVarAnanseDebugSilk.GetValueOnGameThread() > 0;
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	if (!Pawn)
 	{
@@ -101,6 +120,16 @@ AAnanseSilkAnchor* UAnanseSilkPullComponent::FindAnchorInAim() const
 			continue;
 		}
 		const float Dot = FVector::DotProduct(ViewDir, (Loc - ViewLocation).GetSafeNormal());
+		if (bDebug)
+		{
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(AnanseSilkDebug), false, GetOwner());
+			Params.AddIgnoredActor(Anchor);
+			const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, GetHandLocation(), Loc, ECC_Visibility, Params);
+			UE_LOG(LogAnanse, Display, TEXT("SILKDEBUG %s angle %.1f (max %.1f) dist %.0f blocked by %s/%s view %s"), *Anchor->GetName(),
+				FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Dot, -1.f, 1.f))), AnchorAimHalfAngle, FVector::Dist(Pawn->GetActorLocation(), Loc),
+				bBlocked ? *GetNameSafe(Hit.GetActor()) : TEXT("-"), bBlocked ? *GetNameSafe(Hit.GetComponent()) : TEXT("-"), *ViewRotation.ToCompactString());
+		}
 		if (Dot >= CosHalf && Dot > BestDot && HasLineOfSight(Anchor, Loc))
 		{
 			BestDot = Dot;

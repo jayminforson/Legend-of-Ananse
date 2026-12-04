@@ -22,6 +22,18 @@ void AAnanseStoryTrigger::BeginPlay()
 {
 	Super::BeginPlay();
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AAnanseStoryTrigger::HandleOverlap);
+
+	// Ananse may start the level already inside (e.g. the intro card): no begin-overlap then
+	FTimerHandle InitialCheck;
+	GetWorldTimerManager().SetTimer(InitialCheck, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		TArray<AActor*> Inside;
+		Trigger->GetOverlappingActors(Inside, AAnanseCharacter::StaticClass());
+		if (Inside.Num() > 0)
+		{
+			Fire(Cast<AAnanseCharacter>(Inside[0]));
+		}
+	}), 0.5f, false);
 }
 
 void AAnanseStoryTrigger::SetExtent(const FVector& HalfExtent)
