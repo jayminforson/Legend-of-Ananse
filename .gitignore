@@ -1,0 +1,42 @@
+# Unreal Engine generated folders
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Platforms/
+.vs/
+.idea/
+.vscode/
+*.xcworkspace
+*.xcodeproj
+*.sln
+*.suo
+*.VC.db
+*.opensdf
+*.sdf
+
+# Plugin build output
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# macOS
+.DS_Store
+
+# Compiled source
+*.o
+*.dylib
+*.dll
+*.exe
+*.pdb
+
+# Third-party assets: their licences allow use in the game, not
+# redistribution as raw files, so they never go into this public repo.
+# Get them yourself from Fab, Epic or Mixamo (see README).
+Content/Fab/
+Content/Megascans/
+Content/Quixel/
+Content/GameAnimationSample/
+Content/MetaHumans/
+Content/Mixamo/
+Content/ThirdParty/
