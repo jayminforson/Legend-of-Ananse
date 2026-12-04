@@ -29,6 +29,23 @@ void AAnanseKillVolume::SetExtent(const FVector& HalfExtent)
 	Box->SetBoxExtent(HalfExtent);
 }
 
+float AAnanseKillVolume::GetTwistHazardDistance(const FVector& Location) const
+{
+	const FBox Bounds = Box->Bounds.GetBox();
+	return FMath::Sqrt(Bounds.ComputeSquaredDistanceToPoint(Location));
+}
+
+FVector AAnanseKillVolume::GetTwistThrowPoint(const FVector& From) const
+{
+	// Nearest point over the volume, pushed a little further in so the enemy clears the edge
+	const FBox Bounds = Box->Bounds.GetBox();
+	FVector Point(FMath::Clamp(From.X, Bounds.Min.X, Bounds.Max.X), FMath::Clamp(From.Y, Bounds.Min.Y, Bounds.Max.Y), From.Z);
+	FVector Inward = Bounds.GetCenter() - Point;
+	Inward.Z = 0.f;
+	const float Push = FMath::Min(150.f, Inward.Size());
+	return Point + Inward.GetSafeNormal() * Push;
+}
+
 void AAnanseKillVolume::HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	if (!HasAuthority() || !OtherActor)

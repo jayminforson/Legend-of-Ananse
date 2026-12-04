@@ -25,4 +25,13 @@ namespace AnanseGameplayTags
 	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Threaded);
 
 	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown_Slip);
+
+	/** Knocked off balance (e.g. hit by a flung enemy): can't move or attack. */
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Staggered);
+
+	/** Held by Ananse as a Twist shield. */
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Held);
+
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown_Melee);
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown_Twist);
 }

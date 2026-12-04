@@ -15,7 +15,9 @@ enum class EAnanseAttackOutcome : uint8
 	/** Target was invulnerable (slipping) */
 	Slipped,
 	/** Attack would have landed in the opening of a slip */
-	PerfectSlip
+	PerfectSlip,
+	/** Taken by the enemy Ananse holds as a Twist shield */
+	Shielded
 };
 
 DECLARE_MULTICAST_DELEGATE_FourParams(FAnanseAttackResolved, AActor* /*Attacker*/, AActor* /*Target*/, EAnanseAttackOutcome /*Outcome*/, float /*TimeDilationAfter*/);
@@ -36,9 +38,6 @@ struct ANANSE_API FAnansePerfectSlipSettings
 	/** How long the attacker stays threaded */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Perfect Slip", meta=(Units="s"))
 	float ThreadedTime = 4.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Perfect Slip")
-	float ComposureDrain = 10.f;
 };
 
 /** Shared rules for enemy attacks against Ananse: hit, slip or perfect slip */

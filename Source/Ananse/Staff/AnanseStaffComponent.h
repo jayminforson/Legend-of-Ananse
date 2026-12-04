@@ -66,17 +66,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Staff|Recall", meta=(ClampMin="0", Units="cm/s"))
 	float ReturnSpeed = 2800.f;
 
-	/** Composure removed from an enemy the staff pins */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Staff|Effects", meta=(ClampMin="0"))
-	float PinComposureDamage = 25.f;
-
 	/** Stun length when pinned (State.Pinned) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Staff|Effects", meta=(ClampMin="0", Units="s"))
 	float PinStunDuration = 1.5f;
-
-	/** Composure removed from each enemy the returning staff passes through */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Staff|Effects", meta=(ClampMin="0"))
-	float RecallComposureDamage = 10.f;
 
 	UPROPERTY(BlueprintAssignable, Category="Staff")
 	FAnanseStaffEvent OnStaffThrown;

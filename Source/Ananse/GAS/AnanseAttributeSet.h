@@ -37,6 +37,15 @@ public:
 	FGameplayAttributeData MaxComposure;
 	ATTRIBUTE_ACCESSORS_BASIC(UAnanseAttributeSet, MaxComposure)
 
+	/** Odomankoma's Wake: filled by Twists (Ananse only, for now just the meter) */
+	UPROPERTY(BlueprintReadOnly, Category="Attributes|Wake", ReplicatedUsing=OnRep_Wake)
+	FGameplayAttributeData Wake;
+	ATTRIBUTE_ACCESSORS_BASIC(UAnanseAttributeSet, Wake)
+
+	UPROPERTY(BlueprintReadOnly, Category="Attributes|Wake", ReplicatedUsing=OnRep_MaxWake)
+	FGameplayAttributeData MaxWake;
+	ATTRIBUTE_ACCESSORS_BASIC(UAnanseAttributeSet, MaxWake)
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Clamps current values before any change is applied */
@@ -61,4 +70,10 @@ protected:
 
 	UFUNCTION()
 	void OnRep_MaxComposure(const FGameplayAttributeData& OldValue);
+
+	UFUNCTION()
+	void OnRep_Wake(const FGameplayAttributeData& OldValue);
+
+	UFUNCTION()
+	void OnRep_MaxWake(const FGameplayAttributeData& OldValue);
 };

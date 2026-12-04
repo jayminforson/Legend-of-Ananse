@@ -11,6 +11,7 @@
 
 class UAbilitySystemComponent;
 class UAnanseAttributeSet;
+class AAnanseCharacter;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAnanseComposureBrokenChanged, AAnanseEnemyBase*, Enemy, bool, bBroken);
 
@@ -63,6 +64,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lock-On", meta=(Units="cm"))
 	float LockOnHeightOffset = 40.f;
 
+	// --- Twist reactions (called by Ananse's Twist on a broken enemy) ---
+
+	/** Thrown into another enemy: both lose heavy Composure on impact and the target staggers */
+	void TwistFlingInto(AAnanseEnemyBase* Target, AActor* Instigator);
+
+	/** Thrown towards a hazard point (e.g. over a pit) */
+	void TwistThrowTowards(const FVector& Point, AActor* Instigator);
+
+	/** Tied to Holder's front as a shield for Duration, absorbing one enemy attack */
+	void TwistHoldAsShield(AAnanseCharacter* Holder, float Duration);
+
+	/** Let go of a held shield. bAbsorbedHit = it took an attack for Ananse */
+	void ReleaseFromShield(bool bAbsorbedHit);
+
+	UFUNCTION(BlueprintPure, Category="Abilities")
+	bool IsHeldAsShield() const { return HeldBy.IsValid(); }
+
 	/** Fires when the enemy becomes open to a Twist, or recovers */
 	UPROPERTY(BlueprintAssignable, Category="Abilities")
 	FAnanseComposureBrokenChanged OnComposureBrokenChanged;
@@ -91,6 +109,25 @@ private:
 	void HandleComposureChanged(const FOnAttributeChangeData& Data);
 
 	void HandlePinnedTagChanged(const FGameplayTag Tag, int32 NewCount);
+
+	void HandleImmobileTagChanged(const FGameplayTag Tag, int32 NewCount);
+
+	/** Stop movement while pinned, staggered or held; walk again otherwise */
+	void UpdateMobility();
+
+	/** Composure regen and broken recovery, from UAnanseComposureTuning */
+	void TickComposureRecovery();
+
+	void HandleFlingImpact();
+
+	FTimerHandle RecoveryTimer;
+	FTimerHandle FlingTimer;
+	FTimerHandle ShieldTimer;
+	double LastComposureLossTime = -1000.0;
+	double BrokenSinceTime = 0.0;
+	TWeakObjectPtr<AAnanseEnemyBase> FlingTarget;
+	TWeakObjectPtr<AActor> FlingInstigator;
+	TWeakObjectPtr<AAnanseCharacter> HeldBy;
 
 	bool bAbilitySystemInitialized = false;
 

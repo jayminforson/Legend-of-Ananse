@@ -15,11 +15,12 @@ An Akan-inspired, third-person mythic action-adventure built in Unreal Engine 5.
 
 ## Setup
 
-1. Install Unreal Engine 5.8 and Xcode (Mac) or Visual Studio Community (Windows).
+1. Install Unreal Engine 5.7 and Xcode (Mac) or Visual Studio Community (Windows).
 2. Install Git LFS: `brew install git-lfs && git lfs install`.
-3. Clone this repo and point Git LFS at your local drive, so art never uploads to GitHub:
-   `git config lfs.url file:///Volumes/<drive>/ananse-lfs`
-4. Generate project files from `Ananse.uproject` and build.
+3. Clone this repo and point Git LFS at a local store, so art never uploads to GitHub. The store must be a bare git repository:
+   `git init --bare /Volumes/<drive>/ananse-lfs && git config lfs.url file:///Volumes/<drive>/ananse-lfs`
+4. **Setup after cloning:** run `Tools/install-hooks.sh` once. It adds a pre-commit check that stops editor-generated tokens (such as an Android File Server `SecurityToken`) being committed in `Config/*.ini`.
+5. Generate project files from `Ananse.uproject` and build.
 
 ## Cultural note
 

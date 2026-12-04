@@ -12,6 +12,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Ananse.h"
+#include "AnanseComposureTuning.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseCharacter.h"
 #include "AnanseCombat.h"
@@ -21,6 +22,7 @@
 #include "AnanseTrainingDummy.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "EngineUtils.h"
 #include "GameFramework/Controller.h"
 #include "HAL/IConsoleManager.h"
@@ -105,6 +107,15 @@ namespace AnanseSlipTest
 	{
 		GState = MakeShared<FState>();
 		GState->World = World;
+
+		// Scripted run: ignore real keyboard/mouse/gamepad input so stray presses can't interfere
+		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+		{
+			if (APlayerController* PC = Cast<APlayerController>(InputPawn->GetController()))
+			{
+				InputPawn->DisableInput(PC);
+			}
+		}
 		GState->Player = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0));
 		for (TActorIterator<AAnanseTrainingDummy> It(World); It; ++It)
 		{
@@ -182,7 +193,7 @@ namespace AnanseSlipTest
 			Check(D->GetLastAttackOutcome() == EAnanseAttackOutcome::PerfectSlip, FString::Printf(TEXT("perfect slip: outcome %s"), AnanseCombat::OutcomeName(D->GetLastAttackOutcome())));
 			Check(FMath::IsNearlyEqual(GState->DilationAtResolve, D->PerfectSlip.TimeDilation, 0.01f), FString::Printf(TEXT("perfect slip slow-mo: time dilation %.2f"), GState->DilationAtResolve));
 			Check(HasTag(D, AnanseGameplayTags::State_Threaded), TEXT("attacker has State.Threaded"));
-			Check(FMath::IsNearlyEqual(GState->SavedComposure - Comp, D->PerfectSlip.ComposureDrain, 0.1f), FString::Printf(TEXT("perfect slip Composure %.0f -> %.0f"), GState->SavedComposure, Comp));
+			Check(FMath::IsNearlyEqual(GState->SavedComposure - Comp, UAnanseComposureTuning::Get(D).PerfectSlip, 0.1f), FString::Printf(TEXT("perfect slip Composure %.0f -> %.0f"), GState->SavedComposure, Comp));
 			Check(FMath::IsNearlyEqual(Health, GState->SavedHealth, 0.1f), TEXT("perfect slip: no damage taken"));
 			Check(FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(D), 1.f, 0.01f), TEXT("time back to normal speed after the slow-mo"));
 		});
@@ -218,6 +229,14 @@ static FAutoConsoleCommandWithWorld GAnanseSlipTestCommand(
 	TEXT("Scripted play test of Slip and perfect slip against the attacking training dummy. Results in the log (SLIPTEST lines)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 	{
+		// Stop real input straight away so mouse movement while the window opens can't turn the camera
+		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+		{
+			if (APlayerController* PC = Cast<APlayerController>(InputPawn->GetController()))
+			{
+				InputPawn->DisableInput(PC);
+			}
+		}
 		FTimerHandle Handle;
 		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World)]()
 		{
