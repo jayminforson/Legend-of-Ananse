@@ -118,7 +118,11 @@ void AAnanseTrainingDummy::HandleBrokenChanged(AAnanseEnemyBase* Enemy, bool bIn
 
 void AAnanseTrainingDummy::RefreshColor()
 {
-	const FLinearColor Color = bBroken ? BrokenColor : (bPinned ? PinnedColor : (GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph ? TelegraphColor : NormalColor));
+	FLinearColor Color = bBroken ? BrokenColor : (bPinned ? PinnedColor : (GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph ? TelegraphColor : NormalColor));
+	if (IsHitFlashing())
+	{
+		Color = FLinearColor::White;
+	}
 	for (UMaterialInstanceDynamic* MID : Materials)
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);

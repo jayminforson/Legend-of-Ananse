@@ -62,6 +62,7 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void OnPinnedChanged(bool bPinned) override;
 	virtual void OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase) override;
+	virtual void OnHitFlashChanged() override { RefreshColor(); }
 
 	UFUNCTION()
 	void HandleBrokenChanged(AAnanseEnemyBase* Enemy, bool bBroken);

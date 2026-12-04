@@ -149,6 +149,10 @@ void AAnanseHungryGhost::RefreshColor()
 	{
 		Color = GhostTelegraph;
 	}
+	if (IsHitFlashing())
+	{
+		Color = FLinearColor::White;
+	}
 	for (UMaterialInstanceDynamic* MID : Materials)
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);

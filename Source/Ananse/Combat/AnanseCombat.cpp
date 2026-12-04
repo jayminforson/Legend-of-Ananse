@@ -6,6 +6,7 @@
 #include "AnanseComposureTuning.h"
 #include "AnanseGameplayTags.h"
 #include "Ananse.h"
+#include "AnanseFeedback.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/World.h"
@@ -73,6 +74,8 @@ namespace AnanseCombat
 				AnanseEffects::ApplyComposureDamage(TargetASC, AttackerASC, UAnanseComposureTuning::Get(Target).PerfectSlip);
 			}
 			StartSlowMo(Target->GetWorld(), Settings);
+			AnanseFeedback::PlaySfx(Target, AnanseFeedback::ESfx::PerfectSlip);
+			AnanseFeedback::AddNumber(Target->GetWorld(), Attacker->GetActorLocation() + FVector(0.f, 0.f, 190.f), TEXT("PERFECT SLIP"), FLinearColor(0.6f, 0.85f, 1.f), 1.3f);
 		}
 		else if (!InReach(Target->GetActorLocation()))
 		{
@@ -94,6 +97,11 @@ namespace AnanseCombat
 		{
 			AnanseEffects::ApplyHealthDamage(AttackerASC, TargetASC, Damage);
 			Outcome = EAnanseAttackOutcome::Hit;
+			AnanseFeedback::PlaySfx(Target, AnanseFeedback::ESfx::Hurt);
+			if (Ananse)
+			{
+				Ananse->AddCameraShake(6.f);
+			}
 		}
 
 		const float Dilation = UGameplayStatics::GetGlobalTimeDilation(Target);

@@ -3,6 +3,7 @@
 #include "AnanseLockOnComponent.h"
 #include "AnanseLockOnTarget.h"
 #include "EngineUtils.h"
+#include "AnanseFeedback.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
@@ -238,6 +239,10 @@ void UAnanseLockOnComponent::SetTarget(AActor* NewTarget)
 
 	LockedTarget = NewTarget;
 	TimeOutOfSight = 0.f;
+	if (NewTarget)
+	{
+		AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::LockOn, 0.6f);
+	}
 	SetComponentTickEnabled(NewTarget != nullptr);
 	OnTargetChanged.Broadcast(NewTarget, OldTarget);
 }

@@ -21,6 +21,12 @@
 #include "AnanseGA_LightAttack.h"
 #include "AnanseGA_Twist.h"
 #include "AnanseEnemyBase.h"
+#include "AnanseFeedback.h"
+#include "AnansePlayerController.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
+#include "TimerManager.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
@@ -70,6 +76,21 @@ AAnanseCharacter::AAnanseCharacter()
 	LockOnComponent = CreateDefaultSubobject<UAnanseLockOnComponent>(TEXT("LockOnComponent"));
 	StaffComponent = CreateDefaultSubobject<UAnanseStaffComponent>(TEXT("StaffComponent"));
 	SilkPullComponent = CreateDefaultSubobject<UAnanseSilkPullComponent>(TEXT("SilkPullComponent"));
+
+	// Placeholder staff carried at Ananse's right side
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StaffCylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	StaffPivot = CreateDefaultSubobject<USceneComponent>(TEXT("StaffPivot"));
+	StaffPivot->SetupAttachment(GetCapsuleComponent());
+	StaffPivot->SetRelativeLocation(FVector(15.f, 38.f, 15.f));
+	StaffPivot->SetRelativeRotation(FRotator(-25.f, 0.f, 15.f));
+	HeldStaffMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldStaffMesh"));
+	HeldStaffMesh->SetupAttachment(StaffPivot);
+	HeldStaffMesh->SetStaticMesh(StaffCylinder.Object);
+	HeldStaffMesh->SetRelativeLocation(FVector(0.f, 0.f, 45.f));
+	HeldStaffMesh->SetRelativeScale3D(FVector(0.05f, 0.05f, 1.5f));
+	HeldStaffMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeldStaffMesh->SetCastShadow(false);
+	PrimaryActorTick.bCanEverTick = true;
 
 	SlipAbilityClass = UAnanseGA_Slip::StaticClass();
 	LightAttackAbilityClass = UAnanseGA_LightAttack::StaticClass();
@@ -142,11 +163,13 @@ bool AAnanseCharacter::ConsumeTwistShield()
 
 void AAnanseCharacter::LightAttackPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT LightAttack"));
 	TryLightAttack();
 }
 
 void AAnanseCharacter::TwistPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT Twist"));
 	TryTwist();
 }
 
@@ -158,10 +181,87 @@ bool AAnanseCharacter::TrySlip()
 void AAnanseCharacter::NotifySlipStarted()
 {
 	SlipStartLocation = GetActorLocation();
+	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Slip);
+
+	// Three fading afterimages along the dodge
+	for (int32 i = 0; i < 3; ++i)
+	{
+		FTimerHandle Handle;
+		GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			GetWorld()->SpawnActor<AAnanseAfterimage>(AAnanseAfterimage::StaticClass(), GetActorLocation(), GetActorRotation(), Params);
+		}), 0.001f + i * 0.08f, false);
+	}
+}
+
+void AAnanseCharacter::PlayStaffSwing(int32 ComboStep)
+{
+	SwingTime = 0.f;
+	SwingStep = ComboStep;
+}
+
+void AAnanseCharacter::AddCameraShake(float Strength)
+{
+	if (Strength <= 0.f)
+	{
+		return;
+	}
+	ShakeStrength = FMath::Max(ShakeStrength, Strength);
+	ShakeTime = 0.35f;
+}
+
+void AAnanseCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// Held staff: hidden while thrown; swing arc on attacks
+	const bool bInHand = !StaffComponent || StaffComponent->HasStaffInHand();
+	HeldStaffMesh->SetVisibility(bInHand);
+	if (SwingTime >= 0.f)
+	{
+		const float Duration = SwingStep == 2 ? 0.26f : 0.18f;
+		SwingTime += DeltaSeconds;
+		const float A = FMath::Clamp(SwingTime / Duration, 0.f, 1.f);
+		const float Arc = FMath::Sin(A * PI);
+		// Sweep across the front; the third hit is an overhead chop
+		const FRotator Rest(-25.f, 0.f, 15.f);
+		const FRotator Swing = SwingStep == 2 ? FRotator(-25.f - 80.f * Arc, 0.f, 15.f)
+			: FRotator(-25.f - 55.f * Arc, (SwingStep == 0 ? -1.f : 1.f) * 70.f * Arc, 15.f);
+		StaffPivot->SetRelativeRotation(A >= 1.f ? Rest : Swing);
+		if (A >= 1.f)
+		{
+			SwingTime = -1.f;
+		}
+	}
+
+	// Camera shake
+	if (FollowCamera && ShakeTime > 0.f)
+	{
+		ShakeTime -= DeltaSeconds;
+		const float Fade = FMath::Clamp(ShakeTime / 0.35f, 0.f, 1.f);
+		FollowCamera->SetRelativeLocation(FVector(0.f, FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f)) * ShakeStrength * Fade);
+		if (ShakeTime <= 0.f)
+		{
+			FollowCamera->SetRelativeLocation(FVector::ZeroVector);
+			ShakeStrength = 0.f;
+		}
+	}
+}
+
+void AAnanseCharacter::ToggleHintPressed()
+{
+	UE_LOG(LogAnanse, Log, TEXT("INPUT ToggleHint"));
+	if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetController()))
+	{
+		PC->ToggleControlsHint();
+	}
 }
 
 void AAnanseCharacter::SlipPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT Slip"));
 	TrySlip();
 }
 
@@ -252,28 +352,31 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 	if (!SlipAction) { SlipAction = MakeAction(TEXT("IA_Slip_Default")); }
 	if (!LightAttackAction) { LightAttackAction = MakeAction(TEXT("IA_LightAttack_Default")); }
 	if (!TwistAction) { TwistAction = MakeAction(TEXT("IA_Twist_Default")); }
+	if (!ToggleHintAction) { ToggleHintAction = MakeAction(TEXT("IA_ToggleHint_Default")); }
 
 	if (bBuildContext)
 	{
 		LockOnMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_LockOn_Default"), RF_Transient);
-		LockOnMappingContext->MapKey(LockOnAction, EKeys::MiddleMouseButton);
-		LockOnMappingContext->MapKey(LockOnAction, EKeys::Gamepad_RightThumbstick);
-		LockOnMappingContext->MapKey(SwitchTargetLeftAction, EKeys::Q);
-		LockOnMappingContext->MapKey(SwitchTargetLeftAction, EKeys::Gamepad_DPad_Left);
-		LockOnMappingContext->MapKey(SwitchTargetRightAction, EKeys::E);
-		LockOnMappingContext->MapKey(SwitchTargetRightAction, EKeys::Gamepad_DPad_Right);
-		LockOnMappingContext->MapKey(ThrowStaffAction, EKeys::RightMouseButton);
-		LockOnMappingContext->MapKey(ThrowStaffAction, EKeys::Gamepad_RightTrigger);
-		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::R);
-		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::Gamepad_FaceButton_Top);
-		LockOnMappingContext->MapKey(SilkPullAction, EKeys::F);
-		LockOnMappingContext->MapKey(SilkPullAction, EKeys::Gamepad_LeftShoulder);
-		LockOnMappingContext->MapKey(SlipAction, EKeys::LeftAlt);
-		LockOnMappingContext->MapKey(SlipAction, EKeys::Gamepad_FaceButton_Right);
-		LockOnMappingContext->MapKey(LightAttackAction, EKeys::LeftMouseButton);
-		LockOnMappingContext->MapKey(LightAttackAction, EKeys::Gamepad_FaceButton_Left);
-		LockOnMappingContext->MapKey(TwistAction, EKeys::V);
-		LockOnMappingContext->MapKey(TwistAction, EKeys::Gamepad_RightShoulder);
+		// Controls (keyboard & mouse / PlayStation-style gamepad; UE face buttons map to
+		// Bottom = Cross, Right = Circle, Left = Square, Top = Triangle). See README "Controls".
+		UInputMappingContext* Map = LockOnMappingContext;
+		auto Keys = [Map](UInputAction* Action, std::initializer_list<FKey> InKeys)
+		{
+			for (const FKey& Key : InKeys)
+			{
+				Map->MapKey(Action, Key);
+			}
+		};
+		Keys(LightAttackAction,       { EKeys::LeftMouseButton, EKeys::J, EKeys::Gamepad_FaceButton_Left });            // Square
+		Keys(ThrowStaffAction,        { EKeys::RightMouseButton, EKeys::K, EKeys::Gamepad_RightTrigger });              // R2
+		Keys(RecallStaffAction,       { EKeys::R, EKeys::Gamepad_RightShoulder });                                     // R1
+		Keys(SilkPullAction,          { EKeys::F, EKeys::Gamepad_LeftShoulder });                                      // L1
+		Keys(SlipAction,              { EKeys::LeftAlt, EKeys::LeftShift, EKeys::Gamepad_FaceButton_Right });          // Circle
+		Keys(TwistAction,             { EKeys::V, EKeys::Gamepad_FaceButton_Top });                                    // Triangle
+		Keys(LockOnAction,            { EKeys::MiddleMouseButton, EKeys::Tab, EKeys::Gamepad_RightThumbstick, EKeys::Gamepad_LeftTrigger }); // R3 / L2
+		Keys(SwitchTargetLeftAction,  { EKeys::Q, EKeys::Gamepad_DPad_Left });
+		Keys(SwitchTargetRightAction, { EKeys::E, EKeys::Gamepad_DPad_Right });
+		Keys(ToggleHintAction,        { EKeys::H, EKeys::Gamepad_Special_Left });                                      // Share
 
 		UInputMappingContext* Context = LockOnMappingContext;
 		auto Negate = [Context](bool bX, bool bY)
@@ -318,6 +421,28 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 	}
 }
 
+TArray<TPair<FString, FKey>> AAnanseCharacter::GetButtonBindingsForTest() const
+{
+	TArray<TPair<FString, FKey>> Result;
+	if (!LockOnMappingContext)
+	{
+		return Result;
+	}
+	const TMap<const UInputAction*, FString> Names = {
+		{ LightAttackAction, TEXT("LightAttack") }, { ThrowStaffAction, TEXT("ThrowStaff") }, { RecallStaffAction, TEXT("RecallStaff") },
+		{ SilkPullAction, TEXT("SilkPull") }, { SlipAction, TEXT("Slip") }, { TwistAction, TEXT("Twist") }, { LockOnAction, TEXT("LockOn") },
+		{ SwitchTargetLeftAction, TEXT("SwitchTargetLeft") }, { SwitchTargetRightAction, TEXT("SwitchTargetRight") },
+		{ ToggleHintAction, TEXT("ToggleHint") } };
+	for (const FEnhancedActionKeyMapping& Mapping : LockOnMappingContext->GetMappings())
+	{
+		if (const FString* Name = Names.Find(Mapping.Action.Get()))
+		{
+			Result.Emplace(*Name, Mapping.Key);
+		}
+	}
+	return Result;
+}
+
 void AAnanseCharacter::AddLockOnMappingContext()
 {
 	const APlayerController* PC = Cast<APlayerController>(GetController());
@@ -345,6 +470,7 @@ void AAnanseCharacter::NotifyControllerChanged()
 
 void AAnanseCharacter::LockOnPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT LockOn"));
 	if (LockOnComponent)
 	{
 		LockOnComponent->ToggleLockOn();
@@ -353,6 +479,7 @@ void AAnanseCharacter::LockOnPressed()
 
 void AAnanseCharacter::SwitchTargetLeft()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT SwitchTargetLeft"));
 	if (LockOnComponent)
 	{
 		LockOnComponent->SwitchTarget(-1.f);
@@ -361,6 +488,7 @@ void AAnanseCharacter::SwitchTargetLeft()
 
 void AAnanseCharacter::SwitchTargetRight()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT SwitchTargetRight"));
 	if (LockOnComponent)
 	{
 		LockOnComponent->SwitchTarget(1.f);
@@ -369,6 +497,7 @@ void AAnanseCharacter::SwitchTargetRight()
 
 void AAnanseCharacter::ThrowStaffPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT ThrowStaff"));
 	if (StaffComponent)
 	{
 		StaffComponent->ThrowStaff();
@@ -377,6 +506,7 @@ void AAnanseCharacter::ThrowStaffPressed()
 
 void AAnanseCharacter::RecallStaffPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT RecallStaff"));
 	if (StaffComponent)
 	{
 		StaffComponent->RecallStaff();
@@ -385,6 +515,7 @@ void AAnanseCharacter::RecallStaffPressed()
 
 void AAnanseCharacter::SilkPullPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT SilkPull"));
 	if (SilkPullComponent)
 	{
 		SilkPullComponent->SilkPull();
@@ -437,6 +568,7 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		// Melee and Twist
 		EnhancedInputComponent->BindAction(LightAttackAction, ETriggerEvent::Started, this, &AAnanseCharacter::LightAttackPressed);
 		EnhancedInputComponent->BindAction(TwistAction, ETriggerEvent::Started, this, &AAnanseCharacter::TwistPressed);
+		EnhancedInputComponent->BindAction(ToggleHintAction, ETriggerEvent::Started, this, &AAnanseCharacter::ToggleHintPressed);
 		AddLockOnMappingContext();
 	}
 	else
