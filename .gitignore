@@ -40,3 +40,14 @@ Content/GameAnimationSample/
 Content/MetaHumans/
 Content/Mixamo/
 Content/ThirdParty/
+
+# Epic Third Person template content (licence: not for public redistribution)
+/Content/Characters/
+/Content/Input/
+/Content/LevelPrototyping/
+/Content/ThirdPerson/
+/Content/Variant_*/
+/Content/__ExternalActors__/ThirdPerson/
+/Content/__ExternalActors__/Variant_*/
+/Content/__ExternalObjects__/ThirdPerson/
+/Content/__ExternalObjects__/Variant_*/
