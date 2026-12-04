@@ -30,6 +30,7 @@ public class Ananse : ModuleRules
 			"Ananse",
 			"Ananse/GAS",
 			"Ananse/Enemies",
+			"Ananse/Camera",
 			"Ananse/Variant_Platforming",
 			"Ananse/Variant_Platforming/Animation",
 			"Ananse/Variant_Combat",
