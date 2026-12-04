@@ -9,6 +9,7 @@
 #include "AnanseLockOnComponent.h"
 #include "AnanseStaffComponent.h"
 #include "Ananse.h"
+#include "AnanseFeedback.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
 
@@ -82,6 +83,9 @@ void UAnanseGA_LightAttack::ActivateAbility(const FGameplayAbilitySpecHandle Han
 		}
 	}
 
+	Ananse->PlayStaffSwing(Step);
+	AnanseFeedback::PlaySfx(Ananse, AnanseFeedback::ESfx::Swing, Step == 2 ? 1.f : 0.7f);
+
 	const FVector Forward = Ananse->GetActorForwardVector();
 	const FVector Start = Ananse->GetActorLocation() + Forward * 40.f;
 	const FVector End = Ananse->GetActorLocation() + Forward * Reach;
@@ -102,6 +106,11 @@ void UAnanseGA_LightAttack::ActivateAbility(const FGameplayAbilitySpecHandle Han
 		Struck.Add(Enemy);
 		AnanseEffects::ApplyHealthDamage(ASC, Enemy->GetAbilitySystemComponent(), Tuning.GetMeleeHealth(Step));
 		AnanseEffects::ApplyComposureDamage(ASC, Enemy->GetAbilitySystemComponent(), Tuning.GetMeleeComposure(Step));
+		Enemy->ReactToHit(Ananse->GetActorLocation(), Step == 2 ? 450.f : 220.f);
+	}
+	if (Struck.Num() > 0)
+	{
+		AnanseFeedback::PlaySfx(Ananse, AnanseFeedback::ESfx::Hit);
 	}
 	Ananse->LastMeleeHits = Struck.Num();
 
