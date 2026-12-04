@@ -44,6 +44,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks")
 	float TwistFlingImpact = 60.f;
 
+	/** Explosive pot blast: Composure lost by enemies caught in it */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks")
+	float PotBlastComposure = 50.f;
+
+	/** Explosive pot blast: Health lost by enemies caught in it */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks")
+	float PotBlastHealthEnemy = 25.f;
+
+	/** Explosive pot blast: Health lost by Ananse if he is caught in it */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks")
+	float PotBlastHealthAnanse = 15.f;
+
 	// --- Plain hits (light Composure drain, weak Health damage) ---
 
 	/** Light staff combo: Composure per hit (1st, 2nd, 3rd) */

@@ -12,6 +12,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Ananse.h"
+#include "AnanseDevTools.h"
 #include "AnanseComposureTuning.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseGameMode.h"
@@ -269,6 +270,8 @@ static FAutoConsoleCommandWithWorld GAnanseSilkTestCommand(
 	TEXT("Scripted play test of Silk Pull (zip, enemy yank, ledge, lever) and the C++ game mode. Results in the log (SILKTEST lines)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 	{
+		// Only the test drives the game: no real input, ghosts frozen
+		AnanseDev::PrepareScriptedTest(World);
 		// Stop real input straight away so mouse movement while the window opens can't turn the camera
 		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
 		{

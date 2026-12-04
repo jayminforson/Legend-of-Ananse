@@ -4,7 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "AnanseEnemyBase.h"
-#include "AnanseCombat.h"
 #include "AnanseTrainingDummy.generated.h"
 
 class UStaticMeshComponent;
@@ -58,47 +57,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Training Dummy|Attack", meta=(ClampMin="0.5", Units="s"))
 	float AttackInterval = 2.5f;
 
-	/** Wind-up before the hit window (arm raised, body red) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Training Dummy|Attack", meta=(ClampMin="0.05", Units="s"))
-	float TelegraphTime = 0.6f;
-
-	/** How long the swing can connect */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Training Dummy|Attack", meta=(ClampMin="0.02", Units="s"))
-	float HitWindowTime = 0.2f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Training Dummy|Attack", meta=(ClampMin="0", Units="cm"))
-	float AttackReach = 260.f;
-
-	/** Half-angle in front of the dummy the swing covers */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Training Dummy|Attack", meta=(ClampMin="0", ClampMax="180", Units="deg"))
-	float AttackHalfAngle = 75.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Training Dummy|Attack", meta=(ClampMin="0"))
-	float AttackDamage = 10.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Training Dummy|Attack")
-	FAnansePerfectSlipSettings PerfectSlip;
-
-	/** Start one swing now (telegraph, then hit window). Returns false if busy, pinned or defeated */
-	UFUNCTION(BlueprintCallable, Category="Training Dummy|Attack")
-	bool PerformAttack();
-
-	UFUNCTION(BlueprintPure, Category="Training Dummy|Attack")
-	bool IsAttacking() const { return AttackPhase != EPhase::Idle; }
-
-	/** Outcome of the most recent swing */
-	UFUNCTION(BlueprintPure, Category="Training Dummy|Attack")
-	EAnanseAttackOutcome GetLastAttackOutcome() const { return LastOutcome; }
-
-	/** Is a world point inside the swing? */
-	bool IsInReach(const FVector& Point) const;
-
-	virtual void Tick(float DeltaSeconds) override;
-
 protected:
 
 	virtual void BeginPlay() override;
 	virtual void OnPinnedChanged(bool bPinned) override;
+	virtual void OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase) override;
 
 	UFUNCTION()
 	void HandleBrokenChanged(AAnanseEnemyBase* Enemy, bool bBroken);
@@ -106,16 +69,9 @@ protected:
 private:
 
 	void RefreshColor();
-	void OpenHitWindow();
-	void CloseHitWindow();
 	void ScheduledAttack();
 
-	enum class EPhase : uint8 { Idle, Telegraph, Window };
-	EPhase AttackPhase = EPhase::Idle;
-	EAnanseAttackOutcome LastOutcome = EAnanseAttackOutcome::Missed;
-	bool bResolvedThisSwing = false;
 	FTimerHandle AttackLoopTimer;
-	FTimerHandle AttackPhaseTimer;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Materials;

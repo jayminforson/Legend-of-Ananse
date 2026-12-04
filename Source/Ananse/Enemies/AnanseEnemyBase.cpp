@@ -13,6 +13,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
 
 AAnanseEnemyBase::AAnanseEnemyBase()
 {
@@ -24,6 +25,10 @@ AAnanseEnemyBase::AAnanseEnemyBase()
 
 	// Enemies without an AI controller (e.g. training dummies) still need movement for yanks and falls
 	GetCharacterMovement()->bRunPhysicsWithNoController = true;
+
+	// Tick only runs while an attack's hit window is open
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 }
 
 UAbilitySystemComponent* AAnanseEnemyBase::GetAbilitySystemComponent() const
@@ -50,6 +55,7 @@ bool AAnanseEnemyBase::CanBeLockedOn_Implementation() const
 void AAnanseEnemyBase::BeginPlay()
 {
 	Super::BeginPlay();
+	StartTransform = GetActorTransform();
 	InitAbilitySystem();
 }
 
@@ -105,6 +111,7 @@ void AAnanseEnemyBase::Defeat()
 		return;
 	}
 	ReleaseFromShield(false);
+	CancelAttack();
 	bDefeated = true;
 	GetWorldTimerManager().ClearTimer(RecoveryTimer);
 
@@ -140,6 +147,155 @@ void AAnanseEnemyBase::OnPinnedChanged(bool bPinned)
 void AAnanseEnemyBase::HandleImmobileTagChanged(const FGameplayTag Tag, int32 NewCount)
 {
 	UpdateMobility();
+	if (NewCount > 0)
+	{
+		CancelAttack();
+	}
+}
+
+bool AAnanseEnemyBase::IsImmobilised() const
+{
+	if (!AbilitySystemComponent)
+	{
+		return false;
+	}
+	FGameplayTagContainer Immobile;
+	Immobile.AddTag(AnanseGameplayTags::State_Pinned);
+	Immobile.AddTag(AnanseGameplayTags::State_Staggered);
+	Immobile.AddTag(AnanseGameplayTags::State_Held);
+	return AbilitySystemComponent->HasAnyMatchingGameplayTags(Immobile);
+}
+
+bool AAnanseEnemyBase::CanAttack() const
+{
+	return !bDefeated && !IsHeldAsShield() && !IsImmobilised() && !IsOpenToTwist() && !bBeingThrown;
+}
+
+bool AAnanseEnemyBase::IsInReach(const FVector& Point) const
+{
+	FVector To = Point - GetActorLocation();
+	if (FMath::Abs(To.Z) > 150.f)
+	{
+		return false;
+	}
+	To.Z = 0.f;
+	if (To.Size() > AttackReach)
+	{
+		return false;
+	}
+	const float CosHalf = FMath::Cos(FMath::DegreesToRadians(AttackHalfAngle));
+	return To.IsNearlyZero() || FVector::DotProduct(GetActorForwardVector(), To.GetSafeNormal()) >= CosHalf;
+}
+
+void AAnanseEnemyBase::SetAttackPhase(EAnanseEnemyAttackPhase NewPhase)
+{
+	AttackPhase = NewPhase;
+	OnAttackPhaseChanged(NewPhase);
+}
+
+bool AAnanseEnemyBase::PerformAttack()
+{
+	if (IsAttacking() || !CanAttack())
+	{
+		return false;
+	}
+
+	if (const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		FVector To = Player->GetActorLocation() - GetActorLocation();
+		To.Z = 0.f;
+		if (!To.IsNearlyZero())
+		{
+			SetActorRotation(To.Rotation());
+		}
+	}
+
+	bResolvedThisSwing = false;
+	LastOutcome = EAnanseAttackOutcome::Missed;
+	SetAttackPhase(EAnanseEnemyAttackPhase::Telegraph);
+	GetWorldTimerManager().SetTimer(AttackPhaseTimer, this, &AAnanseEnemyBase::OpenHitWindow, TelegraphTime, false);
+	return true;
+}
+
+void AAnanseEnemyBase::OpenHitWindow()
+{
+	SetAttackPhase(EAnanseEnemyAttackPhase::Window);
+	SetActorTickEnabled(true);
+	Tick(0.f); // check straight away
+	GetWorldTimerManager().SetTimer(AttackPhaseTimer, this, &AAnanseEnemyBase::CloseHitWindow, HitWindowTime, false);
+}
+
+void AAnanseEnemyBase::CloseHitWindow()
+{
+	SetActorTickEnabled(false);
+	SetAttackPhase(EAnanseEnemyAttackPhase::Idle);
+}
+
+void AAnanseEnemyBase::CancelAttack()
+{
+	if (!IsAttacking())
+	{
+		return;
+	}
+	GetWorldTimerManager().ClearTimer(AttackPhaseTimer);
+	CloseHitWindow();
+}
+
+void AAnanseEnemyBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (AttackPhase != EAnanseEnemyAttackPhase::Window || bResolvedThisSwing || bDefeated)
+	{
+		return;
+	}
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player)
+	{
+		return;
+	}
+	const EAnanseAttackOutcome Outcome = AnanseCombat::ResolveEnemyAttack(this, Player, AttackDamage,
+		[this](const FVector& Point) { return IsInReach(Point); }, PerfectSlip);
+	if (Outcome != EAnanseAttackOutcome::Missed)
+	{
+		bResolvedThisSwing = true;
+		LastOutcome = Outcome;
+	}
+}
+
+void AAnanseEnemyBase::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	bBeingThrown = false;
+}
+
+void AAnanseEnemyBase::ResetEnemy()
+{
+	ReleaseFromShield(false);
+	CancelAttack();
+	GetWorldTimerManager().ClearTimer(FlingTimer);
+	bBeingThrown = false;
+	bDefeated = false;
+
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{
+			AnanseGameplayTags::State_Pinned, AnanseGameplayTags::State_Staggered, AnanseGameplayTags::State_Threaded }));
+		AbilitySystemComponent->SetLooseGameplayTagCount(AnanseGameplayTags::State_Dead, 0, EGameplayTagReplicationState::TagOnly);
+		AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetMaxHealthAttribute()));
+		AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetComposureAttribute(), AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetMaxComposureAttribute()));
+	}
+
+	SetActorHiddenInGame(false);
+	SetActorEnableCollision(true);
+	TeleportTo(StartTransform.GetLocation(), StartTransform.Rotator());
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+
+	if (HasAuthority())
+	{
+		GetWorldTimerManager().SetTimer(RecoveryTimer, this, &AAnanseEnemyBase::TickComposureRecovery, 0.25f, true);
+	}
 }
 
 void AAnanseEnemyBase::UpdateMobility()
@@ -199,6 +355,8 @@ void AAnanseEnemyBase::TwistFlingInto(AAnanseEnemyBase* Target, AActor* Instigat
 	}
 	FlingTarget = Target;
 	FlingInstigator = Instigator;
+	CancelAttack();
+	bBeingThrown = true;
 
 	// Arc towards the target; impact is resolved when the flight time is up
 	FVector To = Target->GetActorLocation() - GetActorLocation();
@@ -234,6 +392,8 @@ void AAnanseEnemyBase::TwistThrowTowards(const FVector& Point, AActor* Instigato
 	{
 		return;
 	}
+	CancelAttack();
+	bBeingThrown = true;
 	FVector To = Point - GetActorLocation();
 	To.Z = 0.f;
 	const float Distance = To.Size();
@@ -312,6 +472,7 @@ void AAnanseEnemyBase::HandleComposureChanged(const FOnAttributeChangeData& Data
 	if (bIsBroken)
 	{
 		BrokenSinceTime = GetWorld()->GetTimeSeconds();
+		CancelAttack();
 	}
 
 	OnComposureBrokenChanged.Broadcast(this, bIsBroken);
