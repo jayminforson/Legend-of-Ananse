@@ -21,6 +21,7 @@
 #include "AnanseGA_LightAttack.h"
 #include "AnanseGA_Twist.h"
 #include "AnanseEnemyBase.h"
+#include "AnanseGameMode.h"
 #include "AnanseFeedback.h"
 #include "AnansePlayerController.h"
 #include "Components/StaticMeshComponent.h"
@@ -126,11 +127,24 @@ void AAnanseCharacter::GrantDefaultAbilities()
 		return;
 	}
 	bAbilitiesGranted = true;
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UAnanseAttributeSet::GetHealthAttribute())
+		.AddUObject(this, &AAnanseCharacter::HandleHealthChanged);
 	for (const TSubclassOf<UGameplayAbility>& AbilityClass : { SlipAbilityClass, LightAttackAbilityClass, TwistAbilityClass })
 	{
 		if (AbilityClass)
 		{
 			AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1, INDEX_NONE, this));
+		}
+	}
+}
+
+void AAnanseCharacter::HandleHealthChanged(const FOnAttributeChangeData& Data)
+{
+	if (Data.NewValue <= 0.f && Data.OldValue > 0.f)
+	{
+		if (AAnanseGameMode* GameMode = GetWorld()->GetAuthGameMode<AAnanseGameMode>())
+		{
+			GameMode->HandleAnanseDeath(this, false);
 		}
 	}
 }

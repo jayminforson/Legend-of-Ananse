@@ -5,6 +5,7 @@
 #include "AnanseCharacter.h"
 #include "AnanseEnemyBase.h"
 #include "AnanseGA_Twist.h"
+#include "AnanseGraveKeeper.h"
 #include "AnanseFeedback.h"
 #include "AnansePlayerController.h"
 #include "AnanseGameplayTags.h"
@@ -203,6 +204,47 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
+	// --- Boss bar (Grave-Keeper while it is fighting) ---
+	for (TActorIterator<AAnanseGraveKeeper> It(Ananse->GetWorld()); It; ++It)
+	{
+		if (It->bAware && !It->IsDefeated())
+		{
+			const UAbilitySystemComponent* BASC = It->GetAbilitySystemComponent();
+			const float BH = Attr(BASC, UAnanseAttributeSet::GetHealthAttribute());
+			const float BMax = FMath::Max(1.f, Attr(BASC, UAnanseAttributeSet::GetMaxHealthAttribute()));
+			const float BC = Attr(BASC, UAnanseAttributeSet::GetComposureAttribute());
+			const float BCMax = FMath::Max(1.f, Attr(BASC, UAnanseAttributeSet::GetMaxComposureAttribute()));
+			const FVector2D BossPos(ScreenSize.X * 0.5f - 260.f, 28.f);
+			Label(Out, Layer + 2, Geo, BossPos + FVector2D(0.f, -4.f), It->DisplayName.ToString(), 13, Accent);
+			Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 22.f), FVector2D(520.f, 12.f), BH / BMax, HealthColor);
+			Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 40.f), FVector2D(520.f, 6.f), BC / BCMax, It->IsOpenToTwist() ? BrokenColor : ComposureColor);
+			break;
+		}
+	}
+
+	// --- Story card and tutorial prompt ---
+	if (const AAnansePlayerController* APC = Cast<AAnansePlayerController>(PC))
+	{
+		const FString Title = APC->GetCardTitle().ToString();
+		const FString Body = APC->GetCardBody().ToString();
+		if (!Title.IsEmpty() || !Body.IsEmpty())
+		{
+			const FVector2D CardSize(720.f, 170.f);
+			const FVector2D CardPos = (ScreenSize - CardSize) * 0.5f - FVector2D(0.f, 80.f);
+			Box(Out, Layer + 6, Geo, CardPos, CardSize, FLinearColor(0.f, 0.f, 0.f, 0.75f));
+			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 22.f), Title, 22, Accent);
+			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 74.f), Body, 13, Text);
+		}
+		const FString Prompt = APC->GetPromptText().ToString();
+		if (!Prompt.IsEmpty())
+		{
+			const FVector2D PromptSize(760.f, 44.f);
+			const FVector2D PromptPos(ScreenSize.X * 0.5f - PromptSize.X * 0.5f, ScreenSize.Y - 180.f);
+			Box(Out, Layer + 6, Geo, PromptPos, PromptSize, Panel);
+			Label(Out, Layer + 7, Geo, PromptPos + FVector2D(20.f, 10.f), Prompt, 14, Text);
+		}
+	}
+
 	// --- Controls hint (bottom left; follows the last device used) ---
 	if (const AAnansePlayerController* HintPC = Cast<AAnansePlayerController>(PC))
 	{
@@ -211,9 +253,9 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		{
 			const TArray<FString> Lines = bPad
 				? TArray<FString>{ TEXT("Square  attack"), TEXT("R2 throw staff   R1 recall"), TEXT("L1 Silk Pull"), TEXT("Circle  slip"), TEXT("Triangle  Twist"),
-					TEXT("R3 / L2 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Share  hide this") }
+					TEXT("R3 / L2 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Options  pause   Share  hide this") }
 				: TArray<FString>{ TEXT("Left click / J  attack"), TEXT("Right click / K  throw staff   R  recall"), TEXT("F  Silk Pull"), TEXT("Option / Shift  slip"), TEXT("V  Twist"),
-					TEXT("Tab / middle click  lock on   Q E  switch"), TEXT("Space  jump"), TEXT("H  hide this") };
+					TEXT("Tab / middle click  lock on   Q E  switch"), TEXT("Space  jump"), TEXT("Esc / P  pause   H  hide this") };
 			const FVector2D HintPos(24.f, ScreenSize.Y - 40.f - Lines.Num() * 20.f);
 			Box(Out, Layer, Geo, HintPos - FVector2D(10.f, 10.f), FVector2D(380.f, Lines.Num() * 20.f + 20.f), Panel);
 			for (int32 i = 0; i < Lines.Num(); ++i)
@@ -239,5 +281,5 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		Label(Out, Layer + 5, Geo, FVector2D(ScreenSize.X * 0.5f - 90.f, ScreenSize.Y - 102.f), GetTwistPromptText(), 14, BrokenColor);
 	}
 
-	return Layer + 6;
+	return Layer + 8;
 }
