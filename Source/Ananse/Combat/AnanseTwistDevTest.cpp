@@ -12,6 +12,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Ananse.h"
+#include "AnanseDevTools.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseCharacter.h"
 #include "AnanseCombat.h"
@@ -263,6 +264,8 @@ static FAutoConsoleCommandWithWorld GAnanseTwistTestCommand(
 	TEXT("Scripted play test of the light combo, Composure regen and the three Twist outcomes. Results in the log (TWISTTEST lines)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 	{
+		// Only the test drives the game: no real input, ghosts frozen
+		AnanseDev::PrepareScriptedTest(World);
 		// Stop real input straight away so mouse movement while the window opens can't turn the camera
 		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
 		{

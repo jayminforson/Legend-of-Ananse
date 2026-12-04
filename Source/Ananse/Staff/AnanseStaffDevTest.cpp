@@ -12,6 +12,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Ananse.h"
+#include "AnanseDevTools.h"
 #include "AnanseComposureTuning.h"
 #include "AnanseComposureTuning.h"
 #include "AnanseAttributeSet.h"
@@ -199,6 +200,8 @@ static FAutoConsoleCommandWithWorld GAnanseStaffTestCommand(
 	TEXT("Scripted play test of lock-on, staff throw, pin, Composure and recall. Results in the log (STAFFTEST lines)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 	{
+		// Only the test drives the game: no real input, ghosts frozen
+		AnanseDev::PrepareScriptedTest(World);
 		// Stop real input straight away so mouse movement while the window opens can't turn the camera
 		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
 		{

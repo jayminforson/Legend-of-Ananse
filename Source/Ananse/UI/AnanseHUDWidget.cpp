@@ -1,0 +1,184 @@
+// Legend of Ananse
+
+#include "AnanseHUDWidget.h"
+#include "AnanseAttributeSet.h"
+#include "AnanseCharacter.h"
+#include "AnanseEnemyBase.h"
+#include "AnanseGA_Twist.h"
+#include "AnanseGameplayTags.h"
+#include "AnanseLockOnComponent.h"
+#include "AnanseLockOnTarget.h"
+#include "AnanseStaffComponent.h"
+#include "AbilitySystemComponent.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "EngineUtils.h"
+#include "Fonts/SlateFontInfo.h"
+#include "GameFramework/PlayerController.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+
+bool UAnanseHUDWidget::bShowAllComposure = false;
+
+namespace AnanseHUD
+{
+	const FLinearColor Panel(0.f, 0.f, 0.f, 0.45f);
+	const FLinearColor HealthColor(0.75f, 0.12f, 0.1f);
+	const FLinearColor WakeColor(0.45f, 0.2f, 0.85f);
+	const FLinearColor ComposureColor(0.85f, 0.85f, 0.9f);
+	const FLinearColor BrokenColor(1.f, 0.75f, 0.05f);
+	const FLinearColor Text(0.95f, 0.93f, 0.88f);
+	const FLinearColor Accent(1.f, 0.82f, 0.3f);
+
+	static const FSlateBrush* White() { return FCoreStyle::Get().GetBrush("WhiteBrush"); }
+
+	static void Box(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Pos, const FVector2D& Size, const FLinearColor& Color)
+	{
+		FSlateDrawElement::MakeBox(Out, Layer, Geo.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(Pos))), White(), ESlateDrawEffect::None, Color);
+	}
+
+	static void Label(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Pos, const FString& Str, int32 Size, const FLinearColor& Color)
+	{
+		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", Size);
+		FSlateDrawElement::MakeText(Out, Layer, Geo.ToPaintGeometry(FVector2f(600.f, Size * 2.f), FSlateLayoutTransform(FVector2f(Pos))), Str, Font, ESlateDrawEffect::None, Color);
+	}
+
+	static void Bar(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Pos, const FVector2D& Size, float Fraction, const FLinearColor& Color)
+	{
+		Box(Out, Layer, Geo, Pos - FVector2D(2.f), Size + FVector2D(4.f), FLinearColor(0.f, 0.f, 0.f, 0.6f));
+		Box(Out, Layer + 1, Geo, Pos, FVector2D(Size.X * FMath::Clamp(Fraction, 0.f, 1.f), Size.Y), Color);
+	}
+
+	static void Frame(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Center, float Half, float Thick, const FLinearColor& Color)
+	{
+		Box(Out, Layer, Geo, Center + FVector2D(-Half, -Half), FVector2D(Half * 2.f, Thick), Color);
+		Box(Out, Layer, Geo, Center + FVector2D(-Half, Half - Thick), FVector2D(Half * 2.f, Thick), Color);
+		Box(Out, Layer, Geo, Center + FVector2D(-Half, -Half), FVector2D(Thick, Half * 2.f), Color);
+		Box(Out, Layer, Geo, Center + FVector2D(Half - Thick, -Half), FVector2D(Thick, Half * 2.f), Color);
+	}
+
+	static float Attr(const UAbilitySystemComponent* ASC, const FGameplayAttribute& A)
+	{
+		return ASC ? ASC->GetNumericAttribute(A) : 0.f;
+	}
+}
+
+AAnanseCharacter* UAnanseHUDWidget::GetAnanse() const
+{
+	const APlayerController* PC = GetOwningPlayer();
+	return PC ? Cast<AAnanseCharacter>(PC->GetPawn()) : nullptr;
+}
+
+FString UAnanseHUDWidget::GetTwistPromptText() const
+{
+	const AAnanseCharacter* Ananse = GetAnanse();
+	return (Ananse && UAnanseGA_Twist::FindTwistTarget(Ananse)) ? TEXT("[V / RB]  TWIST") : FString();
+}
+
+int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	using namespace AnanseHUD;
+	int32 Layer = Super::NativePaint(Args, Geo, MyCullingRect, Out, LayerId, InWidgetStyle, bParentEnabled);
+
+	AAnanseCharacter* Ananse = GetAnanse();
+	APlayerController* PC = GetOwningPlayer();
+	if (!Ananse || !PC)
+	{
+		return Layer;
+	}
+	const UAbilitySystemComponent* ASC = Ananse->GetAbilitySystemComponent();
+	const FVector2D ScreenSize = Geo.GetLocalSize();
+
+	// --- Status panel (top left) ---
+	const FVector2D P(24.f, 24.f);
+	Box(Out, Layer, Geo, P, FVector2D(300.f, 150.f), Panel);
+	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 8.f), TEXT("ANANSE"), 13, Accent);
+
+	const float Health = Attr(ASC, UAnanseAttributeSet::GetHealthAttribute());
+	const float MaxHealth = FMath::Max(1.f, Attr(ASC, UAnanseAttributeSet::GetMaxHealthAttribute()));
+	Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 34.f), FVector2D(200.f, 12.f), Health / MaxHealth, HealthColor);
+	Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 30.f), FString::Printf(TEXT("%.0f"), Health), 10, Text);
+
+	const float Wake = Attr(ASC, UAnanseAttributeSet::GetWakeAttribute());
+	const float MaxWake = FMath::Max(1.f, Attr(ASC, UAnanseAttributeSet::GetMaxWakeAttribute()));
+	Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 58.f), FVector2D(200.f, 8.f), Wake / MaxWake, WakeColor);
+	Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 52.f), TEXT("Wake"), 9, Text);
+
+	// Slip cooldown
+	FString SlipText = TEXT("Slip: ready");
+	if (ASC)
+	{
+		const TArray<float> Remaining = ASC->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(AnanseGameplayTags::Cooldown_Slip)));
+		float Left = 0.f;
+		for (float R : Remaining) { Left = FMath::Max(Left, R); }
+		if (Left > 0.f)
+		{
+			SlipText = FString::Printf(TEXT("Slip: %.1fs"), Left);
+		}
+	}
+	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 80.f), SlipText, 11, Text);
+
+	const UAnanseStaffComponent* Staff = Ananse->GetStaffComponent();
+	const bool bStaffIn = !Staff || Staff->HasStaffInHand();
+	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 102.f), bStaffIn ? TEXT("Staff: in hand") : TEXT("Staff: thrown  [R] recall"), 11, bStaffIn ? Text : Accent);
+
+	if (Ananse->IsGodMode())
+	{
+		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 124.f), TEXT("GOD MODE"), 10, Accent);
+	}
+
+	// --- Enemy Composure bars (debug) ---
+	auto DrawComposureOver = [&](AAnanseEnemyBase* Enemy, float Width)
+	{
+		FVector2D Pos;
+		if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Enemy->GetActorLocation() + FVector(0.f, 0.f, 130.f), Pos, false))
+		{
+			return;
+		}
+		const UAbilitySystemComponent* EASC = Enemy->GetAbilitySystemComponent();
+		const float C = Attr(EASC, UAnanseAttributeSet::GetComposureAttribute());
+		const float MaxC = FMath::Max(1.f, Attr(EASC, UAnanseAttributeSet::GetMaxComposureAttribute()));
+		Bar(Out, Layer + 3, Geo, Pos - FVector2D(Width * 0.5f, 0.f), FVector2D(Width, 6.f), C / MaxC, Enemy->IsOpenToTwist() ? BrokenColor : ComposureColor);
+	};
+	if (bShowAllComposure)
+	{
+		for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
+		{
+			if (!It->IsDefeated())
+			{
+				DrawComposureOver(*It, 70.f);
+			}
+		}
+	}
+
+	// --- Lock-on marker ---
+	if (const UAnanseLockOnComponent* LockOn = Ananse->GetLockOnComponent())
+	{
+		if (AActor* Target = LockOn->GetLockedTarget())
+		{
+			FVector2D Pos;
+			if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, LockOn->GetLockedTargetLocation(), Pos, false))
+			{
+				Frame(Out, Layer + 4, Geo, Pos, 16.f, 2.f, Accent);
+			}
+			if (AAnanseEnemyBase* Enemy = Cast<AAnanseEnemyBase>(Target))
+			{
+				DrawComposureOver(Enemy, 110.f);
+			}
+		}
+	}
+
+	// --- Twist prompt ---
+	if (AAnanseEnemyBase* Broken = UAnanseGA_Twist::FindTwistTarget(Ananse))
+	{
+		FVector2D Pos;
+		if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Broken->GetActorLocation() + FVector(0.f, 0.f, 160.f), Pos, false))
+		{
+			Label(Out, Layer + 5, Geo, Pos - FVector2D(50.f, 20.f), TEXT("TWIST"), 14, BrokenColor);
+		}
+		Box(Out, Layer + 4, Geo, FVector2D(ScreenSize.X * 0.5f - 110.f, ScreenSize.Y - 110.f), FVector2D(220.f, 40.f), Panel);
+		Label(Out, Layer + 5, Geo, FVector2D(ScreenSize.X * 0.5f - 90.f, ScreenSize.Y - 102.f), GetTwistPromptText(), 14, BrokenColor);
+	}
+
+	return Layer + 6;
+}

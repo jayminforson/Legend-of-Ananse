@@ -24,6 +24,13 @@ protected:
 	UPROPERTY(EditAnywhere, Category ="Input|Input Mappings")
 	TArray<UInputMappingContext*> DefaultMappingContexts;
 
+	/** HUD widget created for the local player (C++ HUD by default) */
+	UPROPERTY(EditAnywhere, Category="UI")
+	TSubclassOf<UUserWidget> HUDWidgetClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> HUDWidget;
+
 	/** Input Mapping Contexts */
 	UPROPERTY(EditAnywhere, Category="Input|Input Mappings")
 	TArray<UInputMappingContext*> MobileExcludedMappingContexts;

@@ -7,11 +7,23 @@
 #include "InputMappingContext.h"
 #include "Blueprint/UserWidget.h"
 #include "Ananse.h"
+#include "AnanseHUDWidget.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 void AAnansePlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Ananse's HUD
+	if (IsLocalPlayerController())
+	{
+		UClass* WidgetClass = HUDWidgetClass ? HUDWidgetClass.Get() : UAnanseHUDWidget::StaticClass();
+		HUDWidget = CreateWidget<UUserWidget>(this, WidgetClass);
+		if (HUDWidget)
+		{
+			HUDWidget->AddToPlayerScreen(1);
+		}
+	}
 
 	// only spawn touch controls on local player controllers
 	if (ShouldUseTouchControls() && IsLocalPlayerController())
