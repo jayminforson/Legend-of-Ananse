@@ -207,8 +207,9 @@ for i, (x, y, top) in enumerate(climb):
     # Anchor hangs over the tower's near (west) edge so the tower top doesn't hide it; land on the centre
     anchor = spawn(cls("AnanseSilkAnchor"), (x - 170, y, top + 500), label="Climb_Anchor_%d" % i)
     anchor.set_landing_offset(unreal.Vector(170, 0, -500))
-story((14950, 0, top + 150), (180, 180, 200), CARD, "Toward Nyame's sky",
-      "[TODO story] Ananse climbs after his son, into the realm of the Sky God.", 5.0, "Story_End", end=True)
+end = story((14950, 0, top + 150), (180, 180, 200), CARD, "Toward Nyame's sky",
+      "[TODO story] Ananse climbs after his son, into the realm of the Sky God.", 5.0, "Story_End")
+end.set_editor_property("next_level", "Lvl_Act1_Tano")   # on to Act I
 
 # ---------------------------------------------------------------- safety net
 safety = spawn(cls("AnanseKillVolume"), (7000, 0, -2500), label="KillVolume_Safety")
