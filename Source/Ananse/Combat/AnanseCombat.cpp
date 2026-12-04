@@ -82,6 +82,10 @@ namespace AnanseCombat
 		{
 			Outcome = EAnanseAttackOutcome::Slipped;
 		}
+		else if (Ananse && Ananse->IsGodMode())
+		{
+			Outcome = EAnanseAttackOutcome::Slipped;
+		}
 		else if (Ananse && Ananse->ConsumeTwistShield())
 		{
 			Outcome = EAnanseAttackOutcome::Shielded;
