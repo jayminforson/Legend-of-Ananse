@@ -8,6 +8,8 @@
 #include "AnanseLockOnTarget.h"
 #include "AnanseStaffComponent.h"
 #include "AnanseGameplayEffects.h"
+#include "AnanseGameplayTags.h"
+#include "AbilitySystemComponent.h"
 #include "Ananse.h"
 #include "AbilitySystemGlobals.h"
 #include "CableComponent.h"
@@ -118,7 +120,16 @@ EAnanseSilkPullResult UAnanseSilkPullComponent::SilkPull()
 	AActor* Target = nullptr;
 
 	const UAnanseLockOnComponent* LockOn = GetOwner()->FindComponentByClass<UAnanseLockOnComponent>();
-	if (LockOn && LockOn->IsLockedOn())
+	AAnanseEnemyBase* Threaded = FindThreadedEnemy();
+	AAnanseEnemyBase* LockedEnemy = LockOn ? Cast<AAnanseEnemyBase>(LockOn->GetLockedTarget()) : nullptr;
+
+	// A thread from a perfect slip makes the pull free: no lock needed, long range
+	if (Threaded && (!LockOn || !LockOn->IsLockedOn() || LockedEnemy == Threaded))
+	{
+		Target = Threaded;
+		Result = YankEnemy(Threaded, true) ? EAnanseSilkPullResult::YankEnemy : EAnanseSilkPullResult::None;
+	}
+	else if (LockOn && LockOn->IsLockedOn())
 	{
 		Target = LockOn->GetLockedTarget();
 		if (AAnanseSilkAnchor* Anchor = Cast<AAnanseSilkAnchor>(Target))
@@ -206,7 +217,29 @@ void UAnanseSilkPullComponent::FinishZip()
 	ZipAnchor.Reset();
 }
 
-bool UAnanseSilkPullComponent::YankEnemy(AAnanseEnemyBase* Enemy)
+AAnanseEnemyBase* UAnanseSilkPullComponent::FindThreadedEnemy() const
+{
+	const AActor* Owner = GetOwner();
+	AAnanseEnemyBase* Best = nullptr;
+	float BestDist = ThreadedRange;
+	for (TActorIterator<AAnanseEnemyBase> It(GetWorld()); It; ++It)
+	{
+		const UAbilitySystemComponent* ASC = It->GetAbilitySystemComponent();
+		if (It->IsDefeated() || !ASC || !ASC->HasMatchingGameplayTag(AnanseGameplayTags::State_Threaded))
+		{
+			continue;
+		}
+		const float Dist = FVector::Dist(Owner->GetActorLocation(), It->GetActorLocation());
+		if (Dist <= BestDist)
+		{
+			BestDist = Dist;
+			Best = *It;
+		}
+	}
+	return Best;
+}
+
+bool UAnanseSilkPullComponent::YankEnemy(AAnanseEnemyBase* Enemy, bool bFree)
 {
 	AActor* Owner = GetOwner();
 	if (!Enemy || Enemy->IsDefeated())
@@ -217,9 +250,15 @@ bool UAnanseSilkPullComponent::YankEnemy(AAnanseEnemyBase* Enemy)
 	FVector ToOwner = Owner->GetActorLocation() - Enemy->GetActorLocation();
 	ToOwner.Z = 0.f;
 	const float Distance = ToOwner.Size();
-	if (Distance > YankRange || Distance <= YankStopDistance)
+	if ((!bFree && Distance > YankRange) || Distance <= YankStopDistance)
 	{
 		return false;
+	}
+
+	if (bFree)
+	{
+		// The thread is used up
+		AnanseEffects::RemoveTimedTag(Enemy->GetAbilitySystemComponent(), AnanseGameplayTags::State_Threaded);
 	}
 
 	// Travel a fixed distance towards Ananse, never closer than YankStopDistance.
@@ -238,7 +277,7 @@ bool UAnanseSilkPullComponent::YankEnemy(AAnanseEnemyBase* Enemy)
 	}
 
 	ShowLine(Enemy, FMath::Min(AirTime, LineShowTime * 2.f));
-	UE_LOG(LogAnanse, Log, TEXT("Silk yank %s %.0f cm towards %s"), *Enemy->GetName(), Travel, *Owner->GetName());
+	UE_LOG(LogAnanse, Log, TEXT("Silk yank %s %.0f cm towards %s%s"), *Enemy->GetName(), Travel, *Owner->GetName(), bFree ? TEXT(" (free: threaded)") : TEXT(""));
 	return true;
 }
 

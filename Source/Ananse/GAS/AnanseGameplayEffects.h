@@ -12,6 +12,9 @@ namespace AnanseSetByCaller
 {
 	/** SetByCaller key for UAnanseGE_ComposureDamage: amount of Composure to remove (positive number) */
 	ANANSE_API extern const FName ComposureDamage;
+
+	/** SetByCaller key for UAnanseGE_HealthDamage: amount of Health to remove (positive number) */
+	ANANSE_API extern const FName HealthDamage;
 }
 
 /** Instant: removes SetByCaller(ComposureDamage) Composure from the target */
@@ -34,6 +37,26 @@ public:
 	UAnanseGE_Pinned();
 };
 
+/** Instant: removes SetByCaller(HealthDamage) Health from the target */
+UCLASS()
+class ANANSE_API UAnanseGE_HealthDamage : public UGameplayEffect
+{
+	GENERATED_BODY()
+
+public:
+	UAnanseGE_HealthDamage();
+};
+
+/** Generic timed effect. The spec sets the duration and grants the tag (used for cooldowns and short states) */
+UCLASS()
+class ANANSE_API UAnanseGE_TimedTag : public UGameplayEffect
+{
+	GENERATED_BODY()
+
+public:
+	UAnanseGE_TimedTag();
+};
+
 /** Helpers so gameplay code can apply Ananse's core effects in one call */
 namespace AnanseEffects
 {
@@ -42,4 +65,13 @@ namespace AnanseEffects
 
 	/** Pin Target for Duration seconds (grants State.Pinned). Returns true if applied */
 	ANANSE_API bool ApplyPinned(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, float Duration);
+
+	/** Remove Health from Target. Returns true if applied */
+	ANANSE_API bool ApplyHealthDamage(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, float Amount);
+
+	/** Grant Tag on Target for Duration seconds. Returns true if applied */
+	ANANSE_API bool ApplyTimedTag(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, const FGameplayTag& Tag, float Duration);
+
+	/** Remove every active effect that grants Tag. Returns how many were removed */
+	ANANSE_API int32 RemoveTimedTag(UAbilitySystemComponent* Target, const FGameplayTag& Tag);
 }
