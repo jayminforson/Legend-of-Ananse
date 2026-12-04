@@ -9,6 +9,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/GameModeBase.h"
+#include "AnanseGameMode.h"
+#include "AnanseCharacter.h"
 
 AAnanseKillVolume::AAnanseKillVolume()
 {
@@ -60,7 +62,17 @@ void AAnanseKillVolume::HandleOverlap(UPrimitiveComponent* OverlappedComp, AActo
 		return;
 	}
 
-	// The player goes back to a start point
+	// Ananse: a fall is a death (respawn at the checkpoint)
+	if (AAnanseCharacter* Ananse = Cast<AAnanseCharacter>(OtherActor))
+	{
+		if (AAnanseGameMode* AnanseMode = GetWorld()->GetAuthGameMode<AAnanseGameMode>())
+		{
+			AnanseMode->HandleAnanseDeath(Ananse, true);
+			return;
+		}
+	}
+
+	// Other player characters go back to a start point
 	if (ACharacter* Character = Cast<ACharacter>(OtherActor))
 	{
 		AController* Controller = Character->GetController();

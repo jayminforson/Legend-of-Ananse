@@ -4,6 +4,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
+#include "AnanseEnemyBase.h"
+#include "TimerManager.h"
 
 AAnanseGate::AAnanseGate()
 {
@@ -25,6 +27,23 @@ void AAnanseGate::BeginPlay()
 {
 	Super::BeginPlay();
 	ClosedLocation = GetActorLocation();
+	if (OpenWhenDefeated.Num() > 0)
+	{
+		GetWorldTimerManager().SetTimer(EncounterTimer, this, &AAnanseGate::CheckEncounter, 0.5f, true);
+	}
+}
+
+void AAnanseGate::CheckEncounter()
+{
+	for (const TObjectPtr<AAnanseEnemyBase>& Enemy : OpenWhenDefeated)
+	{
+		if (Enemy && !Enemy->IsDefeated())
+		{
+			return;
+		}
+	}
+	GetWorldTimerManager().ClearTimer(EncounterTimer);
+	Open();
 }
 
 void AAnanseGate::Open()

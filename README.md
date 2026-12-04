@@ -15,7 +15,7 @@ An Akan-inspired, third-person mythic action-adventure built in Unreal Engine 5.
 
 ## Setup
 
-1. Install Unreal Engine 5.7 and Xcode (Mac) or Visual Studio Community (Windows).
+1. Install Unreal Engine 5.7.4 (the project stays on 5.7.4; do not upgrade) and Xcode (Mac) or Visual Studio Community (Windows).
 2. Install Git LFS: `brew install git-lfs && git lfs install`.
 3. Clone this repo and point Git LFS at a local store, so art never uploads to GitHub. The store must be a bare git repository:
    `git init --bare /Volumes/<drive>/ananse-lfs && git config lfs.url file:///Volumes/<drive>/ananse-lfs`
@@ -41,6 +41,7 @@ Keyboard & mouse, and PlayStation (DualShock 4) controller. Other gamepads use t
 | Lock on / off | Middle click, or Tab | R3 (press right stick), or L2 |
 | Switch target | Q / E | D-pad left / right |
 | Show / hide controls hint | H | Share |
+| Pause menu (resume, restart from checkpoint, VSync, quit) | Esc or P | Options |
 
 Every action gives feedback even with placeholder art: a staff swing, white hit flash and
 knockback, floating damage / Composure numbers (toggle with the console: `Ananse.ShowNumbers 0`),

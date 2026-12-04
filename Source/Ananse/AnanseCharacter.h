@@ -304,6 +304,8 @@ public:
 
 private:
 
+	void HandleHealthChanged(const struct FOnAttributeChangeData& Data);
+
 	FVector SlipStartLocation = FVector::ZeroVector;
 	float SwingTime = -1.f;
 	int32 SwingStep = 0;

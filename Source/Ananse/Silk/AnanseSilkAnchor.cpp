@@ -25,6 +25,11 @@ AAnanseSilkAnchor::AAnanseSilkAnchor()
 	LandingPoint->SetRelativeLocation(FVector(0.f, 0.f, -400.f));
 }
 
+void AAnanseSilkAnchor::SetLandingOffset(const FVector& Offset)
+{
+	LandingPoint->SetRelativeLocation(Offset);
+}
+
 FVector AAnanseSilkAnchor::GetLandingLocation() const
 {
 	return LandingPoint->GetComponentLocation();

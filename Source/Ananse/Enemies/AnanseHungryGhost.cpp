@@ -14,8 +14,6 @@
 
 namespace
 {
-	const FLinearColor GhostPale(0.78f, 0.86f, 0.95f);
-	const FLinearColor GhostTelegraph(0.75f, 0.1f, 0.35f);
 	const FLinearColor GhostBroken(1.f, 0.75f, 0.05f);
 	const FLinearColor GhostPinned(0.1f, 0.35f, 0.9f);
 	const FLinearColor GhostStunned(0.45f, 0.48f, 0.55f);
@@ -132,7 +130,7 @@ void AAnanseHungryGhost::ResetEnemy()
 void AAnanseHungryGhost::RefreshColor()
 {
 	const UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-	FLinearColor Color = GhostPale;
+	FLinearColor Color = PaleColor;
 	if (IsOpenToTwist())
 	{
 		Color = GhostBroken;
@@ -147,7 +145,7 @@ void AAnanseHungryGhost::RefreshColor()
 	}
 	else if (GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph)
 	{
-		Color = GhostTelegraph;
+		Color = TelegraphColor;
 	}
 	if (IsHitFlashing())
 	{

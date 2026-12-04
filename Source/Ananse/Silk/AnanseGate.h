@@ -43,6 +43,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category="Gate")
 	FAnanseGateEvent OnOpened;
 
+	/** Opens by itself once every enemy listed here is defeated (encounter gate) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Gate")
+	TArray<TObjectPtr<class AAnanseEnemyBase>> OpenWhenDefeated;
+
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
@@ -50,6 +54,9 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+
+	void CheckEncounter();
+	FTimerHandle EncounterTimer;
 
 	FVector ClosedLocation = FVector::ZeroVector;
 	float Alpha = 0.f;
