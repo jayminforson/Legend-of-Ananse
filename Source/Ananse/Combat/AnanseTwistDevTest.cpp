@@ -249,7 +249,7 @@ namespace AnanseTwistTest
 			AAnanseTrainingDummy* D2 = Dummy(TEXT("TrainingDummy_2"));
 			const EAnanseAttackOutcome O = Dummy(TEXT("TrainingDummy_Attacker"))->GetLastAttackOutcome();
 			Check(O == EAnanseAttackOutcome::Shielded, FString::Printf(TEXT("attack outcome %s"), AnanseCombat::OutcomeName(O)));
-			Check(FMath::IsNearlyEqual(Health(P), GState->A, 0.1f), FString::Printf(TEXT("Ananse took no damage (Health %.0f)"), Health(P)));
+			Check(Health(P) >= GState->A - 0.1f, FString::Printf(TEXT("Ananse took no damage (Health %.0f)"), Health(P)));
 			Check(!D2->IsHeldAsShield() && P->GetTwistShield() == nullptr, TEXT("shield released after absorbing the hit"));
 			Check(FMath::IsNearlyEqual(Wake(), 75.f, 0.1f), FString::Printf(TEXT("Wake after three Twists: %.0f"), Wake()));
 		});

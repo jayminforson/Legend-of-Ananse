@@ -75,8 +75,8 @@ void AAnansePlayerCharacter::ResolveAppearance()
 
 	const bool bHasMesh = MeshComp->GetSkeletalMeshAsset() != nullptr;
 
-	// Placeholder identity: Ananse is dark indigo (engine flat-colour material on every slot)
-	if (UMaterialInterface* Flat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	// Placeholder identity: Ananse is dark indigo (M_AnanseFlat: flat colour, skeletal-mesh usage on, on every slot)
+	if (UMaterialInterface* Flat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Ananse/Materials/M_AnanseFlat.M_AnanseFlat")))
 	{
 		const FLinearColor Indigo(0.12f, 0.1f, 0.38f);
 		for (int32 i = 0; bHasMesh && i < MeshComp->GetNumMaterials(); ++i)
