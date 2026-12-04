@@ -9,6 +9,7 @@
 #include "AnanseLockOnComponent.h"
 #include "AnanseTwistHazard.h"
 #include "Ananse.h"
+#include "AnanseFeedback.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -161,6 +162,8 @@ void UAnanseGA_Twist::ActivateAbility(const FGameplayAbilitySpecHandle Handle, c
 	}
 
 	AnanseEffects::ApplyWakeGain(ActorInfo->AbilitySystemComponent.Get(), Tuning.TwistWakeGain);
+	AnanseFeedback::PlaySfx(Ananse, AnanseFeedback::ESfx::Twist);
+	AnanseFeedback::AddNumber(Ananse->GetWorld(), From + FVector(0.f, 0.f, 200.f), TEXT("TWIST!"), FLinearColor(1.f, 0.82f, 0.3f), 1.5f);
 	Ananse->LastTwistOutcome = static_cast<uint8>(Outcome);
 
 	UE_LOG(LogAnanse, Log, TEXT("Twist on %s: %s"), *Broken->GetName(), *UEnum::GetValueAsString(Outcome));

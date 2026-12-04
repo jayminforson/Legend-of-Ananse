@@ -55,6 +55,13 @@ class AAnanseCharacter : public ACharacter, public IAbilitySystemInterface
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UAnanseStaffComponent> StaffComponent;
 
+	/** Placeholder staff in Ananse's hand (hidden while thrown); swings on each light attack */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<USceneComponent> StaffPivot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UStaticMeshComponent> HeldStaffMesh;
+
 	/** Zips to anchors, yanks enemies, pulls levers */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UAnanseSilkPullComponent> SilkPullComponent;
@@ -92,6 +99,10 @@ protected:
 	/** Slip (dodge). If empty, a default is created (Left Alt / Gamepad B) */
 	UPROPERTY(EditAnywhere, Category="Input|Slip")
 	TObjectPtr<UInputAction> SlipAction;
+
+	/** Show / hide the on-screen controls hint. If empty, a default is created (H / Share) */
+	UPROPERTY(EditAnywhere, Category="Input|UI")
+	TObjectPtr<UInputAction> ToggleHintAction;
 
 	/** Light staff attack. If empty, a default is created (Left Mouse / Gamepad X) */
 	UPROPERTY(EditAnywhere, Category="Input|Melee")
@@ -178,6 +189,7 @@ protected:
 	void SilkPullPressed();
 	void SlipPressed();
 	void LightAttackPressed();
+	void ToggleHintPressed();
 	void TwistPressed();
 
 	/** Give Ananse his abilities (server only, once) */
@@ -239,6 +251,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Slip")
 	bool TrySlip();
 
+	/** Swing the held staff for combo step 0, 1 or 2 (visual only) */
+	void PlayStaffSwing(int32 ComboStep);
+
+	/** Shake the camera briefly (Strength in cm) */
+	UFUNCTION(BlueprintCallable, Category="Camera")
+	void AddCameraShake(float Strength);
+
+	virtual void Tick(float DeltaSeconds) override;
+
 	/** Light staff attack (3-hit combo). Returns false if not allowed right now */
 	UFUNCTION(BlueprintCallable, Category="Melee")
 	bool TryLightAttack();
@@ -274,6 +295,9 @@ public:
 	/** Called by the slip ability when a slip begins */
 	void NotifySlipStarted();
 
+	/** Every button control in the default mapping context as (action name, key), for input self-tests */
+	TArray<TPair<FString, FKey>> GetButtonBindingsForTest() const;
+
 	/** Where the most recent slip started (used to judge perfect slips) */
 	UFUNCTION(BlueprintPure, Category="Slip")
 	FVector GetSlipStartLocation() const { return SlipStartLocation; }
@@ -281,6 +305,11 @@ public:
 private:
 
 	FVector SlipStartLocation = FVector::ZeroVector;
+	float SwingTime = -1.f;
+	int32 SwingStep = 0;
+	float ShakeTime = 0.f;
+	float ShakeStrength = 0.f;
+	FVector CameraRestLocation = FVector::ZeroVector;
 	TWeakObjectPtr<class AAnanseEnemyBase> TwistShield;
 	bool bGodMode = false;
 	bool bAbilitiesGranted = false;

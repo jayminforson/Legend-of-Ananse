@@ -6,6 +6,8 @@
 #include "AnanseGameplayEffects.h"
 #include "AnanseComposureTuning.h"
 #include "Ananse.h"
+#include "AnanseFeedback.h"
+#include "AnanseEnemyBase.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -118,6 +120,7 @@ bool UAnanseStaffComponent::ThrowStaff()
 	Staff->Launch(this, Direction, ThrowSpeed);
 
 	UE_LOG(LogAnanse, Log, TEXT("Staff thrown towards %s"), *Direction.ToCompactString());
+	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Swing);
 	OnStaffThrown.Broadcast();
 	return true;
 }
@@ -144,8 +147,13 @@ void UAnanseStaffComponent::NotifyStaffPinned(AActor* PinnedTo, bool bIsEnemy)
 			AnanseEffects::ApplyPinned(GetOwnerASC(), TargetASC, PinStunDuration);
 			AnanseEffects::ApplyComposureDamage(GetOwnerASC(), TargetASC, UAnanseComposureTuning::Get(this).StaffPin);
 		}
+		if (AAnanseEnemyBase* Enemy = Cast<AAnanseEnemyBase>(PinnedTo))
+		{
+			Enemy->ReactToHit(GetOwner()->GetActorLocation(), 0.f);
+		}
 		OnStaffHitEnemy.Broadcast(PinnedTo, false);
 	}
+	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Pin);
 	UE_LOG(LogAnanse, Log, TEXT("Staff pinned into %s (%s)"), *GetNameSafe(PinnedTo), bIsEnemy ? TEXT("enemy") : TEXT("world"));
 	OnStaffPinned.Broadcast(PinnedTo);
 }
@@ -157,6 +165,11 @@ void UAnanseStaffComponent::NotifyStaffHitOnReturn(AActor* HitActor)
 		AnanseEffects::ApplyComposureDamage(GetOwnerASC(), TargetASC, UAnanseComposureTuning::Get(this).StaffRecallPass);
 	}
 	UE_LOG(LogAnanse, Log, TEXT("Returning staff struck %s"), *GetNameSafe(HitActor));
+	if (AAnanseEnemyBase* Enemy = Cast<AAnanseEnemyBase>(HitActor))
+	{
+		Enemy->ReactToHit(HitActor->GetActorLocation() - GetOwner()->GetActorForwardVector() * 50.f, 200.f);
+	}
+	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Hit);
 	OnStaffHitEnemy.Broadcast(HitActor, true);
 }
 
