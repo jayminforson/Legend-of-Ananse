@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
 #include "AbilitySystemInterface.h"
+#include "AnanseCameraSettings.h"
 #include "AnanseCharacter.generated.h"
 
 class USpringArmComponent;
@@ -14,6 +15,8 @@ class UInputAction;
 struct FInputActionValue;
 class UAbilitySystemComponent;
 class UAnanseAttributeSet;
+class UAnanseLockOnComponent;
+class UInputMappingContext;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
 
@@ -41,7 +44,41 @@ class AAnanseCharacter : public ACharacter, public IAbilitySystemInterface
 	/** Health and Composure attributes */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Abilities", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UAnanseAttributeSet> AttributeSet;
+
+	/** Picks, switches and holds lock-on targets */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UAnanseLockOnComponent> LockOnComponent;
 	
+protected:
+
+	/** Close over-the-shoulder camera values. Used when no CameraSettings asset is set */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Camera")
+	FAnanseCameraConfig CameraConfig;
+
+	/** Optional camera preset asset; overrides CameraConfig when set */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Camera")
+	TObjectPtr<UAnanseCameraSettings> CameraSettings;
+
+	/** Toggle lock-on. If empty, a default is created (Middle Mouse / Right Stick press) */
+	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
+	TObjectPtr<UInputAction> LockOnAction;
+
+	/** Switch lock-on target left. If empty, a default is created (Q / D-pad Left) */
+	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
+	TObjectPtr<UInputAction> SwitchTargetLeftAction;
+
+	/** Switch lock-on target right. If empty, a default is created (E / D-pad Right) */
+	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
+	TObjectPtr<UInputAction> SwitchTargetRightAction;
+
+	/** Mapping context for the lock-on actions. If empty, a default is built from the keys above */
+	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
+	TObjectPtr<UInputMappingContext> LockOnMappingContext;
+
+	/** Priority the lock-on mapping context is added with */
+	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
+	int32 LockOnMappingPriority = 1;
+
 protected:
 
 	/** Jump Input Action */
@@ -76,6 +113,11 @@ protected:
 	/** Client: initialise the ability system once the player state has replicated */
 	virtual void OnRep_PlayerState() override;
 
+	virtual void BeginPlay() override;
+
+	/** Re-adds the lock-on mapping context when a new controller takes over */
+	virtual void NotifyControllerChanged() override;
+
 protected:
 
 	/** Called for movement input */
@@ -83,6 +125,27 @@ protected:
 
 	/** Called for looking input */
 	void Look(const FInputActionValue& Value);
+
+	void LockOnPressed();
+	void SwitchTargetLeft();
+	void SwitchTargetRight();
+
+	/** Strafe around the target while locked; free movement otherwise */
+	UFUNCTION()
+	void HandleLockOnTargetChanged(AActor* NewTarget, AActor* OldTarget);
+
+	/** Applies CameraSettings (or CameraConfig) to the spring arm and camera */
+	UFUNCTION(BlueprintCallable, Category="Camera")
+	void ApplyCameraConfig();
+
+	const FAnanseCameraConfig& GetActiveCameraConfig() const;
+
+private:
+
+	/** Creates default lock-on actions and mapping context for any that were not assigned */
+	void EnsureDefaultLockOnInput();
+
+	void AddLockOnMappingContext();
 
 public:
 
@@ -109,6 +172,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Abilities")
 	UAnanseAttributeSet* GetAttributeSet() const { return AttributeSet; }
+
+	UFUNCTION(BlueprintPure, Category="Lock-On")
+	UAnanseLockOnComponent* GetLockOnComponent() const { return LockOnComponent; }
 
 	/** Returns CameraBoom subobject **/
 	FORCEINLINE class USpringArmComponent* GetCameraBoom() const { return CameraBoom; }

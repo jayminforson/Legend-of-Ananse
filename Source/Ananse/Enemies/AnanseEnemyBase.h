@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
 #include "GameplayEffectTypes.h"
+#include "AnanseLockOnTarget.h"
 #include "AnanseEnemyBase.generated.h"
 
 class UAbilitySystemComponent;
@@ -20,7 +21,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAnanseComposureBrokenChanged, AAna
  *  once Composure recovers above 0.
  */
 UCLASS(abstract)
-class ANANSE_API AAnanseEnemyBase : public ACharacter, public IAbilitySystemInterface
+class ANANSE_API AAnanseEnemyBase : public ACharacter, public IAbilitySystemInterface, public IAnanseLockOnTarget
 {
 	GENERATED_BODY()
 
@@ -43,6 +44,14 @@ public:
 	/** True while Composure is broken and the enemy is open to a Twist */
 	UFUNCTION(BlueprintPure, Category="Abilities")
 	bool IsOpenToTwist() const;
+
+	//~ IAnanseLockOnTarget
+	virtual FVector GetLockOnLocation_Implementation() const override;
+	virtual bool CanBeLockedOn_Implementation() const override;
+
+	/** Height above the actor origin the lock-on aims at (roughly chest height) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lock-On", meta=(Units="cm"))
+	float LockOnHeightOffset = 40.f;
 
 	/** Fires when the enemy becomes open to a Twist, or recovers */
 	UPROPERTY(BlueprintAssignable, Category="Abilities")
