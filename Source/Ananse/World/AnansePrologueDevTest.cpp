@@ -200,6 +200,24 @@ namespace AnansePrologueTest
 			Check(Get<AAnanseGate>(TEXT("Gauntlet_Gate"))->IsOpen(), TEXT("gauntlet gate opens"));
 		});
 
+		// --- death and respawn at the last shrine; pause menu
+		Step(3.5f, []()
+		{
+			G->Player->SetGodMode(false);
+			G->Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), 0.f);
+			Check(Mode()->IsHandlingDeath() && PC()->GetCardTitle().ToString().Contains(TEXT("falls")), TEXT("death card shown at 0 Health"));
+		});
+		Step(0.2f, []()
+		{
+			const float Dist = FVector::Dist2D(G->Player->GetActorLocation(), Get<AActor>(TEXT("Shrine_Wraith"))->GetActorLocation());
+			const float Health = G->Player->GetAbilitySystemComponent()->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute());
+			Check(Dist < 400.f && Health > 99.f, FString::Printf(TEXT("respawned at the Grave-Keeper shrine (%.0f cm) with full Health"), Dist));
+			PC()->SetPauseMenuOpen(true);
+			Check(UGameplayStatics::IsGamePaused(G->World.Get()) && PC()->IsPauseMenuOpen(), TEXT("pause menu pauses the game"));
+			PC()->SetPauseMenuOpen(false);
+			Check(!UGameplayStatics::IsGamePaused(G->World.Get()), TEXT("resume unpauses"));
+		});
+
 		// --- E: herald card, the climb, the end card
 		Step(0.4f, []() { PlaceOn(Get<AActor>(TEXT("Story_Herald"))); });
 		Step(0.2f, []() { Check(Fired(TEXT("Story_Herald")) && PC()->GetCardTitle().ToString().Contains(TEXT("Ntikuma")), TEXT("herald card: Owuo's herald takes Ntikuma")); });
@@ -223,25 +241,11 @@ namespace AnansePrologueTest
 					FString::Printf(TEXT("climb: on tower %d (z %.0f)"), i + 1, G->Player->GetActorLocation().Z - 96.f));
 			});
 		}
-		Step(5.6f, []() { Check(Fired(TEXT("Story_End")), TEXT("top of the climb reached (end trigger)")); });
-		Step(0.2f, []() { Check(PC()->GetCardTitle().ToString().Contains(TEXT("End of the Prologue")), FString::Printf(TEXT("end card shown (\"%s\")"), *PC()->GetCardTitle().ToString())); });
-
-		// --- death and respawn at the last shrine; pause menu
-		Step(3.5f, []()
+		Step(0.6f, []()
 		{
-			G->Player->SetGodMode(false);
-			G->Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), 0.f);
-			Check(Mode()->IsHandlingDeath() && PC()->GetCardTitle().ToString().Contains(TEXT("falls")), TEXT("death card shown at 0 Health"));
-		});
-		Step(0.2f, []()
-		{
-			const float Dist = FVector::Dist2D(G->Player->GetActorLocation(), Get<AActor>(TEXT("Shrine_Wraith"))->GetActorLocation());
-			const float Health = G->Player->GetAbilitySystemComponent()->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute());
-			Check(Dist < 400.f && Health > 99.f, FString::Printf(TEXT("respawned at the Grave-Keeper shrine (%.0f cm) with full Health"), Dist));
-			PC()->SetPauseMenuOpen(true);
-			Check(UGameplayStatics::IsGamePaused(G->World.Get()) && PC()->IsPauseMenuOpen(), TEXT("pause menu pauses the game"));
-			PC()->SetPauseMenuOpen(false);
-			Check(!UGameplayStatics::IsGamePaused(G->World.Get()), TEXT("resume unpauses"));
+			const AAnanseStoryTrigger* End = Get<AAnanseStoryTrigger>(TEXT("Story_End"));
+			Check(End && End->HasFired(), TEXT("top of the climb reached (end trigger)"));
+			Check(End && End->NextLevel == FName(TEXT("Lvl_Act1_Tano")), TEXT("the Prologue's end card leads on to Act I (Lvl_Act1_Tano)"));
 		});
 
 		RunStep(0);
