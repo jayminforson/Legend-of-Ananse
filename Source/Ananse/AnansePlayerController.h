@@ -53,6 +53,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category="UI")
 	void ShowPrompt(const FText& Text, float Duration);
 
+	/** Big area name across the screen for a few seconds ("The Village") */
+	UFUNCTION(BlueprintCallable, Category="UI")
+	void ShowAreaBanner(const FText& AreaName);
+	FText GetAreaBanner() const { return AreaBanner; }
+	float GetAreaBannerAlpha() const;
+
+	/** The current objective, always shown at the top of the screen */
+	UFUNCTION(BlueprintCallable, Category="UI")
+	void SetObjective(const FText& Objective) { ObjectiveText = Objective; }
+	FText GetObjective() const { return ObjectiveText; }
+
 	/** What the HUD should draw right now (empty when nothing is showing) */
 	FText GetCardTitle() const { return CardTitle; }
 	FText GetCardBody() const { return CardBody; }
@@ -77,6 +88,9 @@ private:
 	FText CardBody;
 	float CardTimeLeft = 0.f;
 	FText PromptText;
+	FText ObjectiveText;
+	FText AreaBanner;
+	double AreaBannerTime = -100.0;
 	float PromptTimeLeft = 0.f;
 
 protected:

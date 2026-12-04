@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 AAnanseSilkLever::AAnanseSilkLever()
 {
@@ -35,6 +36,18 @@ AAnanseSilkLever::AAnanseSilkLever()
 	HandleMesh->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 
 	HandlePivot->SetRelativeRotation(FRotator(-35.f, 0.f, 0.f));
+}
+
+void AAnanseSilkLever::BeginPlay()
+{
+	Super::BeginPlay();
+	for (UStaticMeshComponent* M : { BaseMesh.Get(), HandleMesh.Get() })
+	{
+		if (UMaterialInstanceDynamic* MID = M->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			MID->SetVectorParameterValue(TEXT("Color"), M == HandleMesh ? FLinearColor(1.f, 0.85f, 0.05f) : FLinearColor(0.45f, 0.35f, 0.05f)); // levers are yellow
+		}
+	}
 }
 
 FVector AAnanseSilkLever::GetLockOnLocation_Implementation() const

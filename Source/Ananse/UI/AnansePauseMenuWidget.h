@@ -29,9 +29,16 @@ public:
 	/** Turn VSync on or off and save it */
 	static void SetVSync(bool bEnabled);
 
+	/** Give keyboard / gamepad focus to the first button */
+	void FocusFirstButton(APlayerController* PC);
+
 protected:
 
 	virtual void NativeOnInitialized() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+	UFUNCTION()
+	void HandleLabels();
 
 	UFUNCTION()
 	void HandleResume();
@@ -51,4 +58,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> VSyncText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> LabelsText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> FirstButton;
 };

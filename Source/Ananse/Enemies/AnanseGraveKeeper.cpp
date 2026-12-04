@@ -7,6 +7,11 @@
 #include "AbilitySystemComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "TimerManager.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 AAnanseGraveKeeper::AAnanseGraveKeeper()
 {
@@ -16,7 +21,20 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	AttackStartRange = 260.f;
 	SightRange = 1800.f;
 	RecoverTime = 0.9f;
-	PaleColor = FLinearColor(0.42f, 0.45f, 0.55f);
+	PaleColor = FLinearColor(0.06f, 0.28f, 0.14f); // dark green
+	// A grave lantern held out in front
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> LanternSphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	LanternMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LanternMesh"));
+	LanternMesh->SetupAttachment(GetCapsuleComponent());
+	LanternMesh->SetStaticMesh(LanternSphere.Object);
+	LanternMesh->SetRelativeLocation(FVector(45.f, -35.f, 20.f));
+	LanternMesh->SetRelativeScale3D(FVector(0.22f));
+	LanternMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LanternLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("LanternLight"));
+	LanternLight->SetupAttachment(LanternMesh);
+	LanternLight->SetIntensity(8000.f);
+	LanternLight->SetAttenuationRadius(900.f);
+	LanternLight->SetLightColor(FLinearColor(0.5f, 1.f, 0.4f));
 	TelegraphColor = FLinearColor(0.45f, 0.05f, 0.6f);
 	LockOnHeightOffset = 70.f;
 }
@@ -24,6 +42,10 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 void AAnanseGraveKeeper::BeginPlay()
 {
 	Super::BeginPlay();
+	if (UMaterialInstanceDynamic* MID = LanternMesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 1.f, 0.4f));
+	}
 	ApplyStats();
 }
 
