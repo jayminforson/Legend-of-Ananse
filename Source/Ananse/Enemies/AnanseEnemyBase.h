@@ -122,6 +122,12 @@ public:
 	/** Stop a swing in progress (e.g. when pinned or broken) */
 	void CancelAttack();
 
+	/** Feedback for being struck: brief white flash and a small shove away from From */
+	void ReactToHit(const FVector& From, float Knockback);
+
+	/** True for a moment after being struck (derived classes show it in their colours) */
+	bool IsHitFlashing() const;
+
 	/** Pinned, staggered or held */
 	bool IsImmobilised() const;
 
@@ -169,6 +175,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category="Abilities", meta=(DisplayName="On Pinned Changed"))
 	void BP_OnPinnedChanged(bool bPinned);
 
+	/** Visual hook: the hit flash started or ended */
+	virtual void OnHitFlashChanged() {}
+
 	/** Visual hook for attack phases (arm raise, colour) */
 	virtual void OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase) {}
 
@@ -204,6 +213,9 @@ private:
 	bool bBeingThrown = false;
 	FTimerHandle AttackPhaseTimer;
 	FTransform StartTransform;
+
+	double HitFlashUntil = 0.0;
+	FTimerHandle HitFlashTimer;
 
 	FTimerHandle RecoveryTimer;
 	FTimerHandle FlingTimer;

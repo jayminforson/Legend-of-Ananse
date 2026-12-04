@@ -40,6 +40,12 @@ Keyboard & mouse, and PlayStation (DualShock 4) controller. Other gamepads use t
 | Twist (broken enemy) | V | Triangle |
 | Lock on / off | Middle click, or Tab | R3 (press right stick), or L2 |
 | Switch target | Q / E | D-pad left / right |
+| Show / hide controls hint | H | Share |
+
+Every action gives feedback even with placeholder art: a staff swing, white hit flash and
+knockback, floating damage / Composure numbers (toggle with the console: `Ananse.ShowNumbers 0`),
+slip afterimages, "BROKEN" over broken enemies, camera shake on explosions, and simple synthesised
+sound cues (volume: `Ananse.SfxVolume 0.6`).
 
 On a MacBook trackpad there is no middle click: use Tab to lock on. The DualShock 4 works over
 Bluetooth or USB (macOS pairs it in System Settings > Bluetooth: hold Share + PS until the light flashes).
