@@ -1,0 +1,77 @@
+// Legend of Ananse
+
+#include "AnanseStoryTrigger.h"
+#include "AnanseCharacter.h"
+#include "AnansePlayerController.h"
+#include "Ananse.h"
+#include "Components/BoxComponent.h"
+#include "TimerManager.h"
+
+AAnanseStoryTrigger::AAnanseStoryTrigger()
+{
+	Trigger = CreateDefaultSubobject<UBoxComponent>(TEXT("Trigger"));
+	RootComponent = Trigger;
+	Trigger->SetBoxExtent(FVector(200.f, 600.f, 300.f));
+	Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Trigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Trigger->ShapeColor = FColor::Cyan;
+}
+
+void AAnanseStoryTrigger::BeginPlay()
+{
+	Super::BeginPlay();
+	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AAnanseStoryTrigger::HandleOverlap);
+}
+
+void AAnanseStoryTrigger::SetExtent(const FVector& HalfExtent)
+{
+	Trigger->SetBoxExtent(HalfExtent);
+}
+
+void AAnanseStoryTrigger::HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	if (AAnanseCharacter* Ananse = Cast<AAnanseCharacter>(OtherActor))
+	{
+		Fire(Ananse);
+	}
+}
+
+void AAnanseStoryTrigger::Fire(AAnanseCharacter* Ananse)
+{
+	if (bOnlyOnce && bFired)
+	{
+		return;
+	}
+	bFired = true;
+	AAnansePlayerController* PC = Ananse ? Cast<AAnansePlayerController>(Ananse->GetController()) : nullptr;
+	if (PC)
+	{
+		if (Style == EAnanseStoryStyle::Card)
+		{
+			PC->ShowTextCard(Title, Body, Duration);
+		}
+		else
+		{
+			PC->ShowPrompt(Body, Duration);
+		}
+	}
+	UE_LOG(LogAnanse, Log, TEXT("Story trigger %s: %s"), *GetName(), *(Title.IsEmpty() ? Body : Title).ToString());
+	OnTriggered.Broadcast(this);
+
+	if (bEndOfDemo && PC)
+	{
+		GetWorldTimerManager().SetTimer(EndTimer, FTimerDelegate::CreateWeakLambda(this, [WeakPC = TWeakObjectPtr<AAnansePlayerController>(PC)]()
+		{
+			if (AAnansePlayerController* P = WeakPC.Get())
+			{
+				P->ShowTextCard(NSLOCTEXT("Ananse", "EndTitle", "End of the Prologue"),
+					NSLOCTEXT("Ananse", "EndBody", "Thank you for playing this early build of The Legend of Ananse.\nPress Esc for the menu."), 0.f);
+				if (APawn* Pawn = P->GetPawn())
+				{
+					Pawn->DisableInput(P);
+				}
+			}
+		}), Duration, false);
+	}
+}

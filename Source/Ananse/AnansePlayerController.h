@@ -8,13 +8,15 @@
 
 class UInputMappingContext;
 class UUserWidget;
+class UInputAction;
+class UAnansePauseMenuWidget;
 
 /**
  *  Basic PlayerController class for a third person game
  *  Manages input mappings
  */
 UCLASS()
-class AAnansePlayerController : public APlayerController
+class ANANSE_API AAnansePlayerController : public APlayerController
 {
 	GENERATED_BODY()
 	
@@ -35,6 +37,47 @@ public:
 
 	/** The HUD widget on screen (nullptr before BeginPlay or for remote players) */
 	UUserWidget* GetHUDWidget() const { return HUDWidget; }
+
+	/** Open or close the pause menu (pauses the game) */
+	UFUNCTION(BlueprintCallable, Category="UI")
+	void SetPauseMenuOpen(bool bOpen);
+
+	UFUNCTION(BlueprintPure, Category="UI")
+	bool IsPauseMenuOpen() const;
+
+	/** Show a story text card (centre screen) for Duration seconds. 0 = until replaced */
+	UFUNCTION(BlueprintCallable, Category="UI")
+	void ShowTextCard(const FText& Title, const FText& Body, float Duration);
+
+	/** Show a tutorial prompt (lower screen) for Duration seconds */
+	UFUNCTION(BlueprintCallable, Category="UI")
+	void ShowPrompt(const FText& Text, float Duration);
+
+	/** What the HUD should draw right now (empty when nothing is showing) */
+	FText GetCardTitle() const { return CardTitle; }
+	FText GetCardBody() const { return CardBody; }
+	FText GetPromptText() const { return PromptText; }
+
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+
+	void TogglePauseMenu();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnansePauseMenuWidget> PauseMenu;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> PauseAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> MenuMappingContext;
+
+	FText CardTitle;
+	FText CardBody;
+	float CardTimeLeft = 0.f;
+	FText PromptText;
+	float PromptTimeLeft = 0.f;
 
 protected:
 

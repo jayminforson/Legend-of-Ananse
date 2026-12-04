@@ -40,6 +40,7 @@ public class Ananse : ModuleRules
 			"Ananse/Hazards",
 			"Ananse/UI",
 			"Ananse/Dev",
+			"Ananse/World",
 			"Ananse/Variant_Platforming",
 			"Ananse/Variant_Platforming/Animation",
 			"Ananse/Variant_Combat",
