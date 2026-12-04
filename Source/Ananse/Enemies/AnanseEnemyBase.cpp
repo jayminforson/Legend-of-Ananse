@@ -24,6 +24,17 @@ bool AAnanseEnemyBase::IsOpenToTwist() const
 	return AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(AnanseGameplayTags::State_Composure_Broken);
 }
 
+FVector AAnanseEnemyBase::GetLockOnLocation_Implementation() const
+{
+	return GetActorLocation() + FVector(0.f, 0.f, LockOnHeightOffset);
+}
+
+bool AAnanseEnemyBase::CanBeLockedOn_Implementation() const
+{
+	// Defeated enemies drop out of lock-on
+	return AttributeSet == nullptr || AttributeSet->GetHealth() > 0.f;
+}
+
 void AAnanseEnemyBase::BeginPlay()
 {
 	Super::BeginPlay();
