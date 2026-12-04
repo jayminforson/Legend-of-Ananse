@@ -122,6 +122,14 @@ public:
 	/** Stop a swing in progress (e.g. when pinned or broken) */
 	void CancelAttack();
 
+	/** A Twist finishes this enemy (false for elites: they take TwistDamage instead) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	bool bTwistDefeats = true;
+
+	/** Health lost to a Twist when it doesn't defeat outright */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	float TwistDamage = 100.f;
+
 	/** How much hits shove this enemy (0 = never; big elites) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
 	float KnockbackScale = 1.f;
@@ -206,6 +214,12 @@ private:
 	void TickComposureRecovery();
 
 	void HandleFlingImpact();
+
+	/** The Twist on this enemy has played out: defeat it (or hurt an elite badly) */
+	void FinishTwist();
+
+	bool bFinishTwistOnLanding = false;
+	FTimerHandle TwistFinishTimer;
 
 	void OpenHitWindow();
 	void CloseHitWindow();
