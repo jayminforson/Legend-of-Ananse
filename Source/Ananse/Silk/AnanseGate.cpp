@@ -1,0 +1,52 @@
+// Legend of Ananse
+
+#include "AnanseGate.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
+
+AAnanseGate::AAnanseGate()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+
+	// Placeholder: a 4 m wide, 4 m tall, 30 cm thick slab, origin at its base
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+	Mesh->SetStaticMesh(CubeMesh.Object);
+	Mesh->SetRelativeScale3D(FVector(0.3f, 4.f, 4.f));
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+}
+
+void AAnanseGate::BeginPlay()
+{
+	Super::BeginPlay();
+	ClosedLocation = GetActorLocation();
+}
+
+void AAnanseGate::Open()
+{
+	if (bOpen)
+	{
+		return;
+	}
+	bOpen = true;
+	Alpha = 0.f;
+	SetActorTickEnabled(true);
+	OnOpened.Broadcast(this);
+}
+
+void AAnanseGate::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	Alpha = FMath::Min(Alpha + DeltaSeconds / OpenTime, 1.f);
+	SetActorLocation(ClosedLocation + OpenOffset * FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f));
+	if (Alpha >= 1.f)
+	{
+		SetActorTickEnabled(false);
+	}
+}

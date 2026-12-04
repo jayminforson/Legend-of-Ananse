@@ -35,6 +35,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Lock-On")
 	void ClearLockOn();
 
+	/** Lock on to a specific target (must implement IAnanseLockOnTarget and be lockable). Returns false otherwise */
+	UFUNCTION(BlueprintCallable, Category="Lock-On")
+	bool LockOnTo(AActor* Target);
+
 	/** Switch to the nearest target to the right (Direction > 0) or left (Direction < 0) of the current one */
 	UFUNCTION(BlueprintCallable, Category="Lock-On")
 	bool SwitchTarget(float Direction);

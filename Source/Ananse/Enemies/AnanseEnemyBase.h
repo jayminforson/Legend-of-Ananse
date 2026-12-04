@@ -41,6 +41,16 @@ public:
 	UFUNCTION(BlueprintPure, Category="Abilities")
 	UAnanseAttributeSet* GetAttributeSet() const { return AttributeSet; }
 
+	/** Defeat this enemy: Health to 0, State.Dead, out of lock-on, collision off, hidden shortly after */
+	UFUNCTION(BlueprintCallable, Category="Abilities")
+	virtual void Defeat();
+
+	UFUNCTION(BlueprintPure, Category="Abilities")
+	bool IsDefeated() const { return bDefeated; }
+
+	UPROPERTY(BlueprintAssignable, Category="Abilities")
+	FAnanseComposureBrokenChanged OnDefeated;
+
 	/** True while Composure is broken and the enemy is open to a Twist */
 	UFUNCTION(BlueprintPure, Category="Abilities")
 	bool IsOpenToTwist() const;
@@ -83,4 +93,8 @@ private:
 	void HandlePinnedTagChanged(const FGameplayTag Tag, int32 NewCount);
 
 	bool bAbilitySystemInitialized = false;
+
+	bool bDefeated = false;
+
+	void HandleHealthChanged(const FOnAttributeChangeData& Data);
 };

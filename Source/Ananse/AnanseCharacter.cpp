@@ -15,6 +15,8 @@
 #include "AnanseAttributeSet.h"
 #include "AnanseLockOnComponent.h"
 #include "AnanseStaffComponent.h"
+#include "AnanseSilkPullComponent.h"
+#include "InputModifiers.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
@@ -63,6 +65,7 @@ AAnanseCharacter::AAnanseCharacter()
 
 	LockOnComponent = CreateDefaultSubobject<UAnanseLockOnComponent>(TEXT("LockOnComponent"));
 	StaffComponent = CreateDefaultSubobject<UAnanseStaffComponent>(TEXT("StaffComponent"));
+	SilkPullComponent = CreateDefaultSubobject<UAnanseSilkPullComponent>(TEXT("SilkPullComponent"));
 
 	// Close over-the-shoulder framing (re-applied in BeginPlay so Blueprint/asset values win)
 	ApplyCameraConfig();
@@ -144,20 +147,32 @@ void AAnanseCharacter::ApplyCameraConfig()
 
 void AAnanseCharacter::EnsureDefaultLockOnInput()
 {
-	auto MakeAction = [this](const TCHAR* Name)
+	auto MakeAction = [this](const TCHAR* Name, EInputActionValueType Type = EInputActionValueType::Boolean)
 	{
 		UInputAction* Action = NewObject<UInputAction>(this, Name, RF_Transient);
-		Action->ValueType = EInputActionValueType::Boolean;
+		Action->ValueType = Type;
 		return Action;
 	};
 
 	const bool bBuildContext = (LockOnMappingContext == nullptr);
+
+	// Core controls: normally assigned by a character Blueprint. Create C++ defaults when missing
+	// so a Blueprint-free Ananse (AAnansePlayerCharacter) is fully playable.
+	const bool bMakeJump = (JumpAction == nullptr);
+	const bool bMakeMove = (MoveAction == nullptr);
+	const bool bMakeLook = (LookAction == nullptr);
+	const bool bMakeMouseLook = (MouseLookAction == nullptr);
+	if (bMakeJump) { JumpAction = MakeAction(TEXT("IA_Jump_Default")); }
+	if (bMakeMove) { MoveAction = MakeAction(TEXT("IA_Move_Default"), EInputActionValueType::Axis2D); }
+	if (bMakeLook) { LookAction = MakeAction(TEXT("IA_Look_Default"), EInputActionValueType::Axis2D); }
+	if (bMakeMouseLook) { MouseLookAction = MakeAction(TEXT("IA_MouseLook_Default"), EInputActionValueType::Axis2D); }
 
 	if (!LockOnAction) { LockOnAction = MakeAction(TEXT("IA_LockOn_Default")); }
 	if (!SwitchTargetLeftAction) { SwitchTargetLeftAction = MakeAction(TEXT("IA_SwitchTargetLeft_Default")); }
 	if (!SwitchTargetRightAction) { SwitchTargetRightAction = MakeAction(TEXT("IA_SwitchTargetRight_Default")); }
 	if (!ThrowStaffAction) { ThrowStaffAction = MakeAction(TEXT("IA_ThrowStaff_Default")); }
 	if (!RecallStaffAction) { RecallStaffAction = MakeAction(TEXT("IA_RecallStaff_Default")); }
+	if (!SilkPullAction) { SilkPullAction = MakeAction(TEXT("IA_SilkPull_Default")); }
 
 	if (bBuildContext)
 	{
@@ -172,6 +187,49 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 		LockOnMappingContext->MapKey(ThrowStaffAction, EKeys::Gamepad_RightTrigger);
 		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::R);
 		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::Gamepad_FaceButton_Top);
+		LockOnMappingContext->MapKey(SilkPullAction, EKeys::F);
+		LockOnMappingContext->MapKey(SilkPullAction, EKeys::Gamepad_LeftShoulder);
+
+		UInputMappingContext* Context = LockOnMappingContext;
+		auto Negate = [Context](bool bX, bool bY)
+		{
+			UInputModifierNegate* Mod = NewObject<UInputModifierNegate>(Context);
+			Mod->bX = bX;
+			Mod->bY = bY;
+			Mod->bZ = false;
+			return Mod;
+		};
+		auto Swizzle = [Context]()
+		{
+			UInputModifierSwizzleAxis* Mod = NewObject<UInputModifierSwizzleAxis>(Context);
+			Mod->Order = EInputAxisSwizzle::YXZ;
+			return Mod;
+		};
+
+		if (bMakeJump)
+		{
+			Context->MapKey(JumpAction, EKeys::SpaceBar);
+			Context->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
+		}
+		if (bMakeMove)
+		{
+			// Move is (X = right, Y = forward)
+			Context->MapKey(MoveAction, EKeys::W).Modifiers.Add(Swizzle());
+			FEnhancedActionKeyMapping& Back = Context->MapKey(MoveAction, EKeys::S);
+			Back.Modifiers.Add(Swizzle());
+			Back.Modifiers.Add(Negate(true, true));
+			Context->MapKey(MoveAction, EKeys::D);
+			Context->MapKey(MoveAction, EKeys::A).Modifiers.Add(Negate(true, false));
+			Context->MapKey(MoveAction, EKeys::Gamepad_Left2D);
+		}
+		if (bMakeLook)
+		{
+			Context->MapKey(LookAction, EKeys::Gamepad_Right2D).Modifiers.Add(Negate(false, true));
+		}
+		if (bMakeMouseLook)
+		{
+			Context->MapKey(MouseLookAction, EKeys::Mouse2D).Modifiers.Add(Negate(false, true));
+		}
 	}
 }
 
@@ -240,6 +298,14 @@ void AAnanseCharacter::RecallStaffPressed()
 	}
 }
 
+void AAnanseCharacter::SilkPullPressed()
+{
+	if (SilkPullComponent)
+	{
+		SilkPullComponent->SilkPull();
+	}
+}
+
 void AAnanseCharacter::HandleLockOnTargetChanged(AActor* NewTarget, AActor* OldTarget)
 {
 	const bool bLocked = (NewTarget != nullptr);
@@ -253,6 +319,9 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 {
 	// Set up action bindings
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent)) {
+
+		// Make sure every action exists (C++ defaults fill in anything a Blueprint didn't assign)
+		EnsureDefaultLockOnInput();
 		
 		// Jumping
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
@@ -266,7 +335,6 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AAnanseCharacter::Look);
 
 		// Lock-on
-		EnsureDefaultLockOnInput();
 		EnhancedInputComponent->BindAction(LockOnAction, ETriggerEvent::Started, this, &AAnanseCharacter::LockOnPressed);
 		EnhancedInputComponent->BindAction(SwitchTargetLeftAction, ETriggerEvent::Started, this, &AAnanseCharacter::SwitchTargetLeft);
 		EnhancedInputComponent->BindAction(SwitchTargetRightAction, ETriggerEvent::Started, this, &AAnanseCharacter::SwitchTargetRight);
@@ -274,6 +342,9 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		// Staff
 		EnhancedInputComponent->BindAction(ThrowStaffAction, ETriggerEvent::Started, this, &AAnanseCharacter::ThrowStaffPressed);
 		EnhancedInputComponent->BindAction(RecallStaffAction, ETriggerEvent::Started, this, &AAnanseCharacter::RecallStaffPressed);
+
+		// Silk
+		EnhancedInputComponent->BindAction(SilkPullAction, ETriggerEvent::Started, this, &AAnanseCharacter::SilkPullPressed);
 		AddLockOnMappingContext();
 	}
 	else

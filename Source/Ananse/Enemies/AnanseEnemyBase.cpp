@@ -13,6 +13,9 @@ AAnanseEnemyBase::AAnanseEnemyBase()
 	AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
 
 	AttributeSet = CreateDefaultSubobject<UAnanseAttributeSet>(TEXT("AttributeSet"));
+
+	// Enemies without an AI controller (e.g. training dummies) still need movement for yanks and falls
+	GetCharacterMovement()->bRunPhysicsWithNoController = true;
 }
 
 UAbilitySystemComponent* AAnanseEnemyBase::GetAbilitySystemComponent() const
@@ -33,7 +36,7 @@ FVector AAnanseEnemyBase::GetLockOnLocation_Implementation() const
 bool AAnanseEnemyBase::CanBeLockedOn_Implementation() const
 {
 	// Defeated enemies drop out of lock-on
-	return AttributeSet == nullptr || AttributeSet->GetHealth() > 0.f;
+	return !bDefeated && (AttributeSet == nullptr || AttributeSet->GetHealth() > 0.f);
 }
 
 void AAnanseEnemyBase::BeginPlay()
@@ -63,9 +66,45 @@ void AAnanseEnemyBase::InitAbilitySystem()
 		bAbilitySystemInitialized = true;
 		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UAnanseAttributeSet::GetComposureAttribute())
 			.AddUObject(this, &AAnanseEnemyBase::HandleComposureChanged);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UAnanseAttributeSet::GetHealthAttribute())
+			.AddUObject(this, &AAnanseEnemyBase::HandleHealthChanged);
 		AbilitySystemComponent->RegisterGameplayTagEvent(AnanseGameplayTags::State_Pinned, EGameplayTagEventType::NewOrRemoved)
 			.AddUObject(this, &AAnanseEnemyBase::HandlePinnedTagChanged);
 	}
+}
+
+void AAnanseEnemyBase::HandleHealthChanged(const FOnAttributeChangeData& Data)
+{
+	if (Data.NewValue <= 0.f && HasAuthority())
+	{
+		Defeat();
+	}
+}
+
+void AAnanseEnemyBase::Defeat()
+{
+	if (bDefeated)
+	{
+		return;
+	}
+	bDefeated = true;
+
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), 0.f);
+		AbilitySystemComponent->SetLooseGameplayTagCount(AnanseGameplayTags::State_Dead, 1, EGameplayTagReplicationState::TagOnly);
+	}
+
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		Move->StopMovementImmediately();
+		Move->DisableMovement();
+	}
+	SetActorEnableCollision(false);
+	SetActorHiddenInGame(true);
+
+	UE_LOG(LogTemp, Log, TEXT("%s defeated"), *GetName());
+	OnDefeated.Broadcast(this, true);
 }
 
 void AAnanseEnemyBase::HandlePinnedTagChanged(const FGameplayTag Tag, int32 NewCount)
