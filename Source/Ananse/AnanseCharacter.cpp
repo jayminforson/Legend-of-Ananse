@@ -142,11 +142,13 @@ bool AAnanseCharacter::ConsumeTwistShield()
 
 void AAnanseCharacter::LightAttackPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT LightAttack"));
 	TryLightAttack();
 }
 
 void AAnanseCharacter::TwistPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT Twist"));
 	TryTwist();
 }
 
@@ -162,6 +164,7 @@ void AAnanseCharacter::NotifySlipStarted()
 
 void AAnanseCharacter::SlipPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT Slip"));
 	TrySlip();
 }
 
@@ -256,24 +259,25 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 	if (bBuildContext)
 	{
 		LockOnMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_LockOn_Default"), RF_Transient);
-		LockOnMappingContext->MapKey(LockOnAction, EKeys::MiddleMouseButton);
-		LockOnMappingContext->MapKey(LockOnAction, EKeys::Gamepad_RightThumbstick);
-		LockOnMappingContext->MapKey(SwitchTargetLeftAction, EKeys::Q);
-		LockOnMappingContext->MapKey(SwitchTargetLeftAction, EKeys::Gamepad_DPad_Left);
-		LockOnMappingContext->MapKey(SwitchTargetRightAction, EKeys::E);
-		LockOnMappingContext->MapKey(SwitchTargetRightAction, EKeys::Gamepad_DPad_Right);
-		LockOnMappingContext->MapKey(ThrowStaffAction, EKeys::RightMouseButton);
-		LockOnMappingContext->MapKey(ThrowStaffAction, EKeys::Gamepad_RightTrigger);
-		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::R);
-		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::Gamepad_FaceButton_Top);
-		LockOnMappingContext->MapKey(SilkPullAction, EKeys::F);
-		LockOnMappingContext->MapKey(SilkPullAction, EKeys::Gamepad_LeftShoulder);
-		LockOnMappingContext->MapKey(SlipAction, EKeys::LeftAlt);
-		LockOnMappingContext->MapKey(SlipAction, EKeys::Gamepad_FaceButton_Right);
-		LockOnMappingContext->MapKey(LightAttackAction, EKeys::LeftMouseButton);
-		LockOnMappingContext->MapKey(LightAttackAction, EKeys::Gamepad_FaceButton_Left);
-		LockOnMappingContext->MapKey(TwistAction, EKeys::V);
-		LockOnMappingContext->MapKey(TwistAction, EKeys::Gamepad_RightShoulder);
+		// Controls (keyboard & mouse / PlayStation-style gamepad; UE face buttons map to
+		// Bottom = Cross, Right = Circle, Left = Square, Top = Triangle). See README "Controls".
+		UInputMappingContext* Map = LockOnMappingContext;
+		auto Keys = [Map](UInputAction* Action, std::initializer_list<FKey> InKeys)
+		{
+			for (const FKey& Key : InKeys)
+			{
+				Map->MapKey(Action, Key);
+			}
+		};
+		Keys(LightAttackAction,       { EKeys::LeftMouseButton, EKeys::J, EKeys::Gamepad_FaceButton_Left });            // Square
+		Keys(ThrowStaffAction,        { EKeys::RightMouseButton, EKeys::K, EKeys::Gamepad_RightTrigger });              // R2
+		Keys(RecallStaffAction,       { EKeys::R, EKeys::Gamepad_RightShoulder });                                     // R1
+		Keys(SilkPullAction,          { EKeys::F, EKeys::Gamepad_LeftShoulder });                                      // L1
+		Keys(SlipAction,              { EKeys::LeftAlt, EKeys::LeftShift, EKeys::Gamepad_FaceButton_Right });          // Circle
+		Keys(TwistAction,             { EKeys::V, EKeys::Gamepad_FaceButton_Top });                                    // Triangle
+		Keys(LockOnAction,            { EKeys::MiddleMouseButton, EKeys::Tab, EKeys::Gamepad_RightThumbstick, EKeys::Gamepad_LeftTrigger }); // R3 / L2
+		Keys(SwitchTargetLeftAction,  { EKeys::Q, EKeys::Gamepad_DPad_Left });
+		Keys(SwitchTargetRightAction, { EKeys::E, EKeys::Gamepad_DPad_Right });
 
 		UInputMappingContext* Context = LockOnMappingContext;
 		auto Negate = [Context](bool bX, bool bY)
@@ -318,6 +322,27 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 	}
 }
 
+TArray<TPair<FString, FKey>> AAnanseCharacter::GetButtonBindingsForTest() const
+{
+	TArray<TPair<FString, FKey>> Result;
+	if (!LockOnMappingContext)
+	{
+		return Result;
+	}
+	const TMap<const UInputAction*, FString> Names = {
+		{ LightAttackAction, TEXT("LightAttack") }, { ThrowStaffAction, TEXT("ThrowStaff") }, { RecallStaffAction, TEXT("RecallStaff") },
+		{ SilkPullAction, TEXT("SilkPull") }, { SlipAction, TEXT("Slip") }, { TwistAction, TEXT("Twist") }, { LockOnAction, TEXT("LockOn") },
+		{ SwitchTargetLeftAction, TEXT("SwitchTargetLeft") }, { SwitchTargetRightAction, TEXT("SwitchTargetRight") } };
+	for (const FEnhancedActionKeyMapping& Mapping : LockOnMappingContext->GetMappings())
+	{
+		if (const FString* Name = Names.Find(Mapping.Action.Get()))
+		{
+			Result.Emplace(*Name, Mapping.Key);
+		}
+	}
+	return Result;
+}
+
 void AAnanseCharacter::AddLockOnMappingContext()
 {
 	const APlayerController* PC = Cast<APlayerController>(GetController());
@@ -345,6 +370,7 @@ void AAnanseCharacter::NotifyControllerChanged()
 
 void AAnanseCharacter::LockOnPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT LockOn"));
 	if (LockOnComponent)
 	{
 		LockOnComponent->ToggleLockOn();
@@ -353,6 +379,7 @@ void AAnanseCharacter::LockOnPressed()
 
 void AAnanseCharacter::SwitchTargetLeft()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT SwitchTargetLeft"));
 	if (LockOnComponent)
 	{
 		LockOnComponent->SwitchTarget(-1.f);
@@ -361,6 +388,7 @@ void AAnanseCharacter::SwitchTargetLeft()
 
 void AAnanseCharacter::SwitchTargetRight()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT SwitchTargetRight"));
 	if (LockOnComponent)
 	{
 		LockOnComponent->SwitchTarget(1.f);
@@ -369,6 +397,7 @@ void AAnanseCharacter::SwitchTargetRight()
 
 void AAnanseCharacter::ThrowStaffPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT ThrowStaff"));
 	if (StaffComponent)
 	{
 		StaffComponent->ThrowStaff();
@@ -377,6 +406,7 @@ void AAnanseCharacter::ThrowStaffPressed()
 
 void AAnanseCharacter::RecallStaffPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT RecallStaff"));
 	if (StaffComponent)
 	{
 		StaffComponent->RecallStaff();
@@ -385,6 +415,7 @@ void AAnanseCharacter::RecallStaffPressed()
 
 void AAnanseCharacter::SilkPullPressed()
 {
+	UE_LOG(LogAnanse, Log, TEXT("INPUT SilkPull"));
 	if (SilkPullComponent)
 	{
 		SilkPullComponent->SilkPull();

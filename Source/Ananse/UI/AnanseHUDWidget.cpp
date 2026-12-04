@@ -5,6 +5,7 @@
 #include "AnanseCharacter.h"
 #include "AnanseEnemyBase.h"
 #include "AnanseGA_Twist.h"
+#include "AnansePlayerController.h"
 #include "AnanseGameplayTags.h"
 #include "AnanseLockOnComponent.h"
 #include "AnanseLockOnTarget.h"
@@ -71,7 +72,12 @@ AAnanseCharacter* UAnanseHUDWidget::GetAnanse() const
 FString UAnanseHUDWidget::GetTwistPromptText() const
 {
 	const AAnanseCharacter* Ananse = GetAnanse();
-	return (Ananse && UAnanseGA_Twist::FindTwistTarget(Ananse)) ? TEXT("[V / RB]  TWIST") : FString();
+	if (!Ananse || !UAnanseGA_Twist::FindTwistTarget(Ananse))
+	{
+		return FString();
+	}
+	const AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetOwningPlayer());
+	return (PC && PC->WasLastInputGamepad()) ? TEXT("[TRIANGLE]  TWIST") : TEXT("[V]  TWIST");
 }
 
 int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& MyCullingRect,
