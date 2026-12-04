@@ -20,3 +20,6 @@ mkdir -p "$OUT"
 rm -rf "$OUT/Ananse.app"
 ditto "$ROOT/Saved/StagedBuilds/Mac/Ananse.app" "$OUT/Ananse.app"
 echo "Packaged: $OUT/Ananse.app ($(du -sh "$OUT/Ananse.app" | cut -f1))"
+
+# Fail the packaging run if the game renders black
+"$ROOT/Tools/smoke-test-mac.sh" "$OUT/Ananse.app"
