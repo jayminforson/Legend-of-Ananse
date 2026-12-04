@@ -111,7 +111,11 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseSmokeShotCommand(TEXT("Ananse.
 				return;
 			}
 			UE_LOG(LogAnanse, Display, TEXT("SMOKESHOT taking screenshot"));
-			GEngine->Exec(W, TEXT("HighResShot 1"));
+			// HighResShot is handled by the game viewport: send it through the player's console
+			if (APlayerController* PC = W->GetFirstPlayerController())
+			{
+				PC->ConsoleCommand(TEXT("HighResShot 1"), true);
+			}
 			FTimerHandle QuitHandle;
 			W->GetTimerManager().SetTimer(QuitHandle, FTimerDelegate::CreateLambda([]()
 			{
