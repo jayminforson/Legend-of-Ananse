@@ -2,6 +2,7 @@
 
 #include "AnanseStaffProjectile.h"
 #include "AnanseStaffComponent.h"
+#include "AnanseExplosivePot.h"
 #include "AbilitySystemInterface.h"
 #include "CableComponent.h"
 #include "Components/SphereComponent.h"
@@ -132,6 +133,16 @@ void AAnanseStaffProjectile::HandleProjectileStop(const FHitResult& Hit)
 {
 	if (State != EAnanseStaffState::Flying)
 	{
+		return;
+	}
+
+	// A pot goes up and the staff comes straight back
+	if (AAnanseExplosivePot* Pot = Cast<AAnanseExplosivePot>(Hit.GetActor()))
+	{
+		Pot->Explode(GetOwner());
+		State = EAnanseStaffState::Pinned;
+		ProjectileMovement->Deactivate();
+		BeginRecall();
 		return;
 	}
 

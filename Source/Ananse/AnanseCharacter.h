@@ -265,6 +265,12 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category="Twist")
 	uint8 LastTwistOutcome = 0;
 
+	/** Debug: ignore all damage (Ananse.God) */
+	UFUNCTION(BlueprintPure, Category="Debug")
+	bool IsGodMode() const { return bGodMode; }
+
+	void SetGodMode(bool bEnabled) { bGodMode = bEnabled; }
+
 	/** Called by the slip ability when a slip begins */
 	void NotifySlipStarted();
 
@@ -276,6 +282,7 @@ private:
 
 	FVector SlipStartLocation = FVector::ZeroVector;
 	TWeakObjectPtr<class AAnanseEnemyBase> TwistShield;
+	bool bGodMode = false;
 	bool bAbilitiesGranted = false;
 
 public:

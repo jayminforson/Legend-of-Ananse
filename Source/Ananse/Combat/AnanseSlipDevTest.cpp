@@ -12,6 +12,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Ananse.h"
+#include "AnanseDevTools.h"
 #include "AnanseComposureTuning.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseCharacter.h"
@@ -229,6 +230,8 @@ static FAutoConsoleCommandWithWorld GAnanseSlipTestCommand(
 	TEXT("Scripted play test of Slip and perfect slip against the attacking training dummy. Results in the log (SLIPTEST lines)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 	{
+		// Only the test drives the game: no real input, ghosts frozen
+		AnanseDev::PrepareScriptedTest(World);
 		// Stop real input straight away so mouse movement while the window opens can't turn the camera
 		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
 		{
