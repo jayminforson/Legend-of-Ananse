@@ -8,6 +8,7 @@
 #include "AnanseLockOnTarget.h"
 #include "AnanseStaffComponent.h"
 #include "AnanseGameplayEffects.h"
+#include "AnanseComposureTuning.h"
 #include "AnanseGameplayTags.h"
 #include "AbilitySystemComponent.h"
 #include "Ananse.h"
@@ -273,7 +274,7 @@ bool UAnanseSilkPullComponent::YankEnemy(AAnanseEnemyBase* Enemy, bool bFree)
 
 	if (UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
 	{
-		AnanseEffects::ApplyComposureDamage(UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Owner), TargetASC, YankComposureDamage);
+		AnanseEffects::ApplyComposureDamage(UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Owner), TargetASC, UAnanseComposureTuning::Get(this).SilkYank);
 	}
 
 	ShowLine(Enemy, FMath::Min(AirTime, LineShowTime * 2.f));

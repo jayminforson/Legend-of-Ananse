@@ -3,6 +3,7 @@
 #include "AnanseCombat.h"
 #include "AnanseCharacter.h"
 #include "AnanseGameplayEffects.h"
+#include "AnanseComposureTuning.h"
 #include "AnanseGameplayTags.h"
 #include "Ananse.h"
 #include "AbilitySystemComponent.h"
@@ -26,6 +27,7 @@ namespace AnanseCombat
 		case EAnanseAttackOutcome::Hit: return TEXT("Hit");
 		case EAnanseAttackOutcome::Slipped: return TEXT("Slipped");
 		case EAnanseAttackOutcome::PerfectSlip: return TEXT("PerfectSlip");
+		case EAnanseAttackOutcome::Shielded: return TEXT("Shielded");
 		default: return TEXT("Missed");
 		}
 	}
@@ -60,7 +62,7 @@ namespace AnanseCombat
 
 		EAnanseAttackOutcome Outcome = EAnanseAttackOutcome::Missed;
 
-		const AAnanseCharacter* Ananse = Cast<AAnanseCharacter>(Target);
+		AAnanseCharacter* Ananse = Cast<AAnanseCharacter>(Target);
 		const bool bPerfectWindow = TargetASC->HasMatchingGameplayTag(AnanseGameplayTags::State_Slip_Perfect);
 		if (bPerfectWindow && Ananse && InReach(Ananse->GetSlipStartLocation()))
 		{
@@ -68,7 +70,7 @@ namespace AnanseCombat
 			if (AttackerASC)
 			{
 				AnanseEffects::ApplyTimedTag(TargetASC, AttackerASC, AnanseGameplayTags::State_Threaded, Settings.ThreadedTime);
-				AnanseEffects::ApplyComposureDamage(TargetASC, AttackerASC, Settings.ComposureDrain);
+				AnanseEffects::ApplyComposureDamage(TargetASC, AttackerASC, UAnanseComposureTuning::Get(Target).PerfectSlip);
 			}
 			StartSlowMo(Target->GetWorld(), Settings);
 		}
@@ -79,6 +81,10 @@ namespace AnanseCombat
 		else if (TargetASC->HasMatchingGameplayTag(AnanseGameplayTags::State_Invulnerable))
 		{
 			Outcome = EAnanseAttackOutcome::Slipped;
+		}
+		else if (Ananse && Ananse->ConsumeTwistShield())
+		{
+			Outcome = EAnanseAttackOutcome::Shielded;
 		}
 		else
 		{

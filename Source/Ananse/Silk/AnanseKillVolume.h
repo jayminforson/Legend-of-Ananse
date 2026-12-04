@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "AnanseTwistHazard.h"
 #include "AnanseKillVolume.generated.h"
 
 class UBoxComponent;
@@ -13,7 +14,7 @@ class UBoxComponent;
  *  the player is returned to a player start.
  */
 UCLASS()
-class ANANSE_API AAnanseKillVolume : public AActor
+class ANANSE_API AAnanseKillVolume : public AActor, public IAnanseTwistHazard
 {
 	GENERATED_BODY()
 
@@ -27,6 +28,15 @@ public:
 	/** Half size of the volume */
 	UFUNCTION(BlueprintCallable, Category="Kill Volume")
 	void SetExtent(const FVector& HalfExtent);
+
+	/** Twists can throw broken enemies into this volume. Turn off for catch-all safety volumes */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Kill Volume")
+	bool bTwistHazard = true;
+
+	//~ IAnanseTwistHazard
+	virtual bool IsTwistHazardActive() const override { return bTwistHazard; }
+	virtual float GetTwistHazardDistance(const FVector& Location) const override;
+	virtual FVector GetTwistThrowPoint(const FVector& From) const override;
 
 protected:
 

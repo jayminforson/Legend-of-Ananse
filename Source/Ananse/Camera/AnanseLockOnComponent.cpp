@@ -301,3 +301,44 @@ void UAnanseLockOnComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 #endif
 }
+
+#if !UE_BUILD_SHIPPING
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+
+// Ananse.LockOnDebug: logs every lock-on candidate and why it would be accepted or rejected
+static FAutoConsoleCommandWithWorld GAnanseLockOnDebugCommand(
+	TEXT("Ananse.LockOnDebug"),
+	TEXT("Log every lock-on candidate with distance, angle and line of sight."),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+	{
+		APawn* Pawn = UGameplayStatics::GetPlayerPawn(World, 0);
+		UAnanseLockOnComponent* LockOn = Pawn ? Pawn->FindComponentByClass<UAnanseLockOnComponent>() : nullptr;
+		if (!LockOn)
+		{
+			UE_LOG(LogTemp, Display, TEXT("LOCKONDEBUG no player lock-on component"));
+			return;
+		}
+		FVector ViewLocation;
+		FRotator ViewRotation;
+		Pawn->GetController()->GetPlayerViewPoint(ViewLocation, ViewRotation);
+		UE_LOG(LogTemp, Display, TEXT("LOCKONDEBUG view %s rot %s pawn %s"), *ViewLocation.ToCompactString(), *ViewRotation.ToCompactString(), *Pawn->GetActorLocation().ToCompactString());
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			if (!It->Implements<UAnanseLockOnTarget>())
+			{
+				continue;
+			}
+			const FVector Loc = IAnanseLockOnTarget::Execute_GetLockOnLocation(*It);
+			const float Dot = FVector::DotProduct(ViewRotation.Vector(), (Loc - ViewLocation).GetSafeNormal());
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(AnanseLockOnDebug), false, Pawn);
+			Params.AddIgnoredActor(*It);
+			const bool bBlocked = World->LineTraceSingleByChannel(Hit, ViewLocation, Loc, LockOn->LineOfSightChannel, Params);
+			UE_LOG(LogTemp, Display, TEXT("LOCKONDEBUG %s lockable=%d dist=%.0f angle=%.1f blockedBy=%s/%s"), *It->GetName(),
+				IAnanseLockOnTarget::Execute_CanBeLockedOn(*It) ? 1 : 0, FVector::Dist(Pawn->GetActorLocation(), Loc),
+				FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Dot, -1.f, 1.f))),
+				bBlocked ? *GetNameSafe(Hit.GetActor()) : TEXT("-"), bBlocked ? *GetNameSafe(Hit.GetComponent()) : TEXT("-"));
+		}
+	}));
+#endif

@@ -10,6 +10,8 @@ UAnanseAttributeSet::UAnanseAttributeSet()
 	InitHealth(100.f);
 	InitMaxComposure(100.f);
 	InitComposure(100.f);
+	InitMaxWake(100.f);
+	InitWake(0.f);
 }
 
 void UAnanseAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -20,6 +22,8 @@ void UAnanseAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME_CONDITION_NOTIFY(UAnanseAttributeSet, MaxHealth, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UAnanseAttributeSet, Composure, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UAnanseAttributeSet, MaxComposure, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UAnanseAttributeSet, Wake, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UAnanseAttributeSet, MaxWake, COND_None, REPNOTIFY_Always);
 }
 
 void UAnanseAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
@@ -34,7 +38,11 @@ void UAnanseAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute
 	{
 		NewValue = FMath::Clamp(NewValue, 0.f, GetMaxComposure());
 	}
-	else if (Attribute == GetMaxHealthAttribute() || Attribute == GetMaxComposureAttribute())
+	else if (Attribute == GetWakeAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.f, GetMaxWake());
+	}
+	else if (Attribute == GetMaxHealthAttribute() || Attribute == GetMaxComposureAttribute() || Attribute == GetMaxWakeAttribute())
 	{
 		NewValue = FMath::Max(NewValue, 1.f);
 	}
@@ -51,6 +59,10 @@ void UAnanseAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCall
 	else if (Data.EvaluatedData.Attribute == GetComposureAttribute())
 	{
 		SetComposure(FMath::Clamp(GetComposure(), 0.f, GetMaxComposure()));
+	}
+	else if (Data.EvaluatedData.Attribute == GetWakeAttribute())
+	{
+		SetWake(FMath::Clamp(GetWake(), 0.f, GetMaxWake()));
 	}
 }
 
@@ -92,4 +104,14 @@ void UAnanseAttributeSet::OnRep_Composure(const FGameplayAttributeData& OldValue
 void UAnanseAttributeSet::OnRep_MaxComposure(const FGameplayAttributeData& OldValue)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UAnanseAttributeSet, MaxComposure, OldValue);
+}
+
+void UAnanseAttributeSet::OnRep_Wake(const FGameplayAttributeData& OldValue)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UAnanseAttributeSet, Wake, OldValue);
+}
+
+void UAnanseAttributeSet::OnRep_MaxWake(const FGameplayAttributeData& OldValue)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UAnanseAttributeSet, MaxWake, OldValue);
 }

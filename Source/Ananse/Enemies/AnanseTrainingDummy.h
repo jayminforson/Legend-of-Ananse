@@ -38,10 +38,6 @@ public:
 
 	AAnanseTrainingDummy();
 
-	/** Seconds after Composure breaks before it refills. 0 = never */
-	UPROPERTY(EditAnywhere, Category="Training Dummy", meta=(ClampMin="0", Units="s"))
-	float ComposureResetDelay = 4.f;
-
 	UPROPERTY(EditAnywhere, Category="Training Dummy")
 	FLinearColor NormalColor = FLinearColor(0.45f, 0.28f, 0.12f);
 
@@ -110,7 +106,6 @@ protected:
 private:
 
 	void RefreshColor();
-	void ResetComposure();
 	void OpenHitWindow();
 	void CloseHitWindow();
 	void ScheduledAttack();
@@ -127,5 +122,4 @@ private:
 
 	bool bPinned = false;
 	bool bBroken = false;
-	FTimerHandle ResetTimer;
 };
