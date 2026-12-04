@@ -34,6 +34,8 @@ public class Ananse : ModuleRules
 			"Ananse/Camera",
 			"Ananse/Staff",
 			"Ananse/Silk",
+			"Ananse/Abilities",
+			"Ananse/Combat",
 			"Ananse/Variant_Platforming",
 			"Ananse/Variant_Platforming/Animation",
 			"Ananse/Variant_Combat",

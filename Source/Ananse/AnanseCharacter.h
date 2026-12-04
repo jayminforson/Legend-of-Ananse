@@ -89,6 +89,14 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input|Staff")
 	TObjectPtr<UInputAction> RecallStaffAction;
 
+	/** Slip (dodge). If empty, a default is created (Left Alt / Gamepad B) */
+	UPROPERTY(EditAnywhere, Category="Input|Slip")
+	TObjectPtr<UInputAction> SlipAction;
+
+	/** Slip ability granted on possession */
+	UPROPERTY(EditAnywhere, Category="Abilities")
+	TSubclassOf<class UGameplayAbility> SlipAbilityClass;
+
 	/** Silk Pull. If empty, a default is created (F / Left Bumper) */
 	UPROPERTY(EditAnywhere, Category="Input|Silk")
 	TObjectPtr<UInputAction> SilkPullAction;
@@ -154,6 +162,10 @@ protected:
 	void ThrowStaffPressed();
 	void RecallStaffPressed();
 	void SilkPullPressed();
+	void SlipPressed();
+
+	/** Give Ananse his abilities (server only, once) */
+	void GrantDefaultAbilities();
 
 	/** Strafe around the target while locked; free movement otherwise */
 	UFUNCTION()
@@ -206,6 +218,24 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Silk")
 	UAnanseSilkPullComponent* GetSilkPullComponent() const { return SilkPullComponent; }
+
+	/** Try to slip (dodge) now. Returns false on cooldown or if not allowed */
+	UFUNCTION(BlueprintCallable, Category="Slip")
+	bool TrySlip();
+
+	/** Called by the slip ability when a slip begins */
+	void NotifySlipStarted();
+
+	/** Where the most recent slip started (used to judge perfect slips) */
+	UFUNCTION(BlueprintPure, Category="Slip")
+	FVector GetSlipStartLocation() const { return SlipStartLocation; }
+
+private:
+
+	FVector SlipStartLocation = FVector::ZeroVector;
+	bool bAbilitiesGranted = false;
+
+public:
 
 	/** Returns CameraBoom subobject **/
 	FORCEINLINE class USpringArmComponent* GetCameraBoom() const { return CameraBoom; }

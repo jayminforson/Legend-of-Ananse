@@ -83,6 +83,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Yank", meta=(ClampMin="0"))
 	float YankComposureDamage = 15.f;
 
+	/** A threaded enemy (after a perfect slip) can be yanked from this far, with no lock needed */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Yank", meta=(ClampMin="0", Units="cm"))
+	float ThreadedRange = 4000.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Lever", meta=(ClampMin="0", Units="cm"))
 	float LeverRange = 2000.f;
 
@@ -106,7 +110,10 @@ protected:
 private:
 
 	bool StartZip(AAnanseSilkAnchor* Anchor);
-	bool YankEnemy(AAnanseEnemyBase* Enemy);
+	bool YankEnemy(AAnanseEnemyBase* Enemy, bool bFree = false);
+
+	/** Nearest enemy tied by a perfect-slip thread (State.Threaded), if any */
+	AAnanseEnemyBase* FindThreadedEnemy() const;
 	bool PullLever(AAnanseSilkLever* Lever);
 	void ShowLine(AActor* Target, float Duration);
 	void HideLine();

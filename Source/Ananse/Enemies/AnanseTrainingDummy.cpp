@@ -10,11 +10,17 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Pawn.h"
 
 AAnanseTrainingDummy::AAnanseTrainingDummy()
 {
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	GetCapsuleComponent()->InitCapsuleSize(40.f, 96.f);
 
@@ -33,6 +39,19 @@ AAnanseTrainingDummy::AAnanseTrainingDummy()
 	HeadMesh->SetRelativeScale3D(FVector(0.45f));
 	HeadMesh->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 
+	// Arm: rests down at the side, raised during the wind-up, swung forward in the hit window
+	ArmPivot = CreateDefaultSubobject<USceneComponent>(TEXT("ArmPivot"));
+	ArmPivot->SetupAttachment(GetCapsuleComponent());
+	ArmPivot->SetRelativeLocation(FVector(0.f, 40.f, 40.f));
+	ArmPivot->SetRelativeRotation(FRotator(-70.f, 0.f, 0.f));
+
+	ArmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ArmMesh"));
+	ArmMesh->SetupAttachment(ArmPivot);
+	ArmMesh->SetStaticMesh(CubeMesh.Object);
+	ArmMesh->SetRelativeLocation(FVector(55.f, 0.f, 0.f));
+	ArmMesh->SetRelativeScale3D(FVector(1.1f, 0.15f, 0.15f));
+	ArmMesh->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+
 	// The capsule is the hit volume for the staff and line-of-sight checks
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
@@ -44,7 +63,7 @@ void AAnanseTrainingDummy::BeginPlay()
 {
 	Super::BeginPlay();
 
-	for (UStaticMeshComponent* Mesh : { BodyMesh.Get(), HeadMesh.Get() })
+	for (UStaticMeshComponent* Mesh : { BodyMesh.Get(), HeadMesh.Get(), ArmMesh.Get() })
 	{
 		if (Mesh)
 		{
@@ -57,6 +76,101 @@ void AAnanseTrainingDummy::BeginPlay()
 	RefreshColor();
 
 	OnComposureBrokenChanged.AddUniqueDynamic(this, &AAnanseTrainingDummy::HandleBrokenChanged);
+
+	if (bAttacks)
+	{
+		GetWorldTimerManager().SetTimer(AttackLoopTimer, this, &AAnanseTrainingDummy::ScheduledAttack, AttackInterval, true);
+	}
+}
+
+void AAnanseTrainingDummy::ScheduledAttack()
+{
+	if (bAttacks)
+	{
+		PerformAttack();
+	}
+}
+
+bool AAnanseTrainingDummy::IsInReach(const FVector& Point) const
+{
+	FVector To = Point - GetActorLocation();
+	if (FMath::Abs(To.Z) > 150.f)
+	{
+		return false;
+	}
+	To.Z = 0.f;
+	if (To.Size() > AttackReach)
+	{
+		return false;
+	}
+	const float CosHalf = FMath::Cos(FMath::DegreesToRadians(AttackHalfAngle));
+	return To.IsNearlyZero() || FVector::DotProduct(GetActorForwardVector(), To.GetSafeNormal()) >= CosHalf;
+}
+
+bool AAnanseTrainingDummy::PerformAttack()
+{
+	if (IsAttacking() || IsDefeated() || bPinned)
+	{
+		return false;
+	}
+
+	// Turn to face the player for the swing
+	if (const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		FVector To = Player->GetActorLocation() - GetActorLocation();
+		To.Z = 0.f;
+		if (!To.IsNearlyZero())
+		{
+			SetActorRotation(To.Rotation());
+		}
+	}
+
+	AttackPhase = EPhase::Telegraph;
+	bResolvedThisSwing = false;
+	LastOutcome = EAnanseAttackOutcome::Missed;
+	ArmPivot->SetRelativeRotation(FRotator(70.f, 0.f, 0.f));
+	RefreshColor();
+	GetWorldTimerManager().SetTimer(AttackPhaseTimer, this, &AAnanseTrainingDummy::OpenHitWindow, TelegraphTime, false);
+	return true;
+}
+
+void AAnanseTrainingDummy::OpenHitWindow()
+{
+	AttackPhase = EPhase::Window;
+	ArmPivot->SetRelativeRotation(FRotator(-10.f, 0.f, 0.f));
+	SetActorTickEnabled(true);
+	Tick(0.f); // check straight away
+	GetWorldTimerManager().SetTimer(AttackPhaseTimer, this, &AAnanseTrainingDummy::CloseHitWindow, HitWindowTime, false);
+}
+
+void AAnanseTrainingDummy::CloseHitWindow()
+{
+	AttackPhase = EPhase::Idle;
+	SetActorTickEnabled(false);
+	ArmPivot->SetRelativeRotation(FRotator(-70.f, 0.f, 0.f));
+	RefreshColor();
+}
+
+void AAnanseTrainingDummy::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (AttackPhase != EPhase::Window || bResolvedThisSwing || IsDefeated())
+	{
+		return;
+	}
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player)
+	{
+		return;
+	}
+	const EAnanseAttackOutcome Outcome = AnanseCombat::ResolveEnemyAttack(this, Player, AttackDamage,
+		[this](const FVector& Point) { return IsInReach(Point); }, PerfectSlip);
+	if (Outcome != EAnanseAttackOutcome::Missed)
+	{
+		bResolvedThisSwing = true;
+		LastOutcome = Outcome;
+	}
 }
 
 void AAnanseTrainingDummy::OnPinnedChanged(bool bInPinned)
@@ -90,7 +204,7 @@ void AAnanseTrainingDummy::ResetComposure()
 
 void AAnanseTrainingDummy::RefreshColor()
 {
-	const FLinearColor Color = bBroken ? BrokenColor : (bPinned ? PinnedColor : NormalColor);
+	const FLinearColor Color = bBroken ? BrokenColor : (bPinned ? PinnedColor : (AttackPhase == EPhase::Telegraph ? TelegraphColor : NormalColor));
 	for (UMaterialInstanceDynamic* MID : Materials)
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);

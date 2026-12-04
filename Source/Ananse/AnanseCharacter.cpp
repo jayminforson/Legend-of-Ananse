@@ -17,6 +17,7 @@
 #include "AnanseStaffComponent.h"
 #include "AnanseSilkPullComponent.h"
 #include "InputModifiers.h"
+#include "AnanseGA_Slip.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
@@ -67,6 +68,8 @@ AAnanseCharacter::AAnanseCharacter()
 	StaffComponent = CreateDefaultSubobject<UAnanseStaffComponent>(TEXT("StaffComponent"));
 	SilkPullComponent = CreateDefaultSubobject<UAnanseSilkPullComponent>(TEXT("SilkPullComponent"));
 
+	SlipAbilityClass = UAnanseGA_Slip::StaticClass();
+
 	// Close over-the-shoulder framing (re-applied in BeginPlay so Blueprint/asset values win)
 	ApplyCameraConfig();
 
@@ -87,6 +90,35 @@ void AAnanseCharacter::PossessedBy(AController* NewController)
 	{
 		AbilitySystemComponent->InitAbilityActorInfo(this, this);
 	}
+	GrantDefaultAbilities();
+}
+
+void AAnanseCharacter::GrantDefaultAbilities()
+{
+	if (bAbilitiesGranted || !HasAuthority() || !AbilitySystemComponent)
+	{
+		return;
+	}
+	bAbilitiesGranted = true;
+	if (SlipAbilityClass)
+	{
+		AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(SlipAbilityClass, 1, INDEX_NONE, this));
+	}
+}
+
+bool AAnanseCharacter::TrySlip()
+{
+	return AbilitySystemComponent && SlipAbilityClass && AbilitySystemComponent->TryActivateAbilityByClass(SlipAbilityClass);
+}
+
+void AAnanseCharacter::NotifySlipStarted()
+{
+	SlipStartLocation = GetActorLocation();
+}
+
+void AAnanseCharacter::SlipPressed()
+{
+	TrySlip();
 }
 
 void AAnanseCharacter::OnRep_PlayerState()
@@ -173,6 +205,7 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 	if (!ThrowStaffAction) { ThrowStaffAction = MakeAction(TEXT("IA_ThrowStaff_Default")); }
 	if (!RecallStaffAction) { RecallStaffAction = MakeAction(TEXT("IA_RecallStaff_Default")); }
 	if (!SilkPullAction) { SilkPullAction = MakeAction(TEXT("IA_SilkPull_Default")); }
+	if (!SlipAction) { SlipAction = MakeAction(TEXT("IA_Slip_Default")); }
 
 	if (bBuildContext)
 	{
@@ -189,6 +222,8 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::Gamepad_FaceButton_Top);
 		LockOnMappingContext->MapKey(SilkPullAction, EKeys::F);
 		LockOnMappingContext->MapKey(SilkPullAction, EKeys::Gamepad_LeftShoulder);
+		LockOnMappingContext->MapKey(SlipAction, EKeys::LeftAlt);
+		LockOnMappingContext->MapKey(SlipAction, EKeys::Gamepad_FaceButton_Right);
 
 		UInputMappingContext* Context = LockOnMappingContext;
 		auto Negate = [Context](bool bX, bool bY)
@@ -345,6 +380,9 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 
 		// Silk
 		EnhancedInputComponent->BindAction(SilkPullAction, ETriggerEvent::Started, this, &AAnanseCharacter::SilkPullPressed);
+
+		// Slip
+		EnhancedInputComponent->BindAction(SlipAction, ETriggerEvent::Started, this, &AAnanseCharacter::SlipPressed);
 		AddLockOnMappingContext();
 	}
 	else

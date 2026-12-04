@@ -14,4 +14,15 @@ namespace AnanseGameplayTags
 
 	/** Defeated (Health 0, fell into a hazard). */
 	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
+
+	/** Can't be hit (e.g. during a slip). */
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable);
+
+	/** The opening of a slip: an attack landing now is a perfect slip. */
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Slip_Perfect);
+
+	/** Tied by a silk thread after a perfect slip: the next Silk Pull on it is free. */
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Threaded);
+
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown_Slip);
 }
