@@ -37,6 +37,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="Silk")
 	FVector GetLandingLocation() const;
 
+	/** Move the landing point (relative to the anchor), e.g. when the anchor hangs over a ledge's edge */
+	UFUNCTION(BlueprintCallable, Category="Silk")
+	void SetLandingOffset(const FVector& Offset);
+
 	/** Disabled anchors can't be locked or zipped to */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk")
 	bool bEnabled = true;
