@@ -12,6 +12,8 @@ namespace AnanseGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Slip, "Cooldown.Slip", "Slip is cooling down.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Staggered, "State.Staggered", "Knocked off balance: can't move or attack.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Held, "State.Held", "Held by Ananse as a Twist shield.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Bound, "State.Bound", "Tied by a silk bind: can't move or attack.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Bind, "Cooldown.Bind", "Silk bind recovering.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Melee, "Cooldown.Melee", "Light attack recovering.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Twist, "Cooldown.Twist", "Twist recovering.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Dead, "State.Dead", "Defeated: Health 0 or fell into a hazard.");

@@ -122,6 +122,24 @@ public:
 	/** Stop a swing in progress (e.g. when pinned or broken) */
 	void CancelAttack();
 
+	/** Shown on the boss bar */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	FText DisplayName;
+
+	/** Gets a boss bar on the HUD while it is fighting */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	bool bIsBoss = false;
+
+	/** Can be Twisted when its Composure breaks (bosses may say no) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	bool bTwistable = true;
+
+	/** A silk bind on this enemy ties it to this partner instead of the usual choice (nullptr = usual) */
+	virtual AActor* GetBindPartnerOverride() const { return nullptr; }
+
+	/** This enemy was just tied by a silk bind */
+	virtual void OnSilkBound(AActor* Partner, AActor* Binder) {}
+
 	/** Feedback for being struck: brief white flash and a small shove away from From */
 	void ReactToHit(const FVector& From, float Knockback);
 
@@ -174,6 +192,13 @@ protected:
 	/** Blueprint hook for pinned reactions */
 	UFUNCTION(BlueprintImplementableEvent, Category="Abilities", meta=(DisplayName="On Pinned Changed"))
 	void BP_OnPinnedChanged(bool bPinned);
+
+	/** Hooks for bosses: Health / Composure just went down by Amount (server) */
+	virtual void OnHealthLost(float Amount) {}
+	virtual void OnComposureLost(float Amount) {}
+
+	/** False stops Composure regen and broken recovery (e.g. a boss's final phase) */
+	virtual bool CanRecoverComposure() const { return true; }
 
 	/** Visual hook: the hit flash started or ended */
 	virtual void OnHitFlashChanged() {}

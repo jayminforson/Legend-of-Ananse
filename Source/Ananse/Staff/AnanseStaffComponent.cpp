@@ -8,6 +8,7 @@
 #include "Ananse.h"
 #include "AnanseFeedback.h"
 #include "AnanseEnemyBase.h"
+#include "AnansePalmBranch.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -154,6 +155,10 @@ void UAnanseStaffComponent::NotifyStaffPinned(AActor* PinnedTo, bool bIsEnemy)
 		OnStaffHitEnemy.Broadcast(PinnedTo, false);
 	}
 	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Pin);
+	if (AAnansePalmBranch* Branch = Cast<AAnansePalmBranch>(PinnedTo))
+	{
+		Branch->Provoke(GetOwner());
+	}
 	UE_LOG(LogAnanse, Log, TEXT("Staff pinned into %s (%s)"), *GetNameSafe(PinnedTo), bIsEnemy ? TEXT("enemy") : TEXT("world"));
 	OnStaffPinned.Broadcast(PinnedTo);
 }

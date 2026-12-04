@@ -16,6 +16,7 @@
 #include "AnanseLockOnComponent.h"
 #include "AnanseStaffComponent.h"
 #include "AnanseSilkPullComponent.h"
+#include "AnanseSilkBindComponent.h"
 #include "InputModifiers.h"
 #include "AnanseGA_Slip.h"
 #include "AnanseGA_LightAttack.h"
@@ -77,6 +78,7 @@ AAnanseCharacter::AAnanseCharacter()
 	LockOnComponent = CreateDefaultSubobject<UAnanseLockOnComponent>(TEXT("LockOnComponent"));
 	StaffComponent = CreateDefaultSubobject<UAnanseStaffComponent>(TEXT("StaffComponent"));
 	SilkPullComponent = CreateDefaultSubobject<UAnanseSilkPullComponent>(TEXT("SilkPullComponent"));
+	SilkBindComponent = CreateDefaultSubobject<UAnanseSilkBindComponent>(TEXT("SilkBindComponent"));
 
 	// Placeholder staff carried at Ananse's right side
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> StaffCylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -264,6 +266,15 @@ void AAnanseCharacter::Tick(float DeltaSeconds)
 	}
 }
 
+void AAnanseCharacter::SilkBindPressed()
+{
+	UE_LOG(LogAnanse, Log, TEXT("INPUT SilkBind"));
+	if (SilkBindComponent)
+	{
+		SilkBindComponent->Bind();
+	}
+}
+
 void AAnanseCharacter::ToggleHintPressed()
 {
 	UE_LOG(LogAnanse, Log, TEXT("INPUT ToggleHint"));
@@ -367,6 +378,7 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 	if (!LightAttackAction) { LightAttackAction = MakeAction(TEXT("IA_LightAttack_Default")); }
 	if (!TwistAction) { TwistAction = MakeAction(TEXT("IA_Twist_Default")); }
 	if (!ToggleHintAction) { ToggleHintAction = MakeAction(TEXT("IA_ToggleHint_Default")); }
+	if (!SilkBindAction) { SilkBindAction = MakeAction(TEXT("IA_SilkBind_Default")); }
 
 	if (bBuildContext)
 	{
@@ -387,7 +399,8 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 		Keys(SilkPullAction,          { EKeys::F, EKeys::Gamepad_LeftShoulder });                                      // L1
 		Keys(SlipAction,              { EKeys::LeftAlt, EKeys::LeftShift, EKeys::Gamepad_FaceButton_Right });          // Circle
 		Keys(TwistAction,             { EKeys::V, EKeys::Gamepad_FaceButton_Top });                                    // Triangle
-		Keys(LockOnAction,            { EKeys::MiddleMouseButton, EKeys::Tab, EKeys::Gamepad_RightThumbstick, EKeys::Gamepad_LeftTrigger }); // R3 / L2
+		Keys(LockOnAction,            { EKeys::MiddleMouseButton, EKeys::Tab, EKeys::Gamepad_RightThumbstick });        // R3
+		Keys(SilkBindAction,          { EKeys::G, EKeys::Gamepad_LeftTrigger });                                       // L2
 		Keys(SwitchTargetLeftAction,  { EKeys::Q, EKeys::Gamepad_DPad_Left });
 		Keys(SwitchTargetRightAction, { EKeys::E, EKeys::Gamepad_DPad_Right });
 		Keys(ToggleHintAction,        { EKeys::H, EKeys::Gamepad_Special_Left });                                      // Share
@@ -446,7 +459,7 @@ TArray<TPair<FString, FKey>> AAnanseCharacter::GetButtonBindingsForTest() const
 		{ LightAttackAction, TEXT("LightAttack") }, { ThrowStaffAction, TEXT("ThrowStaff") }, { RecallStaffAction, TEXT("RecallStaff") },
 		{ SilkPullAction, TEXT("SilkPull") }, { SlipAction, TEXT("Slip") }, { TwistAction, TEXT("Twist") }, { LockOnAction, TEXT("LockOn") },
 		{ SwitchTargetLeftAction, TEXT("SwitchTargetLeft") }, { SwitchTargetRightAction, TEXT("SwitchTargetRight") },
-		{ ToggleHintAction, TEXT("ToggleHint") } };
+		{ ToggleHintAction, TEXT("ToggleHint") }, { SilkBindAction, TEXT("SilkBind") } };
 	for (const FEnhancedActionKeyMapping& Mapping : LockOnMappingContext->GetMappings())
 	{
 		if (const FString* Name = Names.Find(Mapping.Action.Get()))
@@ -583,6 +596,7 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EnhancedInputComponent->BindAction(LightAttackAction, ETriggerEvent::Started, this, &AAnanseCharacter::LightAttackPressed);
 		EnhancedInputComponent->BindAction(TwistAction, ETriggerEvent::Started, this, &AAnanseCharacter::TwistPressed);
 		EnhancedInputComponent->BindAction(ToggleHintAction, ETriggerEvent::Started, this, &AAnanseCharacter::ToggleHintPressed);
+		EnhancedInputComponent->BindAction(SilkBindAction, ETriggerEvent::Started, this, &AAnanseCharacter::SilkBindPressed);
 		AddLockOnMappingContext();
 	}
 	else
