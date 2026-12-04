@@ -3,6 +3,7 @@
 #include "AnanseTrainingDummy.h"
 #include "AbilitySystemComponent.h"
 #include "AnanseAttributeSet.h"
+#include "AnanseGameplayTags.h"
 #include "Ananse.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -109,7 +110,9 @@ bool AAnanseTrainingDummy::IsInReach(const FVector& Point) const
 
 bool AAnanseTrainingDummy::PerformAttack()
 {
-	if (IsAttacking() || IsDefeated() || bPinned)
+	const UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (IsAttacking() || IsDefeated() || bPinned || IsHeldAsShield()
+		|| (ASC && ASC->HasMatchingGameplayTag(AnanseGameplayTags::State_Staggered)))
 	{
 		return false;
 	}
@@ -186,20 +189,6 @@ void AAnanseTrainingDummy::HandleBrokenChanged(AAnanseEnemyBase* Enemy, bool bIn
 	bBroken = bInBroken;
 	UE_LOG(LogAnanse, Log, TEXT("%s Composure %s"), *GetName(), bBroken ? TEXT("BROKEN - open to Twist") : TEXT("recovered"));
 	RefreshColor();
-
-	if (bBroken && ComposureResetDelay > 0.f)
-	{
-		GetWorldTimerManager().SetTimer(ResetTimer, this, &AAnanseTrainingDummy::ResetComposure, ComposureResetDelay, false);
-	}
-}
-
-void AAnanseTrainingDummy::ResetComposure()
-{
-	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-	if (ASC && HasAuthority())
-	{
-		ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetComposureAttribute(), ASC->GetNumericAttribute(UAnanseAttributeSet::GetMaxComposureAttribute()));
-	}
 }
 
 void AAnanseTrainingDummy::RefreshColor()

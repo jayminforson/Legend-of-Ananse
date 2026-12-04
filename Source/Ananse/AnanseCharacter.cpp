@@ -18,6 +18,9 @@
 #include "AnanseSilkPullComponent.h"
 #include "InputModifiers.h"
 #include "AnanseGA_Slip.h"
+#include "AnanseGA_LightAttack.h"
+#include "AnanseGA_Twist.h"
+#include "AnanseEnemyBase.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
@@ -69,6 +72,8 @@ AAnanseCharacter::AAnanseCharacter()
 	SilkPullComponent = CreateDefaultSubobject<UAnanseSilkPullComponent>(TEXT("SilkPullComponent"));
 
 	SlipAbilityClass = UAnanseGA_Slip::StaticClass();
+	LightAttackAbilityClass = UAnanseGA_LightAttack::StaticClass();
+	TwistAbilityClass = UAnanseGA_Twist::StaticClass();
 
 	// Close over-the-shoulder framing (re-applied in BeginPlay so Blueprint/asset values win)
 	ApplyCameraConfig();
@@ -100,10 +105,49 @@ void AAnanseCharacter::GrantDefaultAbilities()
 		return;
 	}
 	bAbilitiesGranted = true;
-	if (SlipAbilityClass)
+	for (const TSubclassOf<UGameplayAbility>& AbilityClass : { SlipAbilityClass, LightAttackAbilityClass, TwistAbilityClass })
 	{
-		AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(SlipAbilityClass, 1, INDEX_NONE, this));
+		if (AbilityClass)
+		{
+			AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1, INDEX_NONE, this));
+		}
 	}
+}
+
+bool AAnanseCharacter::TryLightAttack()
+{
+	return AbilitySystemComponent && LightAttackAbilityClass && AbilitySystemComponent->TryActivateAbilityByClass(LightAttackAbilityClass);
+}
+
+bool AAnanseCharacter::TryTwist()
+{
+	return AbilitySystemComponent && TwistAbilityClass && AbilitySystemComponent->TryActivateAbilityByClass(TwistAbilityClass);
+}
+
+void AAnanseCharacter::SetTwistShield(AAnanseEnemyBase* Shield)
+{
+	TwistShield = Shield;
+}
+
+bool AAnanseCharacter::ConsumeTwistShield()
+{
+	AAnanseEnemyBase* Shield = TwistShield.Get();
+	if (!Shield)
+	{
+		return false;
+	}
+	Shield->ReleaseFromShield(true);
+	return true;
+}
+
+void AAnanseCharacter::LightAttackPressed()
+{
+	TryLightAttack();
+}
+
+void AAnanseCharacter::TwistPressed()
+{
+	TryTwist();
 }
 
 bool AAnanseCharacter::TrySlip()
@@ -206,6 +250,8 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 	if (!RecallStaffAction) { RecallStaffAction = MakeAction(TEXT("IA_RecallStaff_Default")); }
 	if (!SilkPullAction) { SilkPullAction = MakeAction(TEXT("IA_SilkPull_Default")); }
 	if (!SlipAction) { SlipAction = MakeAction(TEXT("IA_Slip_Default")); }
+	if (!LightAttackAction) { LightAttackAction = MakeAction(TEXT("IA_LightAttack_Default")); }
+	if (!TwistAction) { TwistAction = MakeAction(TEXT("IA_Twist_Default")); }
 
 	if (bBuildContext)
 	{
@@ -224,6 +270,10 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 		LockOnMappingContext->MapKey(SilkPullAction, EKeys::Gamepad_LeftShoulder);
 		LockOnMappingContext->MapKey(SlipAction, EKeys::LeftAlt);
 		LockOnMappingContext->MapKey(SlipAction, EKeys::Gamepad_FaceButton_Right);
+		LockOnMappingContext->MapKey(LightAttackAction, EKeys::LeftMouseButton);
+		LockOnMappingContext->MapKey(LightAttackAction, EKeys::Gamepad_FaceButton_Left);
+		LockOnMappingContext->MapKey(TwistAction, EKeys::V);
+		LockOnMappingContext->MapKey(TwistAction, EKeys::Gamepad_RightShoulder);
 
 		UInputMappingContext* Context = LockOnMappingContext;
 		auto Negate = [Context](bool bX, bool bY)
@@ -383,6 +433,10 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 
 		// Slip
 		EnhancedInputComponent->BindAction(SlipAction, ETriggerEvent::Started, this, &AAnanseCharacter::SlipPressed);
+
+		// Melee and Twist
+		EnhancedInputComponent->BindAction(LightAttackAction, ETriggerEvent::Started, this, &AAnanseCharacter::LightAttackPressed);
+		EnhancedInputComponent->BindAction(TwistAction, ETriggerEvent::Started, this, &AAnanseCharacter::TwistPressed);
 		AddLockOnMappingContext();
 	}
 	else

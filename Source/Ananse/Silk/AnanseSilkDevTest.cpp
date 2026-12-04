@@ -12,6 +12,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Ananse.h"
+#include "AnanseComposureTuning.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseGameMode.h"
 #include "AnanseGate.h"
@@ -23,6 +24,7 @@
 #include "AnanseTrainingDummy.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "EngineUtils.h"
 #include "GameFramework/Controller.h"
 #include "HAL/IConsoleManager.h"
@@ -104,6 +106,15 @@ namespace AnanseSilkTest
 	{
 		GState = MakeShared<FState>();
 		GState->World = World;
+
+		// Scripted run: ignore real keyboard/mouse/gamepad input so stray presses can't interfere
+		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+		{
+			if (APlayerController* PC = Cast<APlayerController>(InputPawn->GetController()))
+			{
+				InputPawn->DisableInput(PC);
+			}
+		}
 		AAnanseCharacter* Player = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0));
 		GState->Player = Player;
 
@@ -193,7 +204,7 @@ namespace AnanseSilkTest
 			const float After = Dummy ? FVector::Dist2D(Dummy->GetActorLocation(), P->GetActorLocation()) : 0.f;
 			Check(Before - After > 300.f, FString::Printf(TEXT("enemy pulled towards Ananse (%.0f -> %.0f cm)"), Before, After));
 			const float Now = Composure(Dummy);
-			Check(FMath::IsNearlyEqual(GState->SavedValue - Now, P->GetSilkPullComponent()->YankComposureDamage, 0.1f),
+			Check(FMath::IsNearlyEqual(GState->SavedValue - Now, UAnanseComposureTuning::Get(P).SilkYank, 0.1f),
 				FString::Printf(TEXT("yank Composure %.0f -> %.0f"), GState->SavedValue, Now));
 		});
 
@@ -258,6 +269,14 @@ static FAutoConsoleCommandWithWorld GAnanseSilkTestCommand(
 	TEXT("Scripted play test of Silk Pull (zip, enemy yank, ledge, lever) and the C++ game mode. Results in the log (SILKTEST lines)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 	{
+		// Stop real input straight away so mouse movement while the window opens can't turn the camera
+		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+		{
+			if (APlayerController* PC = Cast<APlayerController>(InputPawn->GetController()))
+			{
+				InputPawn->DisableInput(PC);
+			}
+		}
 		FTimerHandle Handle;
 		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World)]()
 		{

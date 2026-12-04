@@ -12,6 +12,8 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Ananse.h"
+#include "AnanseComposureTuning.h"
+#include "AnanseComposureTuning.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseCharacter.h"
 #include "AnanseGameplayTags.h"
@@ -22,6 +24,8 @@
 #include "AbilitySystemComponent.h"
 #include "Components/SplineComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/Controller.h"
+#include "Engine/Engine.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -74,6 +78,15 @@ namespace AnanseStaffTest
 		GState = MakeShared<FState>();
 		GState->World = World;
 
+		// Scripted run: ignore real keyboard/mouse/gamepad input so stray presses can't interfere
+		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+		{
+			if (APlayerController* PC = Cast<APlayerController>(InputPawn->GetController()))
+			{
+				InputPawn->DisableInput(PC);
+			}
+		}
+
 		AAnanseCharacter* Player = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0));
 		GState->Player = Player;
 		Check(Player != nullptr, TEXT("player is an Ananse character"));
@@ -86,12 +99,19 @@ namespace AnanseStaffTest
 		UAnanseLockOnComponent* LockOn = Player->GetLockOnComponent();
 		UAnanseStaffComponent* Staff = Player->GetStaffComponent();
 
-		// 1) Lock on
-		LockOn->ToggleLockOn();
+		// 1) Lock on (explicitly, whatever state lock-on was in)
+		LockOn->ClearLockOn();
+		LockOn->TryLockOn();
 		AAnanseTrainingDummy* Target = Cast<AAnanseTrainingDummy>(LockOn->GetLockedTarget());
 		GState->Target = Target;
 		Check(Target != nullptr, FString::Printf(TEXT("locked on to %s"), *GetNameSafe(LockOn->GetLockedTarget())));
-		if (!Target) { Finish(); return; }
+		if (!Target)
+		{
+			UE_LOG(LogAnanse, Display, TEXT("STAFFTEST INFO: player at %s"), *Player->GetActorLocation().ToCompactString());
+			GEngine->Exec(World, TEXT("Ananse.LockOnDebug"));
+			Finish();
+			return;
+		}
 		GState->ComposureBefore = Composure(Target);
 
 		// 2) Throw at the target
@@ -111,7 +131,7 @@ namespace AnanseStaffTest
 			const bool bPinnedTag = Target->GetAbilitySystemComponent()->HasMatchingGameplayTag(AnanseGameplayTags::State_Pinned);
 			Check(bPinnedTag, TEXT("target has State.Pinned"));
 			const float Now = Composure(Target);
-			Check(FMath::IsNearlyEqual(GState->ComposureBefore - Now, Staff->PinComposureDamage, 0.1f),
+			Check(FMath::IsNearlyEqual(GState->ComposureBefore - Now, UAnanseComposureTuning::Get(Player).StaffPin, 0.1f),
 				FString::Printf(TEXT("pin Composure %.0f -> %.0f"), GState->ComposureBefore, Now));
 
 			// 3) Recall, with another dummy moved onto the return path
@@ -138,7 +158,7 @@ namespace AnanseStaffTest
 				if (AAnanseTrainingDummy* Passer = GState->Passer.Get())
 				{
 					const float Now = Composure(Passer);
-					Check(FMath::IsNearlyEqual(GState->PasserComposureBefore - Now, Staff->RecallComposureDamage, 0.1f),
+					Check(FMath::IsNearlyEqual(GState->PasserComposureBefore - Now, UAnanseComposureTuning::Get(Player).StaffRecallPass, 0.1f),
 						FString::Printf(TEXT("returning staff hit %s: Composure %.0f -> %.0f"), *Passer->GetName(), GState->PasserComposureBefore, Now));
 				}
 
@@ -179,6 +199,19 @@ static FAutoConsoleCommandWithWorld GAnanseStaffTestCommand(
 	TEXT("Scripted play test of lock-on, staff throw, pin, Composure and recall. Results in the log (STAFFTEST lines)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 	{
+		// Stop real input straight away so mouse movement while the window opens can't turn the camera
+		if (AAnanseCharacter* InputPawn = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+		{
+			if (APlayerController* PC = Cast<APlayerController>(InputPawn->GetController()))
+			{
+				InputPawn->DisableInput(PC);
+				// Face forward again in case the mouse turned the camera while the window opened
+				if (AController* C = InputPawn->GetController())
+				{
+					C->SetControlRotation(FRotator(-10.f, InputPawn->GetActorRotation().Yaw, 0.f));
+				}
+			}
+		}
 		// Give the player a moment to spawn and settle
 		FTimerHandle Handle;
 		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World)]()

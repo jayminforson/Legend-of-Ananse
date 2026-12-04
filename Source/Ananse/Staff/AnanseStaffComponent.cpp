@@ -4,6 +4,7 @@
 #include "AnanseStaffProjectile.h"
 #include "AnanseLockOnComponent.h"
 #include "AnanseGameplayEffects.h"
+#include "AnanseComposureTuning.h"
 #include "Ananse.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
@@ -141,7 +142,7 @@ void UAnanseStaffComponent::NotifyStaffPinned(AActor* PinnedTo, bool bIsEnemy)
 		if (UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(PinnedTo))
 		{
 			AnanseEffects::ApplyPinned(GetOwnerASC(), TargetASC, PinStunDuration);
-			AnanseEffects::ApplyComposureDamage(GetOwnerASC(), TargetASC, PinComposureDamage);
+			AnanseEffects::ApplyComposureDamage(GetOwnerASC(), TargetASC, UAnanseComposureTuning::Get(this).StaffPin);
 		}
 		OnStaffHitEnemy.Broadcast(PinnedTo, false);
 	}
@@ -153,7 +154,7 @@ void UAnanseStaffComponent::NotifyStaffHitOnReturn(AActor* HitActor)
 {
 	if (UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(HitActor))
 	{
-		AnanseEffects::ApplyComposureDamage(GetOwnerASC(), TargetASC, RecallComposureDamage);
+		AnanseEffects::ApplyComposureDamage(GetOwnerASC(), TargetASC, UAnanseComposureTuning::Get(this).StaffRecallPass);
 	}
 	UE_LOG(LogAnanse, Log, TEXT("Returning staff struck %s"), *GetNameSafe(HitActor));
 	OnStaffHitEnemy.Broadcast(HitActor, true);
