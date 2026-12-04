@@ -16,6 +16,8 @@
 #include "AnanseHUDWidget.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "TimerManager.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
@@ -91,6 +93,32 @@ static FAutoConsoleCommandWithWorld GAnansePauseAICommand(TEXT("Ananse.PauseAI")
 		for (TActorIterator<AAnanseGhostAIController> It(World); It; ++It) { bAnyRunning |= !It->IsAIPaused(); }
 		AAnanseGhostAIController::SetAllGhostsPaused(World, bAnyRunning);
 		UE_LOG(LogAnanse, Display, TEXT("Ghost AI %s"), bAnyRunning ? TEXT("paused") : TEXT("running"));
+	}));
+
+// Ananse.SmokeShot [Delay]: after Delay seconds (default 6) take a screenshot, then quit.
+// Used by Tools/smoke-test-mac.sh to catch a packaged build that renders black.
+static FAutoConsoleCommandWithWorldAndArgs GAnanseSmokeShotCommand(TEXT("Ananse.SmokeShot"),
+	TEXT("Ananse.SmokeShot [DelaySeconds]: screenshot after a delay, then quit (packaged-build smoke test)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const float Delay = Args.Num() > 0 ? FCString::Atof(*Args[0]) : 6.f;
+		FTimerHandle ShotHandle;
+		World->GetTimerManager().SetTimer(ShotHandle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World)]()
+		{
+			UWorld* W = WeakWorld.Get();
+			if (!W)
+			{
+				return;
+			}
+			UE_LOG(LogAnanse, Display, TEXT("SMOKESHOT taking screenshot"));
+			GEngine->Exec(W, TEXT("HighResShot 1"));
+			FTimerHandle QuitHandle;
+			W->GetTimerManager().SetTimer(QuitHandle, FTimerDelegate::CreateLambda([]()
+			{
+				UE_LOG(LogAnanse, Display, TEXT("SMOKESHOT done, quitting"));
+				FPlatformMisc::RequestExit(false);
+			}), 3.f, false);
+		}), FMath::Max(Delay, 0.5f), false);
 	}));
 
 #endif // !UE_BUILD_SHIPPING
