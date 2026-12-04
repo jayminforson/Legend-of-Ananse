@@ -1,7 +1,10 @@
 #!/bin/sh
-# Smoke test for a packaged Mac build: launches the app, takes an in-game screenshot after a few
-# seconds (Ananse.SmokeShot), and fails if the picture is (nearly) black - e.g. the scene renders
-# with no light, the camera is inside geometry, or shaders are missing.
+# Smoke test for a packaged Mac build:
+#  1. Picture: launches the app, takes an in-game screenshot after a few seconds (Ananse.SmokeShot)
+#     and fails if it is (nearly) black - no light, camera inside geometry, missing shaders.
+#  2. Controls: launches it again and runs Ananse.InputSelfTest, which presses every mapped
+#     keyboard, mouse and gamepad control through the real input path and fails if any
+#     action doesn't fire.
 #
 # Usage: Tools/smoke-test-mac.sh [path/to/Ananse.app] [map]
 # Writes the screenshot next to the app as smoke-test.png.
@@ -59,3 +62,23 @@ if mean < 20 or lit_share < 0.25:
     sys.exit(1)
 print("SMOKE TEST PASSED")
 PY
+
+# ---- 2. Controls
+LOGDIR="$HOME/Library/Containers/com.YourCompany.Ananse/Data/Library/Logs/Ananse"
+[ -d "$LOGDIR" ] || LOGDIR="$HOME/Library/Logs/Ananse"
+rm -f "$LOGDIR/smoke-input.log"
+"$APP/Contents/MacOS/Ananse" $MAP -windowed -resx=1280 -resy=720 -nosplash \
+	-ExecCmds="Ananse.PauseAI,Ananse.InputSelfTest quit" -log=smoke-input.log >/dev/null 2>&1 &
+PID=$!
+( sleep 180; kill $PID 2>/dev/null ) &
+WATCHDOG=$!
+wait $PID || true
+kill $WATCHDOG 2>/dev/null || true
+
+RESULT=$(grep -h "INPUTTEST DONE" "$LOGDIR/smoke-input.log" 2>/dev/null | tail -1)
+grep -h "INPUTTEST FAIL" "$LOGDIR/smoke-input.log" 2>/dev/null | sed 's/.*INPUTTEST/INPUTTEST/' >&2 || true
+echo "Input test: ${RESULT#*INPUTTEST DONE: }"
+case "$RESULT" in
+	*", 0 failed"*) echo "INPUT TEST PASSED" ;;
+	*) echo "INPUT TEST FAILED: some controls did not reach their actions (see $LOGDIR/smoke-input.log)" >&2; exit 1 ;;
+esac

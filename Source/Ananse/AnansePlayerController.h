@@ -57,6 +57,17 @@ protected:
 	/** Gameplay initialization */
 	virtual void BeginPlay() override;
 
+public:
+	/** Development builds: log raw key events (Ananse.LogKeys 1) and remember the last device used */
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+
+	/** True when the last button or stick input came from a gamepad (for HUD prompts) */
+	UFUNCTION(BlueprintPure, Category="Input")
+	bool WasLastInputGamepad() const { return bLastInputGamepad; }
+
+protected:
+	bool bLastInputGamepad = false;
+
 	/** Input mapping context setup */
 	virtual void SetupInputComponent() override;
 

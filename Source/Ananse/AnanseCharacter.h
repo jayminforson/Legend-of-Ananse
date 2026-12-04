@@ -274,6 +274,9 @@ public:
 	/** Called by the slip ability when a slip begins */
 	void NotifySlipStarted();
 
+	/** Every button control in the default mapping context as (action name, key), for input self-tests */
+	TArray<TPair<FString, FKey>> GetButtonBindingsForTest() const;
+
 	/** Where the most recent slip started (used to judge perfect slips) */
 	UFUNCTION(BlueprintPure, Category="Slip")
 	FVector GetSlipStartLocation() const { return SlipStartLocation; }
