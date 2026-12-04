@@ -80,6 +80,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Movement", meta=(MakeEditWidget))
 	TArray<FVector> PatrolOffsets = { FVector(300.f, 0.f, 0.f), FVector(0.f, 300.f, 0.f), FVector(-300.f, 0.f, 0.f), FVector(0.f, -300.f, 0.f) };
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Look")
+	FLinearColor PaleColor = FLinearColor(0.78f, 0.86f, 0.95f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Look")
+	FLinearColor TelegraphColor = FLinearColor(0.75f, 0.1f, 0.35f);
+
 	UFUNCTION(BlueprintPure, Category="Ghost")
 	EAnanseGhostState GetGhostState() const { return GhostState; }
 

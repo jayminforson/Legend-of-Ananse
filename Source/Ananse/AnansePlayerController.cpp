@@ -8,6 +8,10 @@
 #include "Blueprint/UserWidget.h"
 #include "Ananse.h"
 #include "AnanseHUDWidget.h"
+#include "AnansePauseMenuWidget.h"
+#include "EnhancedInputComponent.h"
+#include "InputAction.h"
+#include "InputCoreTypes.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 void AAnansePlayerController::BeginPlay()
@@ -49,6 +53,26 @@ void AAnansePlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 
+	// Pause menu: Esc / P / gamepad Start, also works while paused
+	if (IsLocalPlayerController())
+	{
+		PauseAction = NewObject<UInputAction>(this, TEXT("IA_Pause_Default"), RF_Transient);
+		PauseAction->ValueType = EInputActionValueType::Boolean;
+		PauseAction->bTriggerWhenPaused = true;
+		MenuMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Menu_Default"), RF_Transient);
+		MenuMappingContext->MapKey(PauseAction, EKeys::Escape);
+		MenuMappingContext->MapKey(PauseAction, EKeys::P);
+		MenuMappingContext->MapKey(PauseAction, EKeys::Gamepad_Special_Right);
+		if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent))
+		{
+			EIC->BindAction(PauseAction, ETriggerEvent::Started, this, &AAnansePlayerController::TogglePauseMenu);
+		}
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+		{
+			Subsystem->AddMappingContext(MenuMappingContext, 5);
+		}
+	}
+
 	// only add IMCs for local player controllers
 	if (IsLocalPlayerController())
 	{
@@ -68,6 +92,81 @@ void AAnansePlayerController::SetupInputComponent()
 					Subsystem->AddMappingContext(CurrentContext, 0);
 				}
 			}
+		}
+	}
+}
+
+void AAnansePlayerController::TogglePauseMenu()
+{
+	SetPauseMenuOpen(!IsPauseMenuOpen());
+}
+
+bool AAnansePlayerController::IsPauseMenuOpen() const
+{
+	return PauseMenu && PauseMenu->IsInViewport();
+}
+
+void AAnansePlayerController::SetPauseMenuOpen(bool bOpen)
+{
+	if (bOpen == IsPauseMenuOpen())
+	{
+		return;
+	}
+	if (bOpen)
+	{
+		if (!PauseMenu)
+		{
+			PauseMenu = CreateWidget<UAnansePauseMenuWidget>(this, UAnansePauseMenuWidget::StaticClass());
+		}
+		PauseMenu->Refresh();
+		PauseMenu->AddToViewport(50);
+		SetPause(true);
+		FInputModeGameAndUI Mode;
+		Mode.SetWidgetToFocus(PauseMenu->TakeWidget());
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		SetInputMode(Mode);
+		SetShowMouseCursor(true);
+	}
+	else
+	{
+		PauseMenu->RemoveFromParent();
+		SetPause(false);
+		SetInputMode(FInputModeGameOnly());
+		SetShowMouseCursor(false);
+	}
+}
+
+void AAnansePlayerController::ShowTextCard(const FText& Title, const FText& Body, float Duration)
+{
+	CardTitle = Title;
+	CardBody = Body;
+	CardTimeLeft = Duration > 0.f ? Duration : TNumericLimits<float>::Max();
+}
+
+void AAnansePlayerController::ShowPrompt(const FText& Text, float Duration)
+{
+	PromptText = Text;
+	PromptTimeLeft = Duration > 0.f ? Duration : TNumericLimits<float>::Max();
+}
+
+void AAnansePlayerController::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (CardTimeLeft > 0.f)
+	{
+		CardTimeLeft -= DeltaSeconds;
+		if (CardTimeLeft <= 0.f)
+		{
+			CardTitle = FText::GetEmpty();
+			CardBody = FText::GetEmpty();
+		}
+	}
+	if (PromptTimeLeft > 0.f)
+	{
+		PromptTimeLeft -= DeltaSeconds;
+		if (PromptTimeLeft <= 0.f)
+		{
+			PromptText = FText::GetEmpty();
 		}
 	}
 }

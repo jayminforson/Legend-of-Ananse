@@ -280,6 +280,8 @@ public:
 
 private:
 
+	void HandleHealthChanged(const struct FOnAttributeChangeData& Data);
+
 	FVector SlipStartLocation = FVector::ZeroVector;
 	TWeakObjectPtr<class AAnanseEnemyBase> TwistShield;
 	bool bGodMode = false;
