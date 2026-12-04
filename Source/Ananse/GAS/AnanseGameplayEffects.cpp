@@ -6,6 +6,27 @@
 #include "AnanseGameplayTags.h"
 
 const FName AnanseSetByCaller::ComposureDamage(TEXT("Ananse.ComposureDamage"));
+const FName AnanseSetByCaller::HealthDamage(TEXT("Ananse.HealthDamage"));
+
+UAnanseGE_HealthDamage::UAnanseGE_HealthDamage()
+{
+	DurationPolicy = EGameplayEffectDurationType::Instant;
+
+	FSetByCallerFloat SetByCaller;
+	SetByCaller.DataName = AnanseSetByCaller::HealthDamage;
+
+	FGameplayModifierInfo Mod;
+	Mod.Attribute = UAnanseAttributeSet::GetHealthAttribute();
+	Mod.ModifierOp = EGameplayModOp::Additive;
+	Mod.ModifierMagnitude = FGameplayEffectModifierMagnitude(SetByCaller);
+	Modifiers.Add(Mod);
+}
+
+UAnanseGE_TimedTag::UAnanseGE_TimedTag()
+{
+	DurationPolicy = EGameplayEffectDurationType::HasDuration;
+	DurationMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(1.f));
+}
 
 UAnanseGE_ComposureDamage::UAnanseGE_ComposureDamage()
 {
@@ -63,5 +84,43 @@ namespace AnanseEffects
 		Spec.Data->SetDuration(Duration, true);
 		Spec.Data->DynamicGrantedTags.AddTag(AnanseGameplayTags::State_Pinned);
 		return Instigator->ApplyGameplayEffectSpecToTarget(*Spec.Data, Target).WasSuccessfullyApplied();
+	}
+
+	bool ApplyHealthDamage(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, float Amount)
+	{
+		if (!Target || Amount <= 0.f)
+		{
+			return false;
+		}
+		UAbilitySystemComponent* Instigator = Source ? Source : Target;
+		FGameplayEffectSpecHandle Spec = Instigator->MakeOutgoingSpec(UAnanseGE_HealthDamage::StaticClass(), 1.f, Instigator->MakeEffectContext());
+		if (!Spec.IsValid())
+		{
+			return false;
+		}
+		Spec.Data->SetSetByCallerMagnitude(AnanseSetByCaller::HealthDamage, -Amount);
+		return Instigator->ApplyGameplayEffectSpecToTarget(*Spec.Data, Target).WasSuccessfullyApplied();
+	}
+
+	bool ApplyTimedTag(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, const FGameplayTag& Tag, float Duration)
+	{
+		if (!Target || !Tag.IsValid() || Duration <= 0.f)
+		{
+			return false;
+		}
+		UAbilitySystemComponent* Instigator = Source ? Source : Target;
+		FGameplayEffectSpecHandle Spec = Instigator->MakeOutgoingSpec(UAnanseGE_TimedTag::StaticClass(), 1.f, Instigator->MakeEffectContext());
+		if (!Spec.IsValid())
+		{
+			return false;
+		}
+		Spec.Data->SetDuration(Duration, true);
+		Spec.Data->DynamicGrantedTags.AddTag(Tag);
+		return Instigator->ApplyGameplayEffectSpecToTarget(*Spec.Data, Target).WasSuccessfullyApplied();
+	}
+
+	int32 RemoveTimedTag(UAbilitySystemComponent* Target, const FGameplayTag& Tag)
+	{
+		return Target ? Target->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(Tag)) : 0;
 	}
 }
