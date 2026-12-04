@@ -101,6 +101,7 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase) override;
 	virtual void OnPinnedChanged(bool bPinned) override;
+	virtual void OnHitFlashChanged() override { RefreshColor(); }
 	virtual void ResetEnemy() override;
 
 	UFUNCTION()

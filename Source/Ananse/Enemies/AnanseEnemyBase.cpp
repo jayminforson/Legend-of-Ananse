@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "AnanseFeedback.h"
 
 AAnanseEnemyBase::AAnanseEnemyBase()
 {
@@ -98,6 +99,11 @@ void AAnanseEnemyBase::InitAbilitySystem()
 
 void AAnanseEnemyBase::HandleHealthChanged(const FOnAttributeChangeData& Data)
 {
+	if (Data.NewValue < Data.OldValue)
+	{
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 110.f),
+			FString::Printf(TEXT("-%.0f"), Data.OldValue - Data.NewValue), FLinearColor(1.f, 0.35f, 0.25f), 1.1f);
+	}
 	if (Data.NewValue <= 0.f && HasAuthority())
 	{
 		Defeat();
@@ -142,6 +148,29 @@ void AAnanseEnemyBase::OnPinnedChanged(bool bPinned)
 {
 	UpdateMobility();
 	BP_OnPinnedChanged(bPinned);
+}
+
+void AAnanseEnemyBase::ReactToHit(const FVector& From, float Knockback)
+{
+	if (bDefeated)
+	{
+		return;
+	}
+	HitFlashUntil = GetWorld()->GetTimeSeconds() + 0.12;
+	OnHitFlashChanged();
+	GetWorldTimerManager().SetTimer(HitFlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { OnHitFlashChanged(); }), 0.13f, false);
+
+	if (Knockback > 0.f && !IsImmobilised() && !IsHeldAsShield() && !bBeingThrown)
+	{
+		FVector Away = GetActorLocation() - From;
+		Away.Z = 0.f;
+		LaunchCharacter(Away.GetSafeNormal() * Knockback + FVector(0.f, 0.f, Knockback * 0.25f), true, false);
+	}
+}
+
+bool AAnanseEnemyBase::IsHitFlashing() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() < HitFlashUntil;
 }
 
 void AAnanseEnemyBase::HandleImmobileTagChanged(const FGameplayTag Tag, int32 NewCount)
@@ -457,6 +486,8 @@ void AAnanseEnemyBase::HandleComposureChanged(const FOnAttributeChangeData& Data
 	if (Data.NewValue < Data.OldValue)
 	{
 		LastComposureLossTime = GetWorld()->GetTimeSeconds();
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 140.f),
+			FString::Printf(TEXT("-%.0f"), Data.OldValue - Data.NewValue), FLinearColor(0.85f, 0.85f, 1.f), 0.9f);
 	}
 
 	const FGameplayTag BrokenTag = AnanseGameplayTags::State_Composure_Broken;
@@ -473,6 +504,8 @@ void AAnanseEnemyBase::HandleComposureChanged(const FOnAttributeChangeData& Data
 	{
 		BrokenSinceTime = GetWorld()->GetTimeSeconds();
 		CancelAttack();
+		AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Broken);
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 170.f), TEXT("BROKEN"), FLinearColor(1.f, 0.75f, 0.05f), 1.4f);
 	}
 
 	OnComposureBrokenChanged.Broadcast(this, bIsBroken);
