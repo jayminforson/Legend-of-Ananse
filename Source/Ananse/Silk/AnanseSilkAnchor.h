@@ -1,0 +1,47 @@
+// Legend of Ananse
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "AnanseLockOnTarget.h"
+#include "AnanseSilkAnchor.generated.h"
+
+class UStaticMeshComponent;
+class USceneComponent;
+
+/**
+ *  An authored point Ananse can zip to with Silk Pull.
+ *  Zips always end on LandingPoint, which designers place on a safe floor.
+ */
+UCLASS()
+class ANANSE_API AAnanseSilkAnchor : public AActor, public IAnanseLockOnTarget
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	/** Where Ananse's feet end up after a zip. Move it in the level */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<USceneComponent> LandingPoint;
+
+public:
+
+	AAnanseSilkAnchor();
+
+	/** World location of the landing point (feet) */
+	UFUNCTION(BlueprintPure, Category="Silk")
+	FVector GetLandingLocation() const;
+
+	/** Disabled anchors can't be locked or zipped to */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk")
+	bool bEnabled = true;
+
+	//~ IAnanseLockOnTarget
+	virtual FVector GetLockOnLocation_Implementation() const override;
+	virtual bool CanBeLockedOn_Implementation() const override { return bEnabled; }
+};
