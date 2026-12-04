@@ -4,6 +4,7 @@
 #include "AbilitySystemComponent.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseGameplayTags.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 AAnanseEnemyBase::AAnanseEnemyBase()
 {
@@ -62,7 +63,31 @@ void AAnanseEnemyBase::InitAbilitySystem()
 		bAbilitySystemInitialized = true;
 		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UAnanseAttributeSet::GetComposureAttribute())
 			.AddUObject(this, &AAnanseEnemyBase::HandleComposureChanged);
+		AbilitySystemComponent->RegisterGameplayTagEvent(AnanseGameplayTags::State_Pinned, EGameplayTagEventType::NewOrRemoved)
+			.AddUObject(this, &AAnanseEnemyBase::HandlePinnedTagChanged);
 	}
+}
+
+void AAnanseEnemyBase::HandlePinnedTagChanged(const FGameplayTag Tag, int32 NewCount)
+{
+	OnPinnedChanged(NewCount > 0);
+}
+
+void AAnanseEnemyBase::OnPinnedChanged(bool bPinned)
+{
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		if (bPinned)
+		{
+			Move->StopMovementImmediately();
+			Move->DisableMovement();
+		}
+		else
+		{
+			Move->SetMovementMode(MOVE_Walking);
+		}
+	}
+	BP_OnPinnedChanged(bPinned);
 }
 
 void AAnanseEnemyBase::HandleComposureChanged(const FOnAttributeChangeData& Data)
