@@ -38,6 +38,8 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	TelegraphColor = FLinearColor(0.45f, 0.05f, 0.6f);
 	LockOnHeightOffset = 70.f;
 	KnockbackScale = 0.f; // too big to shove
+	bTwistDefeats = false; // a Twist hurts it badly instead
+	TwistDamage = 110.f;
 }
 
 void AAnanseGraveKeeper::BeginPlay()
