@@ -63,6 +63,13 @@ protected:
 
 	virtual void PossessedBy(AController* NewController) override;
 
+	/** Called when State.Pinned is added or removed. Base version stops movement while pinned */
+	virtual void OnPinnedChanged(bool bPinned);
+
+	/** Blueprint hook for pinned reactions */
+	UFUNCTION(BlueprintImplementableEvent, Category="Abilities", meta=(DisplayName="On Pinned Changed"))
+	void BP_OnPinnedChanged(bool bPinned);
+
 	/** Blueprint hook for reactions (stagger animation, VFX) when Composure breaks or recovers */
 	UFUNCTION(BlueprintImplementableEvent, Category="Abilities", meta=(DisplayName="On Composure Broken Changed"))
 	void BP_OnComposureBrokenChanged(bool bBroken);
@@ -72,6 +79,8 @@ private:
 	void InitAbilitySystem();
 
 	void HandleComposureChanged(const FOnAttributeChangeData& Data);
+
+	void HandlePinnedTagChanged(const FGameplayTag Tag, int32 NewCount);
 
 	bool bAbilitySystemInitialized = false;
 };
