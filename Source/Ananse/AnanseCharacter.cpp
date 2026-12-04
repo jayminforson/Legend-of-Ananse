@@ -13,6 +13,11 @@
 #include "Ananse.h"
 #include "AbilitySystemComponent.h"
 #include "AnanseAttributeSet.h"
+#include "AnanseLockOnComponent.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputCoreTypes.h"
+#include "GameFramework/PlayerController.h"
 
 AAnanseCharacter::AAnanseCharacter()
 {
@@ -55,6 +60,11 @@ AAnanseCharacter::AAnanseCharacter()
 
 	AttributeSet = CreateDefaultSubobject<UAnanseAttributeSet>(TEXT("AttributeSet"));
 
+	LockOnComponent = CreateDefaultSubobject<UAnanseLockOnComponent>(TEXT("LockOnComponent"));
+
+	// Close over-the-shoulder framing (re-applied in BeginPlay so Blueprint/asset values win)
+	ApplyCameraConfig();
+
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
 }
@@ -84,6 +94,137 @@ void AAnanseCharacter::OnRep_PlayerState()
 	}
 }
 
+void AAnanseCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	ApplyCameraConfig();
+
+	if (LockOnComponent)
+	{
+		LockOnComponent->OnTargetChanged.AddUniqueDynamic(this, &AAnanseCharacter::HandleLockOnTargetChanged);
+	}
+}
+
+const FAnanseCameraConfig& AAnanseCharacter::GetActiveCameraConfig() const
+{
+	return CameraSettings ? CameraSettings->Config : CameraConfig;
+}
+
+void AAnanseCharacter::ApplyCameraConfig()
+{
+	const FAnanseCameraConfig& Config = GetActiveCameraConfig();
+
+	if (CameraBoom)
+	{
+		CameraBoom->TargetArmLength = Config.ArmLength;
+		CameraBoom->SocketOffset = Config.ShoulderOffset;
+		CameraBoom->TargetOffset = FVector::ZeroVector;
+		CameraBoom->SetRelativeLocation(Config.PivotOffset);
+		CameraBoom->bEnableCameraLag = Config.bEnablePositionLag;
+		CameraBoom->CameraLagSpeed = Config.PositionLagSpeed;
+		CameraBoom->CameraLagMaxDistance = Config.MaxPositionLagDistance;
+		CameraBoom->bEnableCameraRotationLag = Config.bEnableRotationLag;
+		CameraBoom->CameraRotationLagSpeed = Config.RotationLagSpeed;
+	}
+
+	if (FollowCamera)
+	{
+		FollowCamera->SetFieldOfView(Config.FieldOfView);
+	}
+
+	if (LockOnComponent)
+	{
+		LockOnComponent->ControlRotationInterpSpeed = Config.LockOnRotationSpeed;
+		LockOnComponent->PitchOffset = Config.LockOnPitchOffset;
+	}
+}
+
+void AAnanseCharacter::EnsureDefaultLockOnInput()
+{
+	auto MakeAction = [this](const TCHAR* Name)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this, Name, RF_Transient);
+		Action->ValueType = EInputActionValueType::Boolean;
+		return Action;
+	};
+
+	const bool bBuildContext = (LockOnMappingContext == nullptr);
+
+	if (!LockOnAction) { LockOnAction = MakeAction(TEXT("IA_LockOn_Default")); }
+	if (!SwitchTargetLeftAction) { SwitchTargetLeftAction = MakeAction(TEXT("IA_SwitchTargetLeft_Default")); }
+	if (!SwitchTargetRightAction) { SwitchTargetRightAction = MakeAction(TEXT("IA_SwitchTargetRight_Default")); }
+
+	if (bBuildContext)
+	{
+		LockOnMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_LockOn_Default"), RF_Transient);
+		LockOnMappingContext->MapKey(LockOnAction, EKeys::MiddleMouseButton);
+		LockOnMappingContext->MapKey(LockOnAction, EKeys::Gamepad_RightThumbstick);
+		LockOnMappingContext->MapKey(SwitchTargetLeftAction, EKeys::Q);
+		LockOnMappingContext->MapKey(SwitchTargetLeftAction, EKeys::Gamepad_DPad_Left);
+		LockOnMappingContext->MapKey(SwitchTargetRightAction, EKeys::E);
+		LockOnMappingContext->MapKey(SwitchTargetRightAction, EKeys::Gamepad_DPad_Right);
+	}
+}
+
+void AAnanseCharacter::AddLockOnMappingContext()
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController() || !LockOnMappingContext)
+	{
+		return;
+	}
+
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		if (!Subsystem->HasMappingContext(LockOnMappingContext))
+		{
+			Subsystem->AddMappingContext(LockOnMappingContext, LockOnMappingPriority);
+		}
+	}
+}
+
+void AAnanseCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+
+	EnsureDefaultLockOnInput();
+	AddLockOnMappingContext();
+}
+
+void AAnanseCharacter::LockOnPressed()
+{
+	if (LockOnComponent)
+	{
+		LockOnComponent->ToggleLockOn();
+	}
+}
+
+void AAnanseCharacter::SwitchTargetLeft()
+{
+	if (LockOnComponent)
+	{
+		LockOnComponent->SwitchTarget(-1.f);
+	}
+}
+
+void AAnanseCharacter::SwitchTargetRight()
+{
+	if (LockOnComponent)
+	{
+		LockOnComponent->SwitchTarget(1.f);
+	}
+}
+
+void AAnanseCharacter::HandleLockOnTargetChanged(AActor* NewTarget, AActor* OldTarget)
+{
+	const bool bLocked = (NewTarget != nullptr);
+
+	// Locked: face the controller (and so the target) and strafe. Free: turn towards movement.
+	GetCharacterMovement()->bOrientRotationToMovement = !bLocked;
+	GetCharacterMovement()->bUseControllerDesiredRotation = bLocked;
+}
+
 void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	// Set up action bindings
@@ -99,6 +240,13 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 
 		// Looking
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AAnanseCharacter::Look);
+
+		// Lock-on
+		EnsureDefaultLockOnInput();
+		EnhancedInputComponent->BindAction(LockOnAction, ETriggerEvent::Started, this, &AAnanseCharacter::LockOnPressed);
+		EnhancedInputComponent->BindAction(SwitchTargetLeftAction, ETriggerEvent::Started, this, &AAnanseCharacter::SwitchTargetLeft);
+		EnhancedInputComponent->BindAction(SwitchTargetRightAction, ETriggerEvent::Started, this, &AAnanseCharacter::SwitchTargetRight);
+		AddLockOnMappingContext();
 	}
 	else
 	{
@@ -146,6 +294,12 @@ void AAnanseCharacter::DoMove(float Right, float Forward)
 
 void AAnanseCharacter::DoLook(float Yaw, float Pitch)
 {
+	// While locked on, the lock-on component steers the camera
+	if (LockOnComponent && LockOnComponent->IsLockedOn())
+	{
+		return;
+	}
+
 	if (GetController() != nullptr)
 	{
 		// add yaw and pitch input to controller
