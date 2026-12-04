@@ -7,11 +7,22 @@
 #include "AbilitySystemInterface.h"
 #include "GameplayEffectTypes.h"
 #include "AnanseLockOnTarget.h"
+#include "AnanseCombat.h"
 #include "AnanseEnemyBase.generated.h"
 
 class UAbilitySystemComponent;
 class UAnanseAttributeSet;
 class AAnanseCharacter;
+
+UENUM(BlueprintType)
+enum class EAnanseEnemyAttackPhase : uint8
+{
+	Idle,
+	/** Wind-up: readable warning before the hit */
+	Telegraph,
+	/** The swing can connect */
+	Window
+};
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAnanseComposureBrokenChanged, AAnanseEnemyBase*, Enemy, bool, bBroken);
 
@@ -64,6 +75,66 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lock-On", meta=(Units="cm"))
 	float LockOnHeightOffset = 40.f;
 
+	// --- Telegraphed attack (shared by all enemies; resolved by AnanseCombat so slips and shields work) ---
+
+	/** Wind-up before the hit window */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin="0.05", Units="s"))
+	float TelegraphTime = 0.6f;
+
+	/** How long the swing can connect */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin="0.02", Units="s"))
+	float HitWindowTime = 0.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin="0", Units="cm"))
+	float AttackReach = 260.f;
+
+	/** Half-angle in front of the enemy the swing covers */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin="0", ClampMax="180", Units="deg"))
+	float AttackHalfAngle = 75.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin="0"))
+	float AttackDamage = 10.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack")
+	FAnansePerfectSlipSettings PerfectSlip;
+
+	/** Start one swing at the player now (turns to face them). Returns false if it can't attack */
+	UFUNCTION(BlueprintCallable, Category="Attack")
+	virtual bool PerformAttack();
+
+	/** Not defeated, held, pinned, staggered or broken */
+	UFUNCTION(BlueprintPure, Category="Attack")
+	bool CanAttack() const;
+
+	UFUNCTION(BlueprintPure, Category="Attack")
+	bool IsAttacking() const { return AttackPhase != EAnanseEnemyAttackPhase::Idle; }
+
+	UFUNCTION(BlueprintPure, Category="Attack")
+	EAnanseEnemyAttackPhase GetAttackPhase() const { return AttackPhase; }
+
+	/** Outcome of the most recent swing */
+	UFUNCTION(BlueprintPure, Category="Attack")
+	EAnanseAttackOutcome GetLastAttackOutcome() const { return LastOutcome; }
+
+	/** Is a world point inside the swing? */
+	bool IsInReach(const FVector& Point) const;
+
+	/** Stop a swing in progress (e.g. when pinned or broken) */
+	void CancelAttack();
+
+	/** Pinned, staggered or held */
+	bool IsImmobilised() const;
+
+	/** In the air from a Twist throw or fling (lands -> false) */
+	bool IsBeingThrown() const { return bBeingThrown; }
+
+	/** Back to how it started: alive, full Health and Composure, at its start spot (debug / arena reset) */
+	UFUNCTION(BlueprintCallable, Category="Abilities")
+	virtual void ResetEnemy();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void Landed(const FHitResult& Hit) override;
+
 	// --- Twist reactions (called by Ananse's Twist on a broken enemy) ---
 
 	/** Thrown into another enemy: both lose heavy Composure on impact and the target staggers */
@@ -98,6 +169,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category="Abilities", meta=(DisplayName="On Pinned Changed"))
 	void BP_OnPinnedChanged(bool bPinned);
 
+	/** Visual hook for attack phases (arm raise, colour) */
+	virtual void OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase) {}
+
 	/** Blueprint hook for reactions (stagger animation, VFX) when Composure breaks or recovers */
 	UFUNCTION(BlueprintImplementableEvent, Category="Abilities", meta=(DisplayName="On Composure Broken Changed"))
 	void BP_OnComposureBrokenChanged(bool bBroken);
@@ -119,6 +193,17 @@ private:
 	void TickComposureRecovery();
 
 	void HandleFlingImpact();
+
+	void OpenHitWindow();
+	void CloseHitWindow();
+	void SetAttackPhase(EAnanseEnemyAttackPhase NewPhase);
+
+	EAnanseEnemyAttackPhase AttackPhase = EAnanseEnemyAttackPhase::Idle;
+	EAnanseAttackOutcome LastOutcome = EAnanseAttackOutcome::Missed;
+	bool bResolvedThisSwing = false;
+	bool bBeingThrown = false;
+	FTimerHandle AttackPhaseTimer;
+	FTransform StartTransform;
 
 	FTimerHandle RecoveryTimer;
 	FTimerHandle FlingTimer;
