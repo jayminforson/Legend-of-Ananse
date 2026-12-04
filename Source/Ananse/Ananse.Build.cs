@@ -18,13 +18,18 @@ public class Ananse : ModuleRules
 			"StateTreeModule",
 			"GameplayStateTreeModule",
 			"UMG",
-			"Slate"
+			"Slate",
+			"GameplayAbilities",
+			"GameplayTags",
+			"GameplayTasks"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Ananse",
+			"Ananse/GAS",
+			"Ananse/Enemies",
 			"Ananse/Variant_Platforming",
 			"Ananse/Variant_Platforming/Animation",
 			"Ananse/Variant_Combat",
