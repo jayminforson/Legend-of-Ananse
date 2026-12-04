@@ -17,6 +17,7 @@ class UAbilitySystemComponent;
 class UAnanseAttributeSet;
 class UAnanseLockOnComponent;
 class UAnanseStaffComponent;
+class UAnanseSilkPullComponent;
 class UInputMappingContext;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -53,6 +54,10 @@ class AAnanseCharacter : public ACharacter, public IAbilitySystemInterface
 	/** Throws and recalls the hooked staff */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UAnanseStaffComponent> StaffComponent;
+
+	/** Zips to anchors, yanks enemies, pulls levers */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UAnanseSilkPullComponent> SilkPullComponent;
 	
 protected:
 
@@ -83,6 +88,10 @@ protected:
 	/** Recall the staff. If empty, a default is created (R / Gamepad Y) */
 	UPROPERTY(EditAnywhere, Category="Input|Staff")
 	TObjectPtr<UInputAction> RecallStaffAction;
+
+	/** Silk Pull. If empty, a default is created (F / Left Bumper) */
+	UPROPERTY(EditAnywhere, Category="Input|Silk")
+	TObjectPtr<UInputAction> SilkPullAction;
 
 	/** Mapping context for the lock-on and staff actions. If empty, a default is built from the keys above */
 	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
@@ -144,6 +153,7 @@ protected:
 	void SwitchTargetRight();
 	void ThrowStaffPressed();
 	void RecallStaffPressed();
+	void SilkPullPressed();
 
 	/** Strafe around the target while locked; free movement otherwise */
 	UFUNCTION()
@@ -193,6 +203,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Staff")
 	UAnanseStaffComponent* GetStaffComponent() const { return StaffComponent; }
+
+	UFUNCTION(BlueprintPure, Category="Silk")
+	UAnanseSilkPullComponent* GetSilkPullComponent() const { return SilkPullComponent; }
 
 	/** Returns CameraBoom subobject **/
 	FORCEINLINE class USpringArmComponent* GetCameraBoom() const { return CameraBoom; }

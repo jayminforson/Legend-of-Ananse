@@ -11,4 +11,7 @@ namespace AnanseGameplayTags
 
 	/** Pinned by Ananse's staff: briefly stunned and unable to move. */
 	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Pinned);
+
+	/** Defeated (Health 0, fell into a hazard). */
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
 }

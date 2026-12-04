@@ -171,6 +171,16 @@ void UAnanseLockOnComponent::ClearLockOn()
 	SetTarget(nullptr);
 }
 
+bool UAnanseLockOnComponent::LockOnTo(AActor* Target)
+{
+	if (!IsValidTarget(Target))
+	{
+		return false;
+	}
+	SetTarget(Target);
+	return true;
+}
+
 bool UAnanseLockOnComponent::SwitchTarget(float Direction)
 {
 	AActor* Current = LockedTarget.Get();
