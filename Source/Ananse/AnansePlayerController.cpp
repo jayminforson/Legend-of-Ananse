@@ -7,6 +7,8 @@
 #include "InputMappingContext.h"
 #include "Blueprint/UserWidget.h"
 #include "Ananse.h"
+#include "InputKeyEventArgs.h"
+#include "HAL/IConsoleManager.h"
 #include "AnanseHUDWidget.h"
 #include "AnansePauseMenuWidget.h"
 #include "EnhancedInputComponent.h"
@@ -169,6 +171,23 @@ void AAnansePlayerController::Tick(float DeltaSeconds)
 			PromptText = FText::GetEmpty();
 		}
 	}
+}
+
+static TAutoConsoleVariable<int32> CVarAnanseLogKeys(TEXT("Ananse.LogKeys"), 0, TEXT("1 = log every raw key event the player controller receives"));
+
+bool AAnansePlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	if (Params.Event == IE_Pressed || (Params.Key.IsAxis1D() && FMath::Abs(Params.AmountDepressed) > 0.5f))
+	{
+		bLastInputGamepad = Params.Key.IsGamepadKey();
+	}
+#if !UE_BUILD_SHIPPING
+	if (CVarAnanseLogKeys.GetValueOnGameThread() > 0 && Params.Event != IE_Axis)
+	{
+		UE_LOG(LogAnanse, Display, TEXT("RAWKEY %s %s"), *Params.Key.ToString(), Params.Event == IE_Pressed ? TEXT("pressed") : (Params.Event == IE_Released ? TEXT("released") : TEXT("other")));
+	}
+#endif
+	return Super::InputKey(Params);
 }
 
 bool AAnansePlayerController::ShouldUseTouchControls() const

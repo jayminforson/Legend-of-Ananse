@@ -6,6 +6,7 @@
 #include "AnanseEnemyBase.h"
 #include "AnanseGA_Twist.h"
 #include "AnanseGraveKeeper.h"
+#include "AnanseFeedback.h"
 #include "AnansePlayerController.h"
 #include "AnanseGameplayTags.h"
 #include "AnanseLockOnComponent.h"
@@ -73,7 +74,12 @@ AAnanseCharacter* UAnanseHUDWidget::GetAnanse() const
 FString UAnanseHUDWidget::GetTwistPromptText() const
 {
 	const AAnanseCharacter* Ananse = GetAnanse();
-	return (Ananse && UAnanseGA_Twist::FindTwistTarget(Ananse)) ? TEXT("[V / RB]  TWIST") : FString();
+	if (!Ananse || !UAnanseGA_Twist::FindTwistTarget(Ananse))
+	{
+		return FString();
+	}
+	const AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetOwningPlayer());
+	return (PC && PC->WasLastInputGamepad()) ? TEXT("[TRIANGLE]  TWIST") : TEXT("[V]  TWIST");
 }
 
 int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& MyCullingRect,
@@ -153,6 +159,34 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
+	// --- "BROKEN" over every broken enemy ---
+	for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
+	{
+		FVector2D Pos;
+		if (It->IsOpenToTwist() && !It->IsDefeated() && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 150.f), Pos, false))
+		{
+			Label(Out, Layer + 4, Geo, Pos - FVector2D(34.f, 30.f), TEXT("BROKEN"), 12, BrokenColor);
+		}
+	}
+
+	// --- Floating numbers ---
+	{
+		TArray<AnanseFeedback::FFloatingNumber>& Numbers = AnanseFeedback::GetNumbers();
+		const double Now = Ananse->GetWorld()->GetRealTimeSeconds();
+		Numbers.RemoveAll([Now](const AnanseFeedback::FFloatingNumber& N) { return Now - N.SpawnTime > AnanseFeedback::NumberLifetime || Now < N.SpawnTime; });
+		for (const AnanseFeedback::FFloatingNumber& N : Numbers)
+		{
+			const float Age = (float)(Now - N.SpawnTime) / AnanseFeedback::NumberLifetime;
+			FVector2D Pos;
+			if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, N.Location + FVector(0.f, 0.f, 80.f * Age), Pos, false))
+			{
+				FLinearColor C = N.Color;
+				C.A = 1.f - Age * Age;
+				Label(Out, Layer + 5, Geo, Pos, N.Text, FMath::RoundToInt(13.f * N.Scale), C);
+			}
+		}
+	}
+
 	// --- Lock-on marker ---
 	if (const UAnanseLockOnComponent* LockOn = Ananse->GetLockOnComponent())
 	{
@@ -208,6 +242,30 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			const FVector2D PromptPos(ScreenSize.X * 0.5f - PromptSize.X * 0.5f, ScreenSize.Y - 180.f);
 			Box(Out, Layer + 6, Geo, PromptPos, PromptSize, Panel);
 			Label(Out, Layer + 7, Geo, PromptPos + FVector2D(20.f, 10.f), Prompt, 14, Text);
+		}
+	}
+
+	// --- Controls hint (bottom left; follows the last device used) ---
+	if (const AAnansePlayerController* HintPC = Cast<AAnansePlayerController>(PC))
+	{
+		const bool bPad = HintPC->WasLastInputGamepad();
+		if (HintPC->IsControlsHintShown())
+		{
+			const TArray<FString> Lines = bPad
+				? TArray<FString>{ TEXT("Square  attack"), TEXT("R2 throw staff   R1 recall"), TEXT("L1 Silk Pull"), TEXT("Circle  slip"), TEXT("Triangle  Twist"),
+					TEXT("R3 / L2 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Options  pause   Share  hide this") }
+				: TArray<FString>{ TEXT("Left click / J  attack"), TEXT("Right click / K  throw staff   R  recall"), TEXT("F  Silk Pull"), TEXT("Option / Shift  slip"), TEXT("V  Twist"),
+					TEXT("Tab / middle click  lock on   Q E  switch"), TEXT("Space  jump"), TEXT("Esc / P  pause   H  hide this") };
+			const FVector2D HintPos(24.f, ScreenSize.Y - 40.f - Lines.Num() * 20.f);
+			Box(Out, Layer, Geo, HintPos - FVector2D(10.f, 10.f), FVector2D(380.f, Lines.Num() * 20.f + 20.f), Panel);
+			for (int32 i = 0; i < Lines.Num(); ++i)
+			{
+				Label(Out, Layer + 2, Geo, HintPos + FVector2D(0.f, i * 20.f), Lines[i], 10, Text);
+			}
+		}
+		else
+		{
+			Label(Out, Layer + 2, Geo, FVector2D(24.f, ScreenSize.Y - 34.f), bPad ? TEXT("Share: show controls") : TEXT("H: show controls"), 9, Text);
 		}
 	}
 

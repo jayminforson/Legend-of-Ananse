@@ -156,7 +156,10 @@ namespace AnanseTwistTest
 		Step(0.1f, []()
 		{
 			AAnanseCharacter* P = GState->Player.Get();
-			Check(P->TryLightAttack() && P->MeleeComboIndex == 0, TEXT("combo restarts after a pause"));
+			// The finisher knocks the dummy back: step up to it again
+			AAnanseTrainingDummy* D = Dummy(TEXT("TrainingDummy_0"));
+			Place(D->GetActorLocation() - FVector(120.f, 0.f, 0.f), D->GetActorLocation());
+			Check(P->TryLightAttack() && P->MeleeComboIndex == 0 && P->LastMeleeHits == 1, TEXT("combo restarts after a pause"));
 			GState->C = Composure(Dummy(TEXT("TrainingDummy_0")));
 		});
 

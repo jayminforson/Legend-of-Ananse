@@ -7,6 +7,8 @@
 #include "AnanseGameplayEffects.h"
 #include "AnanseGameplayTags.h"
 #include "Ananse.h"
+#include "AnanseFeedback.h"
+#include "Kismet/GameplayStatics.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Components/SphereComponent.h"
@@ -172,6 +174,14 @@ void AAnanseExplosivePot::Explode(AActor* SetOffBy)
 			FTimerHandle ChainHandle;
 			GetWorldTimerManager().SetTimer(ChainHandle, FTimerDelegate::CreateWeakLambda(Other, [Other, SetOffBy]() { Other->Explode(SetOffBy); }), 0.15f, false);
 		}
+	}
+
+	// Sound and a camera shake that fades with distance
+	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Explosion);
+	if (AAnanseCharacter* Player = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		const float Dist = FVector::Dist(Player->GetActorLocation(), Center);
+		Player->AddCameraShake(FMath::GetMappedRangeValueClamped(FVector2D(300.f, 2500.f), FVector2D(18.f, 0.f), Dist));
 	}
 
 	// Hide the pot, show the blast

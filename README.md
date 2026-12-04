@@ -22,6 +22,35 @@ An Akan-inspired, third-person mythic action-adventure built in Unreal Engine 5.
 4. **Setup after cloning:** run `Tools/install-hooks.sh` once. It adds a pre-commit check that stops editor-generated tokens (such as an Android File Server `SecurityToken`) being committed in `Config/*.ini`.
 5. Generate project files from `Ananse.uproject` and build.
 
+## Controls
+
+Keyboard & mouse, and PlayStation (DualShock 4) controller. Other gamepads use the same positions
+(Square = left face button, Circle = right, Triangle = top, Cross = bottom).
+
+| Action | Keyboard & mouse | PS4 controller |
+|---|---|---|
+| Move | W A S D | Left stick |
+| Camera | Mouse | Right stick |
+| Jump | Space | Cross |
+| Light staff attack (3-hit combo) | Left click, or J | Square |
+| Throw staff | Right click (two-finger click), or K | R2 |
+| Recall staff | R | R1 |
+| Silk Pull (zip / yank / lever) | F | L1 |
+| Slip (dodge) | Left Option (Alt), or Left Shift | Circle |
+| Twist (broken enemy) | V | Triangle |
+| Lock on / off | Middle click, or Tab | R3 (press right stick), or L2 |
+| Switch target | Q / E | D-pad left / right |
+| Show / hide controls hint | H | Share |
+| Pause menu (resume, restart from checkpoint, VSync, quit) | Esc or P | Options |
+
+Every action gives feedback even with placeholder art: a staff swing, white hit flash and
+knockback, floating damage / Composure numbers (toggle with the console: `Ananse.ShowNumbers 0`),
+slip afterimages, "BROKEN" over broken enemies, camera shake on explosions, and simple synthesised
+sound cues (volume: `Ananse.SfxVolume 0.6`).
+
+On a MacBook trackpad there is no middle click: use Tab to lock on. The DualShock 4 works over
+Bluetooth or USB (macOS pairs it in System Settings > Bluetooth: hold Share + PS until the light flashes).
+
 ## Cultural note
 
 The game is a loose reimagining of Akan mythology and Anansesem. Names, symbols and rituals are reviewed by Akan cultural advisers, who are credited in the game.

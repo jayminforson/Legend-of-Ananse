@@ -16,6 +16,10 @@
 #include "AnanseHUDWidget.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
+#include "InputCoreTypes.h"
+#include "GameFramework/PlayerInput.h"
+#include "Misc/OutputDevice.h"
+#include "Framework/Commands/InputChord.h"
 #include "Engine/Engine.h"
 #include "TimerManager.h"
 #include "EngineUtils.h"
@@ -123,6 +127,107 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseSmokeShotCommand(TEXT("Ananse.
 				FPlatformMisc::RequestExit(false);
 			}), 3.f, false);
 		}), FMath::Max(Delay, 0.5f), false);
+	}));
+
+// Ananse.InputSelfTest: presses each control's key (and gamepad button) through the player
+// controller's real input path - mapping contexts, triggers and bindings - and logs whether the
+// action's handler ran (INPUT <Action> lines). Results: INPUTTEST PASS/FAIL lines.
+namespace AnanseInputTest
+{
+	struct FCase { FString Action; FKey Key; };
+	static TArray<FCase> Cases;
+	static int32 Index = 0;
+	static int32 Passed = 0, Failed = 0;
+	static bool bQuitWhenDone = false;
+
+	class FInputLogCounter : public FOutputDevice
+	{
+	public:
+		FString Watch;
+		int32 Hits = 0;
+		virtual void Serialize(const TCHAR* V, ELogVerbosity::Type Verbosity, const FName& Category) override
+		{
+			if (!Watch.IsEmpty() && FCString::Strstr(V, *Watch)) { ++Hits; }
+		}
+	};
+	static FInputLogCounter* Counter = nullptr;
+
+	static void Step(TWeakObjectPtr<UWorld> WeakWorld)
+	{
+		UWorld* World = WeakWorld.Get();
+		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		if (!PC || !Counter)
+		{
+			return;
+		}
+		if (Index > 0)
+		{
+			// Judge the previous case
+			const FCase& Prev = Cases[Index - 1];
+			const bool bOk = Counter->Hits > 0;
+			bOk ? ++Passed : ++Failed;
+			UE_LOG(LogAnanse, Display, TEXT("INPUTTEST %s: %s via %s"), bOk ? TEXT("PASS") : TEXT("FAIL"), *Prev.Action, *Prev.Key.ToString());
+		}
+		if (!Cases.IsValidIndex(Index))
+		{
+			UE_LOG(LogAnanse, Display, TEXT("INPUTTEST DONE: %d passed, %d failed"), Passed, Failed);
+			GLog->RemoveOutputDevice(Counter);
+			if (bQuitWhenDone && Cases.Num() > 0)
+			{
+				FPlatformMisc::RequestExit(false);
+			}
+			return;
+		}
+		const FCase& Case = Cases[Index++];
+		Counter->Watch = FString::Printf(TEXT("INPUT %s"), *Case.Action);
+		Counter->Hits = 0;
+		const bool bAxis = Case.Key.IsAxis1D();
+		// Press, hold for a few frames, release
+		PC->InputKey(FInputKeyParams(Case.Key, IE_Pressed, 1.0, Case.Key.IsGamepadKey()));
+		if (bAxis)
+		{
+			PC->InputKey(FInputKeyParams(Case.Key, 1.0, 0.016f, 1, true));
+		}
+		FTimerHandle Release;
+		World->GetTimerManager().SetTimer(Release, FTimerDelegate::CreateLambda([WeakWorld, Key = Case.Key, bAxis]()
+		{
+			if (UWorld* W = WeakWorld.Get())
+			{
+				if (APlayerController* P = W->GetFirstPlayerController())
+				{
+					if (bAxis) { P->InputKey(FInputKeyParams(Key, 0.0, 0.016f, 1, true)); }
+					P->InputKey(FInputKeyParams(Key, IE_Released, 0.0, Key.IsGamepadKey()));
+				}
+			}
+		}), 0.2f, false);
+		FTimerHandle Next;
+		World->GetTimerManager().SetTimer(Next, FTimerDelegate::CreateLambda([WeakWorld]() { Step(WeakWorld); }), 0.9f, false);
+	}
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAnanseInputSelfTestCommand(TEXT("Ananse.InputSelfTest"),
+	TEXT("Ananse.InputSelfTest [quit]: press every mapped control (keyboard, mouse, gamepad) through the real input path and check each action fires."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		using namespace AnanseInputTest;
+		Cases.Reset();
+		bQuitWhenDone = Args.Contains(TEXT("quit"));
+		if (const AAnanseCharacter* Ananse = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+		{
+			for (const TPair<FString, FKey>& Binding : Ananse->GetButtonBindingsForTest())
+			{
+				Cases.Add({ Binding.Key, Binding.Value });
+			}
+		}
+		UE_LOG(LogAnanse, Display, TEXT("INPUTTEST %d controls to check"), Cases.Num());
+		Index = Passed = Failed = 0;
+		if (!Counter)
+		{
+			Counter = new FInputLogCounter();
+		}
+		GLog->AddOutputDevice(Counter);
+		FTimerHandle Start;
+		World->GetTimerManager().SetTimer(Start, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World)]() { Step(WeakWorld); }), 2.f, false);
 	}));
 
 #endif // !UE_BUILD_SHIPPING
