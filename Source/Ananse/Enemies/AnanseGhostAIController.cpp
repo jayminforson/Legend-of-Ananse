@@ -2,6 +2,7 @@
 
 #include "AnanseGhostAIController.h"
 #include "AnanseHungryGhost.h"
+#include "AnanseEnemyBase.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -130,9 +131,28 @@ void AAnanseGhostAIController::Tick(float DeltaSeconds)
 			Enter(EAnanseGhostState::Patrol);
 			break;
 		}
-		if (Dist <= Ghost->AttackStartRange && Ghost->PerformAttack())
+		// Only a couple of enemies attack at once; the rest hang back at a fair distance
+		int32 Attacking = 0;
+		for (TActorIterator<AAnanseEnemyBase> It(GetWorld()); It; ++It)
+		{
+			if (*It != Ghost && It->IsAttacking() && FVector::Dist2D(It->GetActorLocation(), Player->GetActorLocation()) < 1500.f)
+			{
+				++Attacking;
+			}
+		}
+		const bool bMayAttack = Attacking < 2;
+		if (bMayAttack && Dist <= Ghost->AttackStartRange && Ghost->PerformAttack())
 		{
 			Enter(EAnanseGhostState::Attack);
+			break;
+		}
+		if (!bMayAttack && Dist < 400.f)
+		{
+			// Wait your turn: back off a little and circle
+			FVector Away = Ghost->GetActorLocation() - Player->GetActorLocation();
+			Away.Z = 0.f;
+			const FVector Side = FVector::CrossProduct(Away.GetSafeNormal(), FVector::UpVector);
+			Ghost->AddMovementInput((Away.GetSafeNormal() * 0.6f + Side * 0.8f).GetSafeNormal(), 0.6f);
 			break;
 		}
 		MoveTowards(Ghost, Player->GetActorLocation());

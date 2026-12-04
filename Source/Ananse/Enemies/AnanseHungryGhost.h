@@ -54,11 +54,11 @@ public:
 	AAnanseHungryGhost();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Senses", meta=(Units="cm"))
-	float SightRange = 1500.f;
+	float SightRange = 1100.f;
 
 	/** Gives up the chase beyond this */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Senses", meta=(Units="cm"))
-	float LoseInterestRange = 2500.f;
+	float LoseInterestRange = 1800.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Senses", meta=(Units="s"))
 	float NoticeTime = 0.5f;

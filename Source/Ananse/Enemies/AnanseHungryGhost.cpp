@@ -63,7 +63,7 @@ AAnanseHungryGhost::AAnanseHungryGhost()
 	HitWindowTime = 0.2f;
 	AttackReach = 230.f;
 	AttackHalfAngle = 70.f;
-	AttackDamage = 12.f;
+	AttackDamage = 8.f;
 
 	AIControllerClass = AAnanseGhostAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;

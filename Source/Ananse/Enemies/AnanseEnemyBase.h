@@ -122,6 +122,10 @@ public:
 	/** Stop a swing in progress (e.g. when pinned or broken) */
 	void CancelAttack();
 
+	/** How much hits shove this enemy (0 = never; big elites) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	float KnockbackScale = 1.f;
+
 	/** Feedback for being struck: brief white flash and a small shove away from From */
 	void ReactToHit(const FVector& From, float Knockback);
 

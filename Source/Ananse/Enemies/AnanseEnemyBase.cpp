@@ -160,11 +160,13 @@ void AAnanseEnemyBase::ReactToHit(const FVector& From, float Knockback)
 	OnHitFlashChanged();
 	GetWorldTimerManager().SetTimer(HitFlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { OnHitFlashChanged(); }), 0.13f, false);
 
-	if (Knockback > 0.f && !IsImmobilised() && !IsHeldAsShield() && !bBeingThrown)
+	// A shove along the ground (no launch: being airborne counts as stunned and would cancel attacks);
+	// nothing shoves an enemy mid-swing
+	if (Knockback * KnockbackScale > 0.f && !IsImmobilised() && !IsHeldAsShield() && !bBeingThrown && !IsAttacking())
 	{
 		FVector Away = GetActorLocation() - From;
 		Away.Z = 0.f;
-		LaunchCharacter(Away.GetSafeNormal() * Knockback + FVector(0.f, 0.f, Knockback * 0.25f), true, false);
+		GetCharacterMovement()->AddImpulse(Away.GetSafeNormal() * Knockback * KnockbackScale, true);
 	}
 }
 
