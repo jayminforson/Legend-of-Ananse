@@ -308,6 +308,7 @@ private:
 
 	FVector SlipStartLocation = FVector::ZeroVector;
 	double LastFlickSwitchTime = -10.0;
+	double LastDamageTime = -100.0;
 	float SwingTime = -1.f;
 	int32 SwingStep = 0;
 	float ShakeTime = 0.f;

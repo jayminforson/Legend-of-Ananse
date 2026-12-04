@@ -145,6 +145,10 @@ void AAnanseCharacter::GrantDefaultAbilities()
 
 void AAnanseCharacter::HandleHealthChanged(const FOnAttributeChangeData& Data)
 {
+	if (Data.NewValue < Data.OldValue)
+	{
+		LastDamageTime = GetWorld()->GetTimeSeconds();
+	}
 	if (Data.NewValue <= 0.f && Data.OldValue > 0.f)
 	{
 		if (AAnanseGameMode* GameMode = GetWorld()->GetAuthGameMode<AAnanseGameMode>())
@@ -261,6 +265,17 @@ void AAnanseCharacter::Tick(float DeltaSeconds)
 		if (A >= 1.f)
 		{
 			SwingTime = -1.f;
+		}
+	}
+
+	// Out of combat for 5 s: Health slowly comes back (6 per second)
+	if (HasAuthority() && AbilitySystemComponent && GetWorld()->GetTimeSeconds() - LastDamageTime > 5.0)
+	{
+		const float Health = AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute());
+		const float Max = AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetMaxHealthAttribute());
+		if (Health > 0.f && Health < Max)
+		{
+			AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), FMath::Min(Max, Health + 6.f * DeltaSeconds));
 		}
 	}
 

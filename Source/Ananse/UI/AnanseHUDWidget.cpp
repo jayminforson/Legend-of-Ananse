@@ -38,7 +38,7 @@ static FString LabelFor(const AActor* Actor)
 	if (const AAnanseGraveKeeper* W = Cast<AAnanseGraveKeeper>(Actor)) { return W->DisplayName.ToString(); }
 	if (Cast<AAnanseHungryGhost>(Actor)) { return TEXT("Hungry Ghost"); }
 	if (Cast<AAnanseTrainingDummy>(Actor)) { return TEXT("Training Post"); }
-	if (const AAnanseSilkAnchor* A = Cast<AAnanseSilkAnchor>(Actor)) { return A->bEnabled ? TEXT("Silk Anchor - pull (L1 / F) to zip") : FString(); }
+	if (const AAnanseSilkAnchor* A = Cast<AAnanseSilkAnchor>(Actor)) { return A->bEnabled ? TEXT("Gold Silk Anchor - L1 / F to zip") : FString(); }
 	if (const AAnanseSilkLever* L = Cast<AAnanseSilkLever>(Actor)) { return L->IsPulled() ? TEXT("Lever (pulled)") : TEXT("Lever - pull (L1 / F)"); }
 	if (const AAnanseGate* G = Cast<AAnanseGate>(Actor)) { return G->IsOpen() ? FString() : TEXT("Gate (shut)"); }
 	if (const AAnanseExplosivePot* P = Cast<AAnanseExplosivePot>(Actor)) { return P->HasExploded() ? FString() : TEXT("Explosive Pot"); }

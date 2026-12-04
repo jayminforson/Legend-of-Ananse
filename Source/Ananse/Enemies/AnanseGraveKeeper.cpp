@@ -37,6 +37,7 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	LanternLight->SetLightColor(FLinearColor(0.5f, 1.f, 0.4f));
 	TelegraphColor = FLinearColor(0.45f, 0.05f, 0.6f);
 	LockOnHeightOffset = 70.f;
+	KnockbackScale = 0.f; // too big to shove
 }
 
 void AAnanseGraveKeeper::BeginPlay()
@@ -76,7 +77,7 @@ bool AAnanseGraveKeeper::PerformAttack()
 		TelegraphTime = 1.0f;
 		AttackReach = 600.f;
 		AttackHalfAngle = 180.f;
-		AttackDamage = 35.f;
+		AttackDamage = 28.f;
 	}
 	else
 	{
@@ -84,7 +85,7 @@ bool AAnanseGraveKeeper::PerformAttack()
 		TelegraphTime = 0.6f;
 		AttackReach = 300.f;
 		AttackHalfAngle = 70.f;
-		AttackDamage = 15.f;
+		AttackDamage = 12.f;
 	}
 	if (!Super::PerformAttack())
 	{
