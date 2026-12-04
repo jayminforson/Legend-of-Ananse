@@ -14,6 +14,7 @@
 #include "AbilitySystemComponent.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseLockOnComponent.h"
+#include "AnanseStaffComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
@@ -61,6 +62,7 @@ AAnanseCharacter::AAnanseCharacter()
 	AttributeSet = CreateDefaultSubobject<UAnanseAttributeSet>(TEXT("AttributeSet"));
 
 	LockOnComponent = CreateDefaultSubobject<UAnanseLockOnComponent>(TEXT("LockOnComponent"));
+	StaffComponent = CreateDefaultSubobject<UAnanseStaffComponent>(TEXT("StaffComponent"));
 
 	// Close over-the-shoulder framing (re-applied in BeginPlay so Blueprint/asset values win)
 	ApplyCameraConfig();
@@ -154,6 +156,8 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 	if (!LockOnAction) { LockOnAction = MakeAction(TEXT("IA_LockOn_Default")); }
 	if (!SwitchTargetLeftAction) { SwitchTargetLeftAction = MakeAction(TEXT("IA_SwitchTargetLeft_Default")); }
 	if (!SwitchTargetRightAction) { SwitchTargetRightAction = MakeAction(TEXT("IA_SwitchTargetRight_Default")); }
+	if (!ThrowStaffAction) { ThrowStaffAction = MakeAction(TEXT("IA_ThrowStaff_Default")); }
+	if (!RecallStaffAction) { RecallStaffAction = MakeAction(TEXT("IA_RecallStaff_Default")); }
 
 	if (bBuildContext)
 	{
@@ -164,6 +168,10 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 		LockOnMappingContext->MapKey(SwitchTargetLeftAction, EKeys::Gamepad_DPad_Left);
 		LockOnMappingContext->MapKey(SwitchTargetRightAction, EKeys::E);
 		LockOnMappingContext->MapKey(SwitchTargetRightAction, EKeys::Gamepad_DPad_Right);
+		LockOnMappingContext->MapKey(ThrowStaffAction, EKeys::RightMouseButton);
+		LockOnMappingContext->MapKey(ThrowStaffAction, EKeys::Gamepad_RightTrigger);
+		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::R);
+		LockOnMappingContext->MapKey(RecallStaffAction, EKeys::Gamepad_FaceButton_Top);
 	}
 }
 
@@ -216,6 +224,22 @@ void AAnanseCharacter::SwitchTargetRight()
 	}
 }
 
+void AAnanseCharacter::ThrowStaffPressed()
+{
+	if (StaffComponent)
+	{
+		StaffComponent->ThrowStaff();
+	}
+}
+
+void AAnanseCharacter::RecallStaffPressed()
+{
+	if (StaffComponent)
+	{
+		StaffComponent->RecallStaff();
+	}
+}
+
 void AAnanseCharacter::HandleLockOnTargetChanged(AActor* NewTarget, AActor* OldTarget)
 {
 	const bool bLocked = (NewTarget != nullptr);
@@ -246,6 +270,10 @@ void AAnanseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EnhancedInputComponent->BindAction(LockOnAction, ETriggerEvent::Started, this, &AAnanseCharacter::LockOnPressed);
 		EnhancedInputComponent->BindAction(SwitchTargetLeftAction, ETriggerEvent::Started, this, &AAnanseCharacter::SwitchTargetLeft);
 		EnhancedInputComponent->BindAction(SwitchTargetRightAction, ETriggerEvent::Started, this, &AAnanseCharacter::SwitchTargetRight);
+
+		// Staff
+		EnhancedInputComponent->BindAction(ThrowStaffAction, ETriggerEvent::Started, this, &AAnanseCharacter::ThrowStaffPressed);
+		EnhancedInputComponent->BindAction(RecallStaffAction, ETriggerEvent::Started, this, &AAnanseCharacter::RecallStaffPressed);
 		AddLockOnMappingContext();
 	}
 	else
