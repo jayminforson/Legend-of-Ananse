@@ -16,6 +16,7 @@ struct FInputActionValue;
 class UAbilitySystemComponent;
 class UAnanseAttributeSet;
 class UAnanseLockOnComponent;
+class UAnanseStaffComponent;
 class UInputMappingContext;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -48,6 +49,10 @@ class AAnanseCharacter : public ACharacter, public IAbilitySystemInterface
 	/** Picks, switches and holds lock-on targets */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UAnanseLockOnComponent> LockOnComponent;
+
+	/** Throws and recalls the hooked staff */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UAnanseStaffComponent> StaffComponent;
 	
 protected:
 
@@ -71,7 +76,15 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
 	TObjectPtr<UInputAction> SwitchTargetRightAction;
 
-	/** Mapping context for the lock-on actions. If empty, a default is built from the keys above */
+	/** Throw the staff. If empty, a default is created (Right Mouse / Right Trigger) */
+	UPROPERTY(EditAnywhere, Category="Input|Staff")
+	TObjectPtr<UInputAction> ThrowStaffAction;
+
+	/** Recall the staff. If empty, a default is created (R / Gamepad Y) */
+	UPROPERTY(EditAnywhere, Category="Input|Staff")
+	TObjectPtr<UInputAction> RecallStaffAction;
+
+	/** Mapping context for the lock-on and staff actions. If empty, a default is built from the keys above */
 	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
 	TObjectPtr<UInputMappingContext> LockOnMappingContext;
 
@@ -129,6 +142,8 @@ protected:
 	void LockOnPressed();
 	void SwitchTargetLeft();
 	void SwitchTargetRight();
+	void ThrowStaffPressed();
+	void RecallStaffPressed();
 
 	/** Strafe around the target while locked; free movement otherwise */
 	UFUNCTION()
@@ -142,7 +157,7 @@ protected:
 
 private:
 
-	/** Creates default lock-on actions and mapping context for any that were not assigned */
+	/** Creates default lock-on and staff actions, and a mapping context for them if none was assigned */
 	void EnsureDefaultLockOnInput();
 
 	void AddLockOnMappingContext();
@@ -175,6 +190,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Lock-On")
 	UAnanseLockOnComponent* GetLockOnComponent() const { return LockOnComponent; }
+
+	UFUNCTION(BlueprintPure, Category="Staff")
+	UAnanseStaffComponent* GetStaffComponent() const { return StaffComponent; }
 
 	/** Returns CameraBoom subobject **/
 	FORCEINLINE class USpringArmComponent* GetCameraBoom() const { return CameraBoom; }

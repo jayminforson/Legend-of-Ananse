@@ -21,7 +21,8 @@ public class Ananse : ModuleRules
 			"Slate",
 			"GameplayAbilities",
 			"GameplayTags",
-			"GameplayTasks"
+			"GameplayTasks",
+			"CableComponent"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
@@ -31,6 +32,7 @@ public class Ananse : ModuleRules
 			"Ananse/GAS",
 			"Ananse/Enemies",
 			"Ananse/Camera",
+			"Ananse/Staff",
 			"Ananse/Variant_Platforming",
 			"Ananse/Variant_Platforming/Animation",
 			"Ananse/Variant_Combat",
