@@ -13,7 +13,7 @@ class UUserWidget;
  *  Basic PlayerController class for a third person game
  *  Manages input mappings
  */
-UCLASS(abstract)
+UCLASS()
 class AAnansePlayerController : public APlayerController
 {
 	GENERATED_BODY()

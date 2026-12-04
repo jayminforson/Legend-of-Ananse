@@ -2,7 +2,12 @@
 
 #include "AnanseGameMode.h"
 
+#include "AnansePlayerCharacter.h"
+#include "AnansePlayerController.h"
+
 AAnanseGameMode::AAnanseGameMode()
 {
-	// stub
+	// Pure C++ defaults so maps work without the (gitignored) template Blueprints
+	DefaultPawnClass = AAnansePlayerCharacter::StaticClass();
+	PlayerControllerClass = AAnansePlayerController::StaticClass();
 }
