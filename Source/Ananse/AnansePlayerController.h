@@ -31,6 +31,13 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UUserWidget> HUDWidget;
 
+public:
+
+	/** The HUD widget on screen (nullptr before BeginPlay or for remote players) */
+	UUserWidget* GetHUDWidget() const { return HUDWidget; }
+
+protected:
+
 	/** Input Mapping Contexts */
 	UPROPERTY(EditAnywhere, Category="Input|Input Mappings")
 	TArray<UInputMappingContext*> MobileExcludedMappingContexts;
