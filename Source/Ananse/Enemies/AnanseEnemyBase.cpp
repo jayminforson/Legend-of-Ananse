@@ -89,6 +89,8 @@ void AAnanseEnemyBase::InitAbilitySystem()
 			.AddUObject(this, &AAnanseEnemyBase::HandleImmobileTagChanged);
 		AbilitySystemComponent->RegisterGameplayTagEvent(AnanseGameplayTags::State_Held, EGameplayTagEventType::NewOrRemoved)
 			.AddUObject(this, &AAnanseEnemyBase::HandleImmobileTagChanged);
+		AbilitySystemComponent->RegisterGameplayTagEvent(AnanseGameplayTags::State_Bound, EGameplayTagEventType::NewOrRemoved)
+			.AddUObject(this, &AAnanseEnemyBase::HandleImmobileTagChanged);
 
 		if (HasAuthority())
 		{
@@ -103,6 +105,10 @@ void AAnanseEnemyBase::HandleHealthChanged(const FOnAttributeChangeData& Data)
 	{
 		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 110.f),
 			FString::Printf(TEXT("-%.0f"), Data.OldValue - Data.NewValue), FLinearColor(1.f, 0.35f, 0.25f), 1.1f);
+		if (HasAuthority() && Data.NewValue > 0.f)
+		{
+			OnHealthLost(Data.OldValue - Data.NewValue);
+		}
 	}
 	if (Data.NewValue <= 0.f && HasAuthority())
 	{
@@ -192,6 +198,7 @@ bool AAnanseEnemyBase::IsImmobilised() const
 	Immobile.AddTag(AnanseGameplayTags::State_Pinned);
 	Immobile.AddTag(AnanseGameplayTags::State_Staggered);
 	Immobile.AddTag(AnanseGameplayTags::State_Held);
+	Immobile.AddTag(AnanseGameplayTags::State_Bound);
 	return AbilitySystemComponent->HasAnyMatchingGameplayTags(Immobile);
 }
 
@@ -338,6 +345,7 @@ void AAnanseEnemyBase::UpdateMobility()
 	Immobile.AddTag(AnanseGameplayTags::State_Pinned);
 	Immobile.AddTag(AnanseGameplayTags::State_Staggered);
 	Immobile.AddTag(AnanseGameplayTags::State_Held);
+	Immobile.AddTag(AnanseGameplayTags::State_Bound);
 	if (AbilitySystemComponent->HasAnyMatchingGameplayTags(Immobile))
 	{
 		Move->StopMovementImmediately();
@@ -351,7 +359,7 @@ void AAnanseEnemyBase::UpdateMobility()
 
 void AAnanseEnemyBase::TickComposureRecovery()
 {
-	if (bDefeated || !AbilitySystemComponent || IsHeldAsShield())
+	if (bDefeated || !AbilitySystemComponent || IsHeldAsShield() || !CanRecoverComposure())
 	{
 		return;
 	}
@@ -488,6 +496,10 @@ void AAnanseEnemyBase::HandleComposureChanged(const FOnAttributeChangeData& Data
 		LastComposureLossTime = GetWorld()->GetTimeSeconds();
 		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 140.f),
 			FString::Printf(TEXT("-%.0f"), Data.OldValue - Data.NewValue), FLinearColor(0.85f, 0.85f, 1.f), 0.9f);
+		if (HasAuthority())
+		{
+			OnComposureLost(Data.OldValue - Data.NewValue);
+		}
 	}
 
 	const FGameplayTag BrokenTag = AnanseGameplayTags::State_Composure_Broken;

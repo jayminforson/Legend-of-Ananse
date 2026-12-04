@@ -18,6 +18,7 @@ class UAnanseAttributeSet;
 class UAnanseLockOnComponent;
 class UAnanseStaffComponent;
 class UAnanseSilkPullComponent;
+class UAnanseSilkBindComponent;
 class UInputMappingContext;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -62,6 +63,10 @@ class AAnanseCharacter : public ACharacter, public IAbilitySystemInterface
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class UStaticMeshComponent> HeldStaffMesh;
 
+	/** Silk Bind (Act I): ties enemies, pots and objects together */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UAnanseSilkBindComponent> SilkBindComponent;
+
 	/** Zips to anchors, yanks enemies, pulls levers */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UAnanseSilkPullComponent> SilkPullComponent;
@@ -99,6 +104,10 @@ protected:
 	/** Slip (dodge). If empty, a default is created (Left Alt / Gamepad B) */
 	UPROPERTY(EditAnywhere, Category="Input|Slip")
 	TObjectPtr<UInputAction> SlipAction;
+
+	/** Silk Bind. If empty, a default is created (G / L2) */
+	UPROPERTY(EditAnywhere, Category="Input|Silk")
+	TObjectPtr<UInputAction> SilkBindAction;
 
 	/** Show / hide the on-screen controls hint. If empty, a default is created (H / Share) */
 	UPROPERTY(EditAnywhere, Category="Input|UI")
@@ -190,6 +199,7 @@ protected:
 	void SlipPressed();
 	void LightAttackPressed();
 	void ToggleHintPressed();
+	void SilkBindPressed();
 	void TwistPressed();
 
 	/** Give Ananse his abilities (server only, once) */
@@ -246,6 +256,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Silk")
 	UAnanseSilkPullComponent* GetSilkPullComponent() const { return SilkPullComponent; }
+
+	UFUNCTION(BlueprintPure, Category="Silk")
+	UAnanseSilkBindComponent* GetSilkBindComponent() const { return SilkBindComponent; }
 
 	/** Try to slip (dodge) now. Returns false on cooldown or if not allowed */
 	UFUNCTION(BlueprintCallable, Category="Slip")

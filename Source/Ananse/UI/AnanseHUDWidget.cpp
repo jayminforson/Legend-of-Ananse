@@ -6,6 +6,7 @@
 #include "AnanseEnemyBase.h"
 #include "AnanseGA_Twist.h"
 #include "AnanseGraveKeeper.h"
+#include "AnanseHungryGhost.h"
 #include "AnanseFeedback.h"
 #include "AnansePlayerController.h"
 #include "AnanseGameplayTags.h"
@@ -204,10 +205,10 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
-	// --- Boss bar (Grave-Keeper while it is fighting) ---
-	for (TActorIterator<AAnanseGraveKeeper> It(Ananse->GetWorld()); It; ++It)
+	// --- Boss bar (any boss while it is fighting) ---
+	for (TActorIterator<AAnanseHungryGhost> It(Ananse->GetWorld()); It; ++It)
 	{
-		if (It->bAware && !It->IsDefeated())
+		if (It->bIsBoss && It->bAware && !It->IsDefeated())
 		{
 			const UAbilitySystemComponent* BASC = It->GetAbilitySystemComponent();
 			const float BH = Attr(BASC, UAnanseAttributeSet::GetHealthAttribute());
@@ -252,9 +253,9 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		if (HintPC->IsControlsHintShown())
 		{
 			const TArray<FString> Lines = bPad
-				? TArray<FString>{ TEXT("Square  attack"), TEXT("R2 throw staff   R1 recall"), TEXT("L1 Silk Pull"), TEXT("Circle  slip"), TEXT("Triangle  Twist"),
-					TEXT("R3 / L2 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Options  pause   Share  hide this") }
-				: TArray<FString>{ TEXT("Left click / J  attack"), TEXT("Right click / K  throw staff   R  recall"), TEXT("F  Silk Pull"), TEXT("Option / Shift  slip"), TEXT("V  Twist"),
+				? TArray<FString>{ TEXT("Square  attack"), TEXT("R2 throw staff   R1 recall"), TEXT("L1 Silk Pull   L2 Silk Bind"), TEXT("Circle  slip"), TEXT("Triangle  Twist"),
+					TEXT("R3 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Options  pause   Share  hide this") }
+				: TArray<FString>{ TEXT("Left click / J  attack"), TEXT("Right click / K  throw staff   R  recall"), TEXT("F  Silk Pull   G  Silk Bind"), TEXT("Option / Shift  slip"), TEXT("V  Twist"),
 					TEXT("Tab / middle click  lock on   Q E  switch"), TEXT("Space  jump"), TEXT("Esc / P  pause   H  hide this") };
 			const FVector2D HintPos(24.f, ScreenSize.Y - 40.f - Lines.Num() * 20.f);
 			Box(Out, Layer, Geo, HintPos - FVector2D(10.f, 10.f), FVector2D(380.f, Lines.Num() * 20.f + 20.f), Panel);

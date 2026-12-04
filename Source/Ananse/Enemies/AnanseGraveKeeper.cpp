@@ -19,6 +19,8 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	PaleColor = FLinearColor(0.42f, 0.45f, 0.55f);
 	TelegraphColor = FLinearColor(0.45f, 0.05f, 0.6f);
 	LockOnHeightOffset = 70.f;
+	DisplayName = NSLOCTEXT("Ananse", "GraveKeeper", "Grave-Keeper Wraith");
+	bIsBoss = true;
 }
 
 void AAnanseGraveKeeper::BeginPlay()

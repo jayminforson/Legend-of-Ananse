@@ -22,9 +22,6 @@ public:
 	AAnanseGraveKeeper();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grave-Keeper")
-	FText DisplayName = NSLOCTEXT("Ananse", "GraveKeeper", "Grave-Keeper Wraith");
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grave-Keeper")
 	float MaxHealthValue = 300.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grave-Keeper")
