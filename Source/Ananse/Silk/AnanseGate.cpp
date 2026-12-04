@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "AnanseEnemyBase.h"
 #include "TimerManager.h"
 
@@ -27,6 +28,10 @@ void AAnanseGate::BeginPlay()
 {
 	Super::BeginPlay();
 	ClosedLocation = GetActorLocation();
+	if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 0.06f, 0.04f)); // gates are red
+	}
 	if (OpenWhenDefeated.Num() > 0)
 	{
 		GetWorldTimerManager().SetTimer(EncounterTimer, this, &AAnanseGate::CheckEncounter, 0.5f, true);

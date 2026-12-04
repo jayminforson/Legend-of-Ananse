@@ -4,11 +4,15 @@
 #include "AnanseCharacter.h"
 #include "AnanseGameMode.h"
 #include "AnansePlayerController.h"
+#include "AnanseAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "AnanseFeedback.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Components/PointLightComponent.h"
 
 AAnanseShrine::AAnanseShrine()
 {
@@ -39,6 +43,14 @@ AAnanseShrine::AAnanseShrine()
 	FlameMesh->SetRelativeScale3D(FVector(0.35f, 0.35f, 0.5f));
 	FlameMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
+	Glow->SetupAttachment(Root);
+	Glow->SetRelativeLocation(FVector(0.f, 0.f, 160.f));
+	Glow->SetIntensity(3000.f);
+	Glow->SetAttenuationRadius(800.f);
+	Glow->SetLightColor(FLinearColor(1.f, 0.75f, 0.3f));
+	Glow->SetCastShadows(false);
+
 	RespawnPoint = CreateDefaultSubobject<USceneComponent>(TEXT("RespawnPoint"));
 	RespawnPoint->SetupAttachment(Root);
 	RespawnPoint->SetRelativeLocation(FVector(150.f, 0.f, 0.f));
@@ -51,7 +63,7 @@ void AAnanseShrine::BeginPlay()
 	FlameMaterial = FlameMesh->CreateAndSetMaterialInstanceDynamic(0);
 	if (FlameMaterial)
 	{
-		FlameMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.2f, 0.2f, 0.25f));
+		FlameMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.75f, 0.55f, 0.15f)); // dim gold until lit
 	}
 }
 
@@ -69,9 +81,27 @@ void AAnanseShrine::HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor* O
 	}
 }
 
+void AAnanseShrine::SetTriggerExtent(const FVector& HalfExtent)
+{
+	Trigger->SetBoxExtent(HalfExtent);
+}
+
 void AAnanseShrine::Activate(AAnanseCharacter* Ananse)
 {
 	AAnanseGameMode* GameMode = GetWorld()->GetAuthGameMode<AAnanseGameMode>();
+	// Shrines always restore Ananse
+	if (Ananse)
+	{
+		if (UAbilitySystemComponent* ASC = Ananse->GetAbilitySystemComponent())
+		{
+			const float Max = ASC->GetNumericAttribute(UAnanseAttributeSet::GetMaxHealthAttribute());
+			if (ASC->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute()) < Max)
+			{
+				ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), Max);
+				AnanseFeedback::AddNumber(GetWorld(), Ananse->GetActorLocation() + FVector(0.f, 0.f, 120.f), TEXT("RESTORED"), FLinearColor(0.4f, 1.f, 0.5f), 1.2f);
+			}
+		}
+	}
 	if (!GameMode || IsActiveCheckpoint())
 	{
 		return;
@@ -79,7 +109,8 @@ void AAnanseShrine::Activate(AAnanseCharacter* Ananse)
 	GameMode->SetCheckpoint(this, RespawnPoint->GetComponentTransform());
 	if (FlameMaterial)
 	{
-		FlameMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.6f, 0.1f));
+		FlameMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.85f, 0.2f));
+		Glow->SetIntensity(12000.f);
 	}
 	if (AAnansePlayerController* PC = Ananse ? Cast<AAnansePlayerController>(Ananse->GetController()) : nullptr)
 	{

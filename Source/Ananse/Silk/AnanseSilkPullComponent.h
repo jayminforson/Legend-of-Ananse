@@ -55,7 +55,15 @@ public:
 
 	/** Half-angle of the aim cone for unlocked anchor pulls */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Zip", meta=(ClampMin="1", ClampMax="90", Units="deg"))
-	float AnchorAimHalfAngle = 25.f;
+	float AnchorAimHalfAngle = 35.f;
+
+	/** With nothing in aim, a visible anchor this close is used anyway (forgiving for players) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Zip", meta=(Units="cm"))
+	float NearbyAnchorRange = 1300.f;
+
+	/** With nothing locked or in aim, a visible lever this close is pulled */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Lever", meta=(Units="cm"))
+	float NearbyLeverRange = 900.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Silk|Zip", meta=(ClampMin="1", Units="cm/s"))
 	float ZipSpeed = 2200.f;
