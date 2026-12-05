@@ -6,7 +6,16 @@
 #include "AnanseEnemyBase.h"
 #include "AnanseGA_Twist.h"
 #include "AnanseGraveKeeper.h"
+#include "AnanseStoryFigure.h"
 #include "AnanseFeedback.h"
+#include "AnanseSilkAnchor.h"
+#include "AnanseSilkLever.h"
+#include "AnanseGate.h"
+#include "AnanseExplosivePot.h"
+#include "AnanseShrine.h"
+#include "AnanseTrainingDummy.h"
+#include "AnanseHungryGhost.h"
+#include "HAL/IConsoleManager.h"
 #include "AnansePlayerController.h"
 #include "AnanseGameplayTags.h"
 #include "AnanseLockOnComponent.h"
@@ -21,6 +30,23 @@
 #include "Styling/CoreStyle.h"
 
 bool UAnanseHUDWidget::bShowAllComposure = false;
+
+static TAutoConsoleVariable<int32> CVarAnanseShowLabels(TEXT("Ananse.ShowLabels"), 1, TEXT("1 = floating name labels over enemies and interactables"));
+
+/** Short name for the label over an actor (empty = no label) */
+static FString LabelFor(const AActor* Actor)
+{
+	if (const AAnanseGraveKeeper* W = Cast<AAnanseGraveKeeper>(Actor)) { return W->DisplayName.ToString(); }
+	if (Cast<AAnanseHungryGhost>(Actor)) { return TEXT("Hungry Ghost"); }
+	if (const AAnanseStoryFigure* F = Cast<AAnanseStoryFigure>(Actor)) { return F->GetDisplayName().ToString(); }
+	if (Cast<AAnanseTrainingDummy>(Actor)) { return TEXT("Training Post"); }
+	if (const AAnanseSilkAnchor* A = Cast<AAnanseSilkAnchor>(Actor)) { return A->bEnabled ? TEXT("Gold Silk Anchor - L1 / F to zip") : FString(); }
+	if (const AAnanseSilkLever* L = Cast<AAnanseSilkLever>(Actor)) { return L->IsPulled() ? TEXT("Lever (pulled)") : TEXT("Lever - pull (L1 / F)"); }
+	if (const AAnanseGate* G = Cast<AAnanseGate>(Actor)) { return G->IsOpen() ? FString() : TEXT("Gate (shut)"); }
+	if (const AAnanseExplosivePot* P = Cast<AAnanseExplosivePot>(Actor)) { return P->HasExploded() ? FString() : TEXT("Explosive Pot"); }
+	if (const AAnanseShrine* S = Cast<AAnanseShrine>(Actor)) { return S->IsActiveCheckpoint() ? TEXT("Shrine (checkpoint)") : TEXT("Shrine"); }
+	return FString();
+}
 
 namespace AnanseHUD
 {
@@ -187,6 +213,49 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
+	// --- Name labels over enemies and interactables ---
+	if (CVarAnanseShowLabels.GetValueOnGameThread() > 0)
+	{
+		for (TActorIterator<AActor> It(Ananse->GetWorld()); It; ++It)
+		{
+			const AActor* Actor = *It;
+			if (Actor->IsHidden() || FVector::DistSquared(Actor->GetActorLocation(), Ananse->GetActorLocation()) > FMath::Square(2600.f))
+			{
+				continue;
+			}
+			if (const AAnanseEnemyBase* E = Cast<AAnanseEnemyBase>(Actor)) { if (E->IsDefeated()) { continue; } }
+			const FString Name = LabelFor(Actor);
+			if (Name.IsEmpty())
+			{
+				continue;
+			}
+			float Height = Cast<AAnanseEnemyBase>(Actor) ? 175.f : (Cast<AAnanseGate>(Actor) ? 230.f : 90.f);
+			if (const AAnanseStoryFigure* F = Cast<AAnanseStoryFigure>(Actor))
+			{
+				Height = F->Figure == EAnanseFigureKind::OwuoHerald ? 290.f : 170.f; // origin at the feet
+			}
+			FVector2D Pos;
+			if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Actor->GetActorLocation() + FVector(0.f, 0.f, Height), Pos, false))
+			{
+				const FLinearColor C = Cast<AAnanseEnemyBase>(Actor) ? FLinearColor(1.f, 0.75f, 0.7f) : FLinearColor(0.75f, 0.95f, 1.f);
+				Label(Out, Layer + 3, Geo, Pos - FVector2D(Name.Len() * 3.6f, 0.f), Name, 10, C);
+			}
+		}
+	}
+
+	// --- Area banner ---
+	if (const AAnansePlayerController* BannerPC = Cast<AAnansePlayerController>(PC))
+	{
+		const float A = BannerPC->GetAreaBannerAlpha();
+		if (A > 0.f)
+		{
+			const FString Area = BannerPC->GetAreaBanner().ToString();
+			FLinearColor C = Accent;
+			C.A = A;
+			Label(Out, Layer + 6, Geo, FVector2D(ScreenSize.X * 0.5f - Area.Len() * 11.f, ScreenSize.Y * 0.26f), Area, 30, C);
+		}
+	}
+
 	// --- Lock-on marker ---
 	if (const UAnanseLockOnComponent* LockOn = Ananse->GetLockOnComponent())
 	{
@@ -195,7 +264,8 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			FVector2D Pos;
 			if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, LockOn->GetLockedTargetLocation(), Pos, false))
 			{
-				Frame(Out, Layer + 4, Geo, Pos, 16.f, 2.f, Accent);
+				Frame(Out, Layer + 4, Geo, Pos, 22.f, 3.f, Accent);
+				Label(Out, Layer + 5, Geo, Pos + FVector2D(-26.f, 26.f), TEXT("LOCKED"), 9, Accent);
 			}
 			if (AAnanseEnemyBase* Enemy = Cast<AAnanseEnemyBase>(Target))
 			{
@@ -225,6 +295,14 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 	// --- Story card and tutorial prompt ---
 	if (const AAnansePlayerController* APC = Cast<AAnansePlayerController>(PC))
 	{
+		const FString Objective = APC->GetObjective().ToString();
+		if (!Objective.IsEmpty())
+		{
+			const FVector2D ObjSize(640.f, 34.f);
+			const FVector2D ObjPos(ScreenSize.X * 0.5f - ObjSize.X * 0.5f, 84.f);
+			Box(Out, Layer + 1, Geo, ObjPos, ObjSize, Panel);
+			Label(Out, Layer + 2, Geo, ObjPos + FVector2D(16.f, 7.f), FString::Printf(TEXT("OBJECTIVE:  %s"), *Objective), 12, Accent);
+		}
 		const FString Title = APC->GetCardTitle().ToString();
 		const FString Body = APC->GetCardBody().ToString();
 		if (!Title.IsEmpty() || !Body.IsEmpty())

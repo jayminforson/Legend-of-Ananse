@@ -180,6 +180,46 @@ EAnanseSilkPullResult UAnanseSilkPullComponent::SilkPull()
 		Target = Anchor;
 		Result = StartZip(Anchor) ? EAnanseSilkPullResult::Zip : EAnanseSilkPullResult::None;
 	}
+	else
+	{
+		// Forgiving fallbacks: a lever close by, else the nearest visible anchor we're not already standing at
+		AAnanseSilkLever* NearLever = nullptr;
+		AAnanseSilkAnchor* NearAnchor = nullptr;
+		float LeverDist = NearbyLeverRange, AnchorDist = NearbyAnchorRange;
+		const FVector Here = GetOwner()->GetActorLocation();
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (AAnanseSilkLever* L = Cast<AAnanseSilkLever>(*It))
+			{
+				const float D = FVector::Dist(Here, L->GetActorLocation());
+				if (!L->IsPulled() && D < LeverDist && HasLineOfSight(L, IAnanseLockOnTarget::Execute_GetLockOnLocation(L)))
+				{
+					LeverDist = D;
+					NearLever = L;
+				}
+			}
+			else if (AAnanseSilkAnchor* A = Cast<AAnanseSilkAnchor>(*It))
+			{
+				const FVector Loc = IAnanseLockOnTarget::Execute_GetLockOnLocation(A);
+				const float D = FVector::Dist(Here, Loc);
+				if (IAnanseLockOnTarget::Execute_CanBeLockedOn(A) && D < AnchorDist && FVector::Dist2D(Here, A->GetLandingLocation()) > 250.f && HasLineOfSight(A, Loc))
+				{
+					AnchorDist = D;
+					NearAnchor = A;
+				}
+			}
+		}
+		if (NearLever)
+		{
+			Target = NearLever;
+			Result = PullLever(NearLever) ? EAnanseSilkPullResult::PullLever : EAnanseSilkPullResult::None;
+		}
+		else if (NearAnchor)
+		{
+			Target = NearAnchor;
+			Result = StartZip(NearAnchor) ? EAnanseSilkPullResult::Zip : EAnanseSilkPullResult::None;
+		}
+	}
 
 	if (Result != EAnanseSilkPullResult::None)
 	{

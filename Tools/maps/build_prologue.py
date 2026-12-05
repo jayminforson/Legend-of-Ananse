@@ -55,31 +55,124 @@ def floor(x0, x1, y0, y1, label, top=0):
 
 def wall_x(x, y0, y1, label, h=400):
     """Wall running along Y at a fixed X"""
-    return box((x, (y0 + y1) / 2, h / 2), (50, y1 - y0, h), label)
+    return paint(box((x, (y0 + y1) / 2, h / 2), (50, y1 - y0, h), label), PLASTER)
 
 
 def wall_y(y, x0, x1, label, h=400):
     """Wall running along X at a fixed Y"""
-    return box(((x0 + x1) / 2, y, h / 2), (x1 - x0, 50, h), label)
+    return paint(box(((x0 + x1) / 2, y, h / 2), (x1 - x0, 50, h), label), PLASTER)
 
 
 def tower(x, y, top, label, size=400):
-    return box((x, y, top / 2), (size, size, top), label)
+    return paint(box((x, y, top / 2), (size, size, top), label), LATERITE)
+
+
+# ---------------------------------------------------------------- art kit (Content/Environment, Content/Ananse/Art)
+# Every kit helper falls back to the grey-box shape if the art asset is missing from this copy.
+SHR = "/Game/Environment/Shared/"
+VIL = "/Game/Environment/Village/"
+
+
+def kit(path):
+    full = path if "." in path.split("/")[-1] else path + "." + path.split("/")[-1]
+    if not unreal.EditorAssetLibrary.does_asset_exist(full.split(".")[0]):
+        return None
+    return unreal.EditorAssetLibrary.load_asset(full)
+
+
+def kit_mat(name):
+    return kit(SHR + name) or kit(VIL + name)
+
+
+PLASTER = kit_mat("M_SHR_MudPlaster")
+LATERITE = kit_mat("M_SHR_Laterite")
+
+
+def piece(mesh, loc, yaw=0, label=None, scale=(1, 1, 1), collide=True):
+    """Kit mesh (pivot at its foot) as a StaticMeshActor; returns None if the mesh is missing"""
+    m = kit(mesh) if isinstance(mesh, str) else mesh
+    if not m:
+        return None
+    a = spawn(unreal.StaticMeshActor, loc, (0, yaw, 0), label)
+    a.static_mesh_component.set_static_mesh(m)
+    a.set_actor_scale3d(unreal.Vector(*scale))
+    if not collide:
+        a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    return a
+
+
+def paint(actor, mat):
+    if actor and mat:
+        actor.static_mesh_component.set_material(0, mat)
+    return actor
 
 
 def hut(x, y, label):
+    """A 4 x 4 m Asante house from the kit: plastered walls with a red base, a doorway, a hipped thatch roof.
+    (x, y) is the centre; the doorway faces the middle of the compound (y = 0)."""
+    x0, y0 = x - 200, y - 200
+    walls = [
+        # (mesh, location, yaw): kit walls span x 0..33, y -400..0 at yaw 0 (and x 0..400, y 0..33 at yaw 90)
+        (SHR + "SM_SHR_Wall_4m_RedBase", (x0, y0 + 400, 0), 0),          # west
+        (SHR + "SM_SHR_Wall_4m_Relief", (x0 + 367, y0 + 400, 0), 0),     # east
+    ]
+    front_y, back_y = (y0, y0 + 367) if y > 0 else (y0 + 367, y0)
+    walls.append((SHR + "SM_SHR_Wall_4m_RedBase", (x0, back_y, 0), 90))
+    walls.append((SHR + "SM_SHR_Doorway_2m", (x0 + 100, front_y, 0), 90))
+    walls.append((SHR + "SM_SHR_Wall_1m_RedBase", (x0, front_y, 0), 90))
+    walls.append((SHR + "SM_SHR_Wall_1m_RedBase", (x0 + 300, front_y, 0), 90))
+    placed = [piece(m, l, yaw, "%s_Wall%d" % (label, i)) for i, (m, l, yaw) in enumerate(walls)]
+    roof = piece(SHR + "SM_SHR_ThatchRoof_Hip_4x4", (x0, y0 + 400, 120), 0, label + "_Roof")
+    if all(placed) and roof:
+        return
+    for a in placed + [roof]:
+        if a:
+            a.destroy_actor()
     box((x, y, 150), (400, 400, 300), label)
-    roof = spawn(unreal.StaticMeshActor, (x, y, 400), label=label + "_Roof")
-    roof.static_mesh_component.set_static_mesh(CONE)
-    roof.set_actor_scale3d(unreal.Vector(5.0, 5.0, 2.0))
+    cone = spawn(unreal.StaticMeshActor, (x, y, 400), label=label + "_Roof")
+    cone.static_mesh_component.set_static_mesh(CONE)
+    cone.set_actor_scale3d(unreal.Vector(5.0, 5.0, 2.0))
+
+
+def earth(x0, x1, y0, y1, label, top=0):
+    """Beaten-earth kit tiles (4 x 4 m) over a floor area, laid just above the grey floor"""
+    tile = kit(SHR + "SM_SHR_Floor_BeatenEarth_4x4")
+    if not tile:
+        return
+    bb = tile.get_bounding_box()
+    sx, sy = bb.max.x - bb.min.x, bb.max.y - bb.min.y
+    n = 0
+    x = x0
+    while x < x1 - 1:
+        y = y0
+        while y < y1 - 1:
+            # scale the last row/column down so tiles stop at the floor's edge
+            fx, fy = min(1.0, (x1 - x) / sx), min(1.0, (y1 - y) / sy)
+            loc = (x - bb.min.x * fx, y - bb.min.y * fy, top - bb.max.z + 0.5)
+            piece(tile, loc, 0, "%s_Earth_%d" % (label, n), scale=(fx, fy, 1), collide=False)
+            n += 1
+            y += sy
+        x += sx
+
+
+def hook_post(x, y, ground, top, label):
+    """Silk-anchor hook post standing on the ground, reaching up to the glowing anchor (no collision)"""
+    post = kit(SHR + "SM_SHR_SilkAnchor_HookPost")
+    if post:
+        h = post.get_bounding_box().max.z
+        piece(post, (x, y, ground), 0, label, scale=(1, 1, max(1.0, (top - ground) / h)), collide=False)
 
 
 def text(s):
     return unreal.Text(s)
 
 
-def story(loc, extent, style, title, body, duration, label, end=False):
+def story(loc, extent, style, title, body, duration, label, end=False, objective="", area=""):
     t = spawn(cls("AnanseStoryTrigger"), loc, label=label)
+    if objective:
+        t.set_editor_property("objective", text(objective))
+    if area:
+        t.set_editor_property("area_name", text(area))
     t.set_extent(unreal.Vector(*extent))
     t.set_editor_property("style", style)
     t.set_editor_property("title", text(title))
@@ -87,6 +180,20 @@ def story(loc, extent, style, title, body, duration, label, end=False):
     t.set_editor_property("duration", duration)
     t.set_editor_property("end_of_demo", end)
     return t
+
+
+def trail(points, label, color=None):
+    """Glowing waypoint orbs along the way on"""
+    for i, (x, y) in enumerate(points):
+        m = spawn(cls("AnanseTrailMarker"), (x, y, 150), label="%s_%d" % (label, i))
+        if color:
+            m.set_editor_property("color", color)
+
+
+def shrine(x, y, label, extent):
+    s = spawn(cls("AnanseShrine"), (x, y, 0), label=label)
+    s.set_trigger_extent(unreal.Vector(*extent))   # spans the route: nobody walks past
+    return s
 
 
 CARD = unreal.AnanseStoryStyle.CARD
@@ -124,22 +231,62 @@ hut(-250, 900, "Hut_Ananse")
 for i, (x, y) in enumerate([(700, 1000), (900, -1000), (1700, 1050), (2300, -950)]):
     hut(x, y, "Hut_%d" % i)
 
+earth(-600, 3000, -1500, 1500, "Village")
+# Courtyard life, kept off the walking line (y -350..450)
+piece(VIL + "SM_VIL_CookingHearth", (150, 650, 0), 0, "Prop_Hearth")
+piece(VIL + "SM_VIL_ClayPot_E", (-50, 600, 0), 0, "Prop_WaterPot")
+piece(VIL + "SM_VIL_Stool_A", (260, 560, 0), 30, "Prop_Stool_0")
+piece(VIL + "SM_VIL_Stool_B", (60, 820, 0), -20, "Prop_Stool_1")
+piece(VIL + "SM_VIL_MortarPestle", (380, 700, 0), 0, "Prop_Mortar")
+piece(VIL + "SM_VIL_Loom", (900, -620, 0), 0, "Prop_Loom")
+piece(VIL + "SM_VIL_DryingRack", (1350, -1250, 0), 90, "Prop_DryingRack")
+piece(VIL + "SM_VIL_Basket", (1100, -700, 0), 0, "Prop_Basket_0")
+piece(VIL + "SM_VIL_Calabash", (1180, -760, 0), 0, "Prop_Calabash")
+for i, (x, y, m) in enumerate([(650, 650, "C"), (720, 600, "A"), (1650, 700, "D"), (1720, 640, "B"), (2250, -620, "C"), (2330, -680, "F")]):
+    piece(VIL + "SM_VIL_ClayPot_" + m, (x, y, 0), i * 40, "Prop_Pot_%d" % i)
+piece(VIL + "SM_VIL_GoatPenFence_4m", (2000, 1450, 0), 90, "Prop_GoatPen")
+ntikuma = spawn(cls("AnanseStoryFigure"), (250, 560, 0), (0, 230, 0), "Ntikuma")   # Ananse's son, by the hearth
+ntikuma.set_editor_property("figure", unreal.AnanseFigureKind.NTIKUMA)
+
 spawn(unreal.PlayerStart, (0, 0, 100), (0, 0, 0), "PlayerStart")
 story((80, 0, 150), (120, 1400, 300), CARD, "The compound of Kweku Ananse",
-      "[TODO story] Dusk settles over the village. Something is wrong at the funeral ground beyond the path.", 6.0, "Story_Intro")
+      "[TODO story] Dusk settles over the village. Something is wrong at the funeral ground beyond the path.", 6.0, "Story_Intro",
+      objective="Leave the compound - follow the silk lights east to the gap in the wall", area="Ananse's Compound")
 story((450, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Move: WASD / left stick.  Look: mouse / right stick.  Jump: Space / A.", 6.0, "Tutorial_Move")
+      "Move: left stick / WASD.  Camera: right stick / mouse.  Jump: Cross / Space.", 6.0, "Tutorial_Move")
 story((1150, 0, 150), (100, 1400, 300), PROMPT, "",
-      "A training post. Lock on: middle mouse / press right stick.  Switch target: Q / E.", 7.0, "Tutorial_LockOn")
+      "A training post. Lock on: R3 (press the right stick) / Tab.  Switch target: D-pad / Q E.  Strike: Square / left click.", 8.0, "Tutorial_LockOn")
 spawn(cls("AnanseTrainingDummy"), (1500, 0, 100), (0, 180, 0), "Village_TrainingPost")
 story((1800, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Throw your staff: right mouse / RT - it pins what it hits.  Call it back: R / Y - it strikes on the way.", 8.0, "Tutorial_Staff")
+      "Throw your staff: R2 / right click - it pins what it hits.  Call it back: R1 / R - it strikes on the way.", 8.0, "Tutorial_Staff")
 story((2450, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Strike: left mouse / X.  Slip an attack: Left Alt / B.  Silk Pull: F / LB.  Twist a broken foe: V / RB.", 8.0, "Tutorial_Combat")
-spawn(cls("AnanseShrine"), (2750, 900, 0), label="Shrine_Village")
+      "Slip an attack: Circle / Option.  Silk Pull: L1 / F.  Hits drain Composure - when an enemy shows BROKEN, Twist it: Triangle / V.", 9.0, "Tutorial_Combat")
+shrine(2700, -380, "Shrine_Village", (180, 1500, 300))
+trail([(400, 250), (1000, 250), (1900, 250), (2500, 0), (2950, 0)], "Trail_Village")
+# Landmark: the village drum tower by the way out
+paint(box((2550, 1150, 600), (300, 300, 1200), "Landmark_DrumTower", mesh=CYL), PLASTER)
+roof = spawn(unreal.StaticMeshActor, (2550, 1150, 1300), label="Landmark_DrumTower_Roof")
+roof.static_mesh_component.set_static_mesh(CONE)
+roof.set_actor_scale3d(unreal.Vector(4.0, 4.0, 2.0))
+paint(roof, kit_mat("M_SHR_Thatch"))
+piece(VIL + "SM_VIL_TalkingDrum_Stand", (2300, 1000, 0), -60, "Prop_TalkingDrums")
 
 # ---------------------------------------------------------------- B: the path
 floor(3000, 7000, -600, 600, "Path_Floor")
+story((3150, 0, 150), (100, 600, 300), PROMPT, "", "", 1.0, "Story_PathEntry",
+      objective="Clear the hungry ghosts on the path", area="The Village Lanes")
+# Landmark: a stone arch over the start of the path
+paint(box((3250, -520, 300), (120, 120, 600), "Landmark_Arch_S"), LATERITE)
+paint(box((3250, 520, 300), (120, 120, 600), "Landmark_Arch_N"), LATERITE)
+paint(box((3250, 0, 660), (160, 1200, 120), "Landmark_Arch_Top"), LATERITE)
+trail([(3600, 0), (4500, 0), (5300, 0), (5650, -100)], "Trail_Path")
+earth(3000, 7000, -600, 600, "Path")
+piece(VIL + "SM_VIL_MarketStall", (4550, -470, 0), 90, "Prop_MarketStall_0")
+piece(VIL + "SM_VIL_MarketStall", (6100, 480, 0), -90, "Prop_MarketStall_1")
+for i, (x, y, m) in enumerate([(3500, 540, "B"), (3570, 500, "A"), (4800, 540, "D"), (6650, -540, "C")]):
+    piece(VIL + "SM_VIL_ClayPot_" + m, (x, y, 0), i * 55, "Prop_LanePot_%d" % i)
+piece(VIL + "SM_VIL_Basket", (4350, -540, 0), 0, "Prop_LaneBasket")
+piece(VIL + "SM_VIL_Stool_C", (4700, -330, 0), 15, "Prop_LaneStool")
 wall_y(-650, 3000, 7000, "Path_WallS")
 wall_y(650, 3000, 7000, "Path_WallN")
 spawn(GHOST, (3900, -250, 100), (0, 180, 0), "Path_Ghost_0")
@@ -151,16 +298,19 @@ spawn(cls("AnanseExplosivePot"), (5100, 0, 45), label="Path_Pot")
 # Lever puzzle: the lever sits on a high ledge behind a parapet (not visible from the path);
 # zip up with the silk anchor, then pull the lever to open the gate
 tower(5900, 375, 500, "Puzzle_Ledge", size=450)  # ledge top at z=500, y 150..600
-box((5900, 165, 600), (450, 30, 200), "Puzzle_Parapet")
+paint(box((5900, 165, 600), (450, 30, 200), "Puzzle_Parapet"), LATERITE)
 lever = spawn(cls("AnanseSilkLever"), (5900, 500, 500), (0, 180, 0), "Puzzle_Lever")
 # Anchor hangs high over the ledge's path-side edge so it can be seen from the path; landing on the ledge
 puzzle_anchor = spawn(cls("AnanseSilkAnchor"), (5900, 180, 1050), label="Puzzle_Anchor")
 puzzle_anchor.set_landing_offset(unreal.Vector(0, 120, -550))
+hook_post(5900, 180, 500, 1050, "Puzzle_AnchorPost")
 story((5550, 0, 150), (100, 600, 300), PROMPT, "",
-      "The gate is shut. The lever is up on the ledge: look at the silk anchor above it and pull (F / LB) to zip up.", 9.0, "Tutorial_Puzzle")
+      "The red gate is shut. The yellow lever is up on the ledge. Near the glowing white anchor, press L1 / F to zip up - then L1 / F again by the lever.", 12.0, "Tutorial_Puzzle",
+      objective="Zip up to the ledge (L1 / F by the white anchor), then pull the yellow lever (L1 / F)")
 path_gate = gate_in_wall(6400, "Path_Gate")
 lever.set_editor_property("linked_gate", path_gate)
-spawn(cls("AnanseShrine"), (6750, -400, 0), label="Shrine_Path")
+shrine(6750, -400, "Shrine_Path", (160, 700, 300))
+trail([(6500, 0), (6900, 0)], "Trail_Gate")
 
 # ---------------------------------------------------------------- C: Grave-Keeper arena
 floor(7000, 9200, -1100, 1100, "Wraith_Floor")
@@ -170,12 +320,20 @@ wall_x(7000, -1100, -600, "Wraith_WallW_S")
 wall_x(7000, 600, 1100, "Wraith_WallW_N")
 for i, (x, y) in enumerate([(7700, -600), (7700, 600), (8700, -600), (8700, 600)]):
     box((x, y, 150), (120, 120, 300), "Wraith_Grave_%d" % i, mesh=CYL)
+earth(7000, 9200, -1100, 1100, "Wraith")
+for i, (x, y) in enumerate([(7700, -600), (7700, 600), (8700, -600), (8700, 600)]):
+    piece(VIL + "SM_VIL_GraveMound_" + "ABCA"[i], (x, y + (-220 if y < 0 else 220), 0), 0, "Prop_WraithMound_%d" % i)
+piece(VIL + "SM_VIL_BrokenPotSet", (7300, 900, 0), 0, "Prop_WraithPots_0")
+piece(VIL + "SM_VIL_BrokenPotSet", (9000, -900, 0), 120, "Prop_WraithPots_1")
 wraith = spawn(cls("AnanseGraveKeeper"), (8400, 0, 150), (0, 180, 0), "GraveKeeper")
 story((7250, 0, 150), (100, 600, 300), CARD, "The Grave-Keeper",
-      "[TODO story] A keeper of the dead bars the way to the funeral ground.\nIts grave slam is too wide to outrun - slip it (Left Alt / B).", 6.0, "Story_GraveKeeper")
+      "[TODO story] A keeper of the dead bars the way to the funeral ground.\nWhen it rears up for its Grave Slam, slip it (Circle / Option).", 6.0, "Story_GraveKeeper",
+      objective="Defeat the Grave-Keeper - slip its Grave Slam (Circle / Option)", area="The Village Shrine")
+# Landmark: a tall grave obelisk
+paint(box((8100, -880, 750), (180, 180, 1500), "Landmark_Obelisk"), LATERITE)
 wraith_gate = gate_in_wall(9200, "Wraith_Gate", y0=-1100, y1=1100)
 wraith_gate.set_editor_property("open_when_defeated", [wraith])
-spawn(cls("AnanseShrine"), (9500, -500, 0), label="Shrine_Wraith")
+shrine(9500, -200, "Shrine_Wraith", (160, 1200, 300))
 
 # ---------------------------------------------------------------- D: funeral-ground gauntlet
 floor(9200, 12600, -700, 1500, "Gauntlet_Floor")   # the south edge (y=-700) is a ledge over the pit
@@ -189,7 +347,18 @@ spawner.set_extent(unreal.Vector(150, 1100, 300))
 spawner.add_wave([unreal.Vector(1100, 0, 0), unreal.Vector(1400, -600, 0), unreal.Vector(1400, 700, 0)])
 spawner.add_wave([unreal.Vector(1900, 300, 0), unreal.Vector(2100, -500, 0), unreal.Vector(2300, 900, 0)])
 story((9700, 400, 150), (100, 1100, 300), CARD, "The funeral ground",
-      "[TODO story] The restless dead gather. The pots of palm oil and the edge of the pit are your friends.", 6.0, "Story_Gauntlet")
+      "[TODO story] The restless dead gather. The pots of palm oil and the edge of the pit are your friends.", 6.0, "Story_Gauntlet",
+      objective="Survive both waves of ghosts - pots and the pit edge help", area="The Funeral Ground")
+earth(9200, 12600, -700, 1500, "Gauntlet")
+piece(VIL + "SM_VIL_FuneralCanopy_6m", (10600, 1100, 0), 0, "Prop_FuneralCanopy", collide=False)
+piece(VIL + "SM_VIL_FuneralBier", (10600, 1150, 0), 0, "Prop_FuneralBier")
+piece(VIL + "SM_VIL_TalkingDrum_Stand", (10150, 1250, 0), 30, "Prop_FuneralDrums_0")
+piece(VIL + "SM_VIL_TalkingDrum_Stand", (11050, 1250, 0), -30, "Prop_FuneralDrums_1")
+for i, (x, y) in enumerate([(9700, 1300), (12000, 1250), (12300, 1250)]):
+    piece(VIL + "SM_VIL_GraveMound_" + "ABC"[i], (x, y, 0), 0, "Prop_FuneralMound_%d" % i)
+# Landmark: a great dead silk-cotton tree
+paint(box((11200, 1250, 900), (260, 260, 1800), "Landmark_DeadTree", mesh=CYL), kit_mat("M_SHR_DarkWood"))
+trail([(10200, 400), (11200, 400), (12200, 400), (12550, 400)], "Trail_Gauntlet")
 wall_x(12600, -700, 100, "Gauntlet_WallE_S")
 wall_x(12600, 700, 1500, "Gauntlet_WallE_N")
 gauntlet_gate = spawn(cls("AnanseGate"), (12600, 400, 200), label="Gauntlet_Gate")
@@ -197,17 +366,24 @@ spawner.set_editor_property("linked_gate", gauntlet_gate)
 
 # ---------------------------------------------------------------- E: the herald, the climb, the end
 floor(12600, 13700, -300, 1100, "End_Floor")
+earth(12600, 13700, -300, 1100, "End")
 story((12800, 400, 150), (120, 700, 300), CARD, "Owuo's herald takes Ntikuma",
-      "[TODO story] Placeholder: Death's herald seizes Ananse's son Ntikuma and carries him up into the sky.\nFollow the thread.", 7.0, "Story_Herald")
+      "[TODO story] Placeholder: Death's herald seizes Ananse's son Ntikuma and carries him up into the sky.\nFollow the thread.", 7.0, "Story_Herald",
+      objective="Climb the silk thread: L1 / F by each glowing white anchor", area="The Sky Road")
+herald = spawn(cls("AnanseStoryFigure"), (13250, 750, 0), (0, 200, 0), "OwuoHerald")
+herald.set_editor_property("figure", unreal.AnanseFigureKind.OWUO_HERALD)
+taken = spawn(cls("AnanseStoryFigure"), (13100, 850, 0), (0, 200, 0), "Ntikuma_Taken")
+taken.set_editor_property("figure", unreal.AnanseFigureKind.NTIKUMA)
 story((13050, 400, 150), (100, 700, 300), PROMPT, "",
-      "Climb the silk thread: look at each anchor and pull (F / LB).", 8.0, "Tutorial_Climb")
+      "Climb the silk thread: by each glowing white anchor, press L1 / F to zip up.", 8.0, "Tutorial_Climb")
 climb = [(13450, 400, 500), (13950, 800, 1000), (14450, 400, 1500), (14950, 0, 2000)]
 for i, (x, y, top) in enumerate(climb):
     tower(x, y, top, "Climb_Tower_%d" % i)
     # Anchor hangs over the tower's near (west) edge so the tower top doesn't hide it; land on the centre
     anchor = spawn(cls("AnanseSilkAnchor"), (x - 170, y, top + 500), label="Climb_Anchor_%d" % i)
     anchor.set_landing_offset(unreal.Vector(170, 0, -500))
-story((14950, 0, top + 150), (180, 180, 200), CARD, "Toward Nyame's sky",
+    hook_post(x - 170, y, top, top + 500, "Climb_AnchorPost_%d" % i)
+story((14950, 0, top + 150), (180, 180, 200), CARD, "Gate of the Sky Court",
       "[TODO story] Ananse climbs after his son, into the realm of the Sky God.", 5.0, "Story_End", end=True)
 
 # ---------------------------------------------------------------- safety net

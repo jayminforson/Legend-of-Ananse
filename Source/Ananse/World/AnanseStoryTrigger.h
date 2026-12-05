@@ -47,6 +47,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story", meta=(Units="s"))
 	float Duration = 5.f;
 
+	/** Shows a big area-name banner when fired (empty = none) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story")
+	FText AreaName;
+
+	/** Sets the HUD objective line when fired (empty = leave it) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story")
+	FText Objective;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story")
 	bool bOnlyOnce = true;
 

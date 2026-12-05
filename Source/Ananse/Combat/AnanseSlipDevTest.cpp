@@ -160,7 +160,7 @@ namespace AnanseSlipTest
 		{
 			const float Now = Attr(GState->Player.Get(), UAnanseAttributeSet::GetHealthAttribute());
 			const EAnanseAttackOutcome O = GState->Attacker->GetLastAttackOutcome();
-			Check(FMath::IsNearlyEqual(Now, GState->SavedHealth, 0.1f) && O != EAnanseAttackOutcome::Hit && O != EAnanseAttackOutcome::PerfectSlip,
+			Check(Now >= GState->SavedHealth - 0.1f && O != EAnanseAttackOutcome::Hit && O != EAnanseAttackOutcome::PerfectSlip,
 				FString::Printf(TEXT("normal slip (back-step) avoids damage: outcome %s, Health %.0f -> %.0f"), AnanseCombat::OutcomeName(O), GState->SavedHealth, Now));
 			Check(!HasTag(GState->Attacker.Get(), AnanseGameplayTags::State_Threaded), TEXT("normal slip does not thread the attacker"));
 		});
@@ -178,7 +178,7 @@ namespace AnanseSlipTest
 		{
 			const float Now = Attr(GState->Player.Get(), UAnanseAttributeSet::GetHealthAttribute());
 			const EAnanseAttackOutcome O = GState->Attacker->GetLastAttackOutcome();
-			Check(O == EAnanseAttackOutcome::Slipped && FMath::IsNearlyEqual(Now, GState->SavedHealth, 0.1f),
+			Check(O == EAnanseAttackOutcome::Slipped && Now >= GState->SavedHealth - 0.1f,
 				FString::Printf(TEXT("invulnerable slip through the swing: outcome %s, Health %.0f -> %.0f"), AnanseCombat::OutcomeName(O), GState->SavedHealth, Now));
 		});
 
@@ -195,7 +195,7 @@ namespace AnanseSlipTest
 			Check(FMath::IsNearlyEqual(GState->DilationAtResolve, D->PerfectSlip.TimeDilation, 0.01f), FString::Printf(TEXT("perfect slip slow-mo: time dilation %.2f"), GState->DilationAtResolve));
 			Check(HasTag(D, AnanseGameplayTags::State_Threaded), TEXT("attacker has State.Threaded"));
 			Check(FMath::IsNearlyEqual(GState->SavedComposure - Comp, UAnanseComposureTuning::Get(D).PerfectSlip, 0.1f), FString::Printf(TEXT("perfect slip Composure %.0f -> %.0f"), GState->SavedComposure, Comp));
-			Check(FMath::IsNearlyEqual(Health, GState->SavedHealth, 0.1f), TEXT("perfect slip: no damage taken"));
+			Check(Health >= GState->SavedHealth - 0.1f, TEXT("perfect slip: no damage taken")); // >= : out-of-combat regen may heal
 			Check(FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(D), 1.f, 0.01f), TEXT("time back to normal speed after the slow-mo"));
 		});
 

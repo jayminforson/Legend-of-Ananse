@@ -29,6 +29,9 @@ class ANANSE_API AAnanseSilkAnchor : public AActor, public IAnanseLockOnTarget
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<USceneComponent> LandingPoint;
 
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<class UPointLightComponent> Glow;
+
 public:
 
 	AAnanseSilkAnchor();
@@ -48,4 +51,7 @@ public:
 	//~ IAnanseLockOnTarget
 	virtual FVector GetLockOnLocation_Implementation() const override;
 	virtual bool CanBeLockedOn_Implementation() const override { return bEnabled; }
+
+protected:
+	virtual void BeginPlay() override;
 };

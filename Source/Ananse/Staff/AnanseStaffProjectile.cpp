@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseStaffProjectile.h"
+#include "AnanseArt.h"
 #include "AnanseStaffComponent.h"
 #include "AnanseExplosivePot.h"
 #include "AbilitySystemInterface.h"
@@ -96,13 +97,30 @@ void AAnanseStaffProjectile::Launch(UAnanseStaffComponent* InOwnerComponent, con
 		Collision->IgnoreActorWhenMoving(Thrower, true);
 	}
 
-	// Silk colour: warm off-white
-	if (UMaterialInstanceDynamic* SilkMID = SilkLine->CreateAndSetMaterialInstanceDynamicFromMaterial(0, ShaftMesh->GetMaterial(0)))
+	// Silk colour: warm off-white (taken from the placeholder shaft's flat material before any art swap)
+	if (UMaterialInstanceDynamic* SilkMID = SilkLine->CreateAndSetMaterialInstanceDynamicFromMaterial(0, HookMesh->GetMaterial(0)))
 	{
 		SilkMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.92f, 0.8f));
 	}
+
+	// Blender staff (foot at its pivot, 153 cm along +Z): laid along -X behind the tip; no placeholder hook
+	const bool bArtStaff = !!AnanseArt::LoadProp(TEXT("SM_AnanseStaff"));
+	if (UStaticMesh* Staff = AnanseArt::LoadProp(TEXT("SM_AnanseStaff")))
+	{
+		const float Length = Staff->GetBoundingBox().GetSize().Z;
+		ShaftMesh->SetStaticMesh(Staff);
+		ShaftMesh->EmptyOverrideMaterials();
+		ShaftMesh->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+		ShaftMesh->SetRelativeLocation(FVector(-StaffLength, 0.f, 0.f));
+		ShaftMesh->SetRelativeScale3D(FVector(StaffLength / FMath::Max(1.f, Length)));
+		HookMesh->SetVisibility(false);
+	}
 	for (UStaticMeshComponent* Mesh : { ShaftMesh.Get(), HookMesh.Get() })
 	{
+		if (bArtStaff && Mesh == ShaftMesh)
+		{
+			continue;
+		}
 		if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), Mesh == HookMesh ? FLinearColor(0.6f, 0.45f, 0.1f) : FLinearColor(0.25f, 0.13f, 0.05f));

@@ -123,11 +123,13 @@ void AAnansePlayerController::SetPauseMenuOpen(bool bOpen)
 		PauseMenu->Refresh();
 		PauseMenu->AddToViewport(50);
 		SetPause(true);
-		FInputModeGameAndUI Mode;
+		// UI only while paused: the d-pad / stick move between buttons, Cross presses, the menu handles Circle / Options / Esc
+		FInputModeUIOnly Mode;
 		Mode.SetWidgetToFocus(PauseMenu->TakeWidget());
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 		SetInputMode(Mode);
 		SetShowMouseCursor(true);
+		PauseMenu->FocusFirstButton(this);
 	}
 	else
 	{
@@ -143,6 +145,22 @@ void AAnansePlayerController::ShowTextCard(const FText& Title, const FText& Body
 	CardTitle = Title;
 	CardBody = Body;
 	CardTimeLeft = Duration > 0.f ? Duration : TNumericLimits<float>::Max();
+}
+
+void AAnansePlayerController::ShowAreaBanner(const FText& AreaName)
+{
+	AreaBanner = AreaName;
+	AreaBannerTime = GetWorld()->GetRealTimeSeconds();
+}
+
+float AAnansePlayerController::GetAreaBannerAlpha() const
+{
+	const double Age = GetWorld()->GetRealTimeSeconds() - AreaBannerTime;
+	if (AreaBanner.IsEmpty() || Age > 4.5)
+	{
+		return 0.f;
+	}
+	return (float)FMath::Clamp(FMath::Min(Age / 0.5, (4.5 - Age) / 1.0), 0.0, 1.0);
 }
 
 void AAnansePlayerController::ShowPrompt(const FText& Text, float Duration)

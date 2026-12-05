@@ -4,6 +4,8 @@
 #include "AnanseLockOnTarget.h"
 #include "EngineUtils.h"
 #include "AnanseFeedback.h"
+#include "AnanseEnemyBase.h"
+#include "Ananse.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
@@ -130,6 +132,10 @@ void UAnanseLockOnComponent::GatherCandidates(TArray<FCandidate>& OutCandidates,
 		C.Actor = Actor;
 		C.Location = Location;
 		C.Score = AngleWeight * AngleNorm + (1.f - AngleWeight) * DistNorm; // lower is better
+		if (Cast<AAnanseEnemyBase>(Actor))
+		{
+			C.Score -= 0.35f; // players lock on to enemies far more than to objects
+		}
 	}
 }
 
@@ -147,11 +153,30 @@ bool UAnanseLockOnComponent::TryLockOn()
 		}
 	}
 
+	if (!Best)
+	{
+		// Nothing in view: the nearest visible enemy anywhere around (the camera will turn to it)
+		TArray<FCandidate> All;
+		GatherCandidates(All, false);
+		for (const FCandidate& C : All)
+		{
+			if (Cast<AAnanseEnemyBase>(C.Actor) && (!Best || C.Score < Best->Score))
+			{
+				Best = &C;
+			}
+		}
+		if (Best)
+		{
+			SetTarget(Best->Actor);
+			return true;
+		}
+	}
 	if (Best)
 	{
 		SetTarget(Best->Actor);
 		return true;
 	}
+	UE_LOG(LogAnanse, Log, TEXT("Lock-on: nothing to lock on to"));
 	return false;
 }
 
@@ -239,6 +264,7 @@ void UAnanseLockOnComponent::SetTarget(AActor* NewTarget)
 
 	LockedTarget = NewTarget;
 	TimeOutOfSight = 0.f;
+	UE_LOG(LogAnanse, Log, TEXT("Lock-on: %s"), NewTarget ? *NewTarget->GetName() : TEXT("released"));
 	if (NewTarget)
 	{
 		AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::LockOn, 0.6f);
