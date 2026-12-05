@@ -7,6 +7,7 @@
 #include "AnanseGA_Twist.h"
 #include "AnanseGraveKeeper.h"
 #include "AnanseHungryGhost.h"
+#include "AnanseStoryFigure.h"
 #include "AnanseFeedback.h"
 #include "AnanseSilkAnchor.h"
 #include "AnanseSilkLever.h"
@@ -38,6 +39,7 @@ static FString LabelFor(const AActor* Actor)
 {
 	if (const AAnanseEnemyBase* E = Cast<AAnanseEnemyBase>(Actor)) { if (!E->DisplayName.IsEmpty()) { return E->DisplayName.ToString(); } }
 	if (Cast<AAnanseHungryGhost>(Actor)) { return TEXT("Hungry Ghost"); }
+	if (const AAnanseStoryFigure* F = Cast<AAnanseStoryFigure>(Actor)) { return F->GetDisplayName().ToString(); }
 	if (Cast<AAnanseTrainingDummy>(Actor)) { return TEXT("Training Post"); }
 	if (const AAnanseSilkAnchor* A = Cast<AAnanseSilkAnchor>(Actor)) { return A->bEnabled ? TEXT("Gold Silk Anchor - L1 / F to zip") : FString(); }
 	if (const AAnanseSilkLever* L = Cast<AAnanseSilkLever>(Actor)) { return L->IsPulled() ? TEXT("Lever (pulled)") : TEXT("Lever - pull (L1 / F)"); }
@@ -228,7 +230,11 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			{
 				continue;
 			}
-			const float Height = Cast<AAnanseEnemyBase>(Actor) ? 175.f : (Cast<AAnanseGate>(Actor) ? 230.f : 90.f);
+			float Height = Cast<AAnanseEnemyBase>(Actor) ? 175.f : (Cast<AAnanseGate>(Actor) ? 230.f : 90.f);
+			if (const AAnanseStoryFigure* F = Cast<AAnanseStoryFigure>(Actor))
+			{
+				Height = F->Figure == EAnanseFigureKind::OwuoHerald ? 290.f : 170.f; // origin at the feet
+			}
 			FVector2D Pos;
 			if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Actor->GetActorLocation() + FVector(0.f, 0.f, Height), Pos, false))
 			{

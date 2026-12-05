@@ -9,6 +9,7 @@
 AAnanseRiverSpirit::AAnanseRiverSpirit()
 {
 	DisplayName = NSLOCTEXT("Ananse", "RiverSpirit", "River Spirit");
+	ArtMesh.Reset(); // no Blender body yet: keep the colour-coded shapes, not the hungry ghost's
 	PaleColor = FLinearColor(0.2f, 0.55f, 0.75f);
 	TelegraphColor = FLinearColor(0.05f, 0.15f, 0.6f);
 	TelegraphTime = 0.7f;
@@ -22,6 +23,7 @@ AAnanseRiverSpirit::AAnanseRiverSpirit()
 AAnanseYoungSnake::AAnanseYoungSnake()
 {
 	DisplayName = NSLOCTEXT("Ananse", "YoungSnake", "Young Snake");
+	ArtMesh.Reset(); // a snake, not a ghost body
 	GetCapsuleComponent()->SetRelativeScale3D(FVector(0.55f));
 	PaleColor = FLinearColor(0.35f, 0.3f, 0.12f);
 	TelegraphColor = FLinearColor(0.7f, 0.5f, 0.05f);
