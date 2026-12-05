@@ -5,7 +5,7 @@ import numpy as np
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from alib import *
-from people import Person, cyl_uv, stripe_cloth
+from people import Person, cyl_uv, stripe_cloth, adinkra_cloth, cloth_material
 
 who = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "all"
 
@@ -93,16 +93,19 @@ def calabash_bowl(mat, r=0.11):
 # ------------------------------------------------------------------ hungry ghost (grey, half-faded villager)
 def hungry_ghost():
     clear_scene()
-    p = Person("HungryGhost", {"gender": 0.8, "age": 0.7, "muscle": 0.1, "weight": 0.0, "proportions": 0.3, "height": 0.6,
+    p = Person("HungryGhost", {"gender": 1.0, "age": 0.7, "muscle": 0.1, "weight": 0.0, "proportions": 0.3, "height": 0.6,
                                "cupsize": 0.5, "firmness": 0.0, "race": {"asian": 0.0, "caucasian": 0.0, "african": 1.0}},
-               targets=(("l-cheek-trans-down", 1.0), ("r-cheek-trans-down", 1.0)))
+               targets=(("l-cheek-trans-down", 1.0), ("r-cheek-trans-down", 1.0)),
+               look={"skin": "middleage_african_male", "brows": "eyebrow010", "lashes": "eyelashes02"})
     J, h = p.J, p.h
     bend_forward(p, 14)
     p.paint(skin=(0.56, 0.58, 0.60), hair=(0.30, 0.31, 0.33), eye_glow=(0.02, 0.02, 0.03))
+    p.grade(0.08, 1.9)      # drained of colour: grey, half-faded
     V = p.V
     # hollow eyes: darken the sockets around the eyes; outline fades below the knees (vertex alpha in UE)
     ca = h.data.color_attributes["Col"]
     cols = np.array([c.color[:] for c in ca.data])
+    cols[:, :3] = np.maximum(cols[:, :3], 0.0)
     for e in ("l-eye", "r-eye"):
         d = np.linalg.norm(V - np.array(J[e]), axis=1)
         k = np.clip(1 - d / 0.03, 0, 1)[:, None]
@@ -110,13 +113,10 @@ def hungry_ghost():
     fade = np.clip((V[:, 2] - 0.15) / (J["l-knee"].z - 0.15), 0, 1)
     cols[:, 3] = fade
     ca.data.foreach_set("color", cols.ravel())
-    skin = mat_vcol("M_Ghost_Skin", rough=0.75)
-    bsdf = skin.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Emission Color"].default_value = (0.55, 0.65, 0.8, 1); bsdf.inputs["Emission Strength"].default_value = 0.35
-    h.data.materials.clear(); h.data.materials.append(skin)
-    cloth = mat_tex("M_Ghost_Cloth", stripe_cloth("T_Ghost_Cloth_D", (0.46, 0.46, 0.46),
-                    [(0.25, 0.05, (0.34, 0.34, 0.35)), (0.32, 0.015, (0.6, 0.6, 0.58)), (0.7, 0.05, (0.34, 0.34, 0.35))], seed=9), 0.95)
-    wrap = p.wrap(cloth, offset=0.012)
+    bsdf = h.data.materials[0].node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Emission Color"].default_value = (0.55, 0.65, 0.8, 1); bsdf.inputs["Emission Strength"].default_value = 0.08
+    cloth = adinkra_cloth("Ghost_Cloth", (0.46, 0.47, 0.48), (0.26, 0.26, 0.28), ["adinkrahene", "akoma"], cells=3, seed=9, faded=0.0)
+    wrap = p.wrap(cloth, offset=0.012, low=-0.2)
     sk = p.skirt(cloth, hem_frac=0.35, flare=0.2, folds=8)
     tatter_hem(sk, amp=0.12, seed=4)
     # clutching a food bowl in both hands, held to the chest
@@ -125,7 +125,7 @@ def hungry_ghost():
     bowl.location = (0, J["spine-1"].y - 0.25, J["spine-1"].z - 0.05)
     apply_mods(bowl); bpy.ops.object.transform_apply(location=True)
     bowl.name = "SM_GhostBowl"
-    parts = [h, wrap, sk]
+    parts = [h, wrap, sk] + p.assets
     k = scale_to(parts, 1.8)
     bowl.scale = (k, k, k); bowl.location = bowl.location * 0
     bpy.ops.object.select_all(action='DESELECT'); bowl.select_set(True); bpy.context.view_layer.objects.active = bowl
@@ -140,17 +140,18 @@ def hungry_ghost():
 def grave_keeper():
     clear_scene()
     p = Person("GraveKeeper", {"gender": 1.0, "age": 0.9, "muscle": 0.2, "weight": 0.0, "proportions": 0.4, "height": 1.0,
-                               "cupsize": 0.5, "firmness": 0.0, "race": {"asian": 0.0, "caucasian": 0.0, "african": 1.0}})
+                               "cupsize": 0.5, "firmness": 0.0, "race": {"asian": 0.0, "caucasian": 0.0, "african": 1.0}},
+               look={"skin": "old_african_male"})
     bend_forward(p, 10)
     p.paint(skin=(0.26, 0.25, 0.25), hair=(0.2, 0.2, 0.2))
-    skin = mat_vcol("M_GraveKeeper_Skin", rough=0.8)
+    p.grade(0.25, 0.75)     # ashen, grave-dusted
+    skin = p.h.data.materials[0]
     glow = mat_flat("M_GraveKeeper_Glow", (0.6, 1.0, 0.4), 0.5, emit=(0.55, 1.0, 0.35), emit_strength=10.0)
     p.h.data.materials.clear(); p.h.data.materials.append(skin)
     # burial cloth wrapped tight (stained undyed cotton) with a dark-red-and-black funeral sash
     burial = mat_tex("M_GraveKeeper_Burial", stripe_cloth("T_GraveKeeper_Burial_D", (0.66, 0.62, 0.54),
                      [(0.1, 0.01, (0.45, 0.4, 0.34)), (0.5, 0.01, (0.45, 0.4, 0.34)), (0.9, 0.01, (0.45, 0.4, 0.34))], seed=13), 0.95)
-    sash = mat_tex("M_GraveKeeper_Sash", stripe_cloth("T_GraveKeeper_Sash_D", (0.09, 0.06, 0.05),
-                   [(0.3, 0.12, (0.5, 0.09, 0.05)), (0.75, 0.12, (0.5, 0.09, 0.05))], seed=3), 0.95)
+    sash = adinkra_cloth("GraveKeeper_Sash", (0.42, 0.08, 0.05), (0.05, 0.03, 0.03), ["owuo_atwedee"], cells=3, seed=3, faded=0.1)
     under = p.wrap(burial, both_shoulders=True, offset=0.01, name="BurialWrap")
     over = p.wrap(sash, both_shoulders=False, offset=0.026, name="Sash")
     sk = p.skirt(burial, hem_frac=0.95, flare=0.18, folds=13)
@@ -159,7 +160,7 @@ def grave_keeper():
     J = p.J
     c = (J["head"] + J["head-2"]) / 2
     clay = mat_flat("M_GraveKeeper_Pot", (0.46, 0.26, 0.15), 0.9)
-    pot = lathe("pot", [(0.075, 0.17), (0.09, 0.15), (0.13, 0.08), (0.155, -0.02), (0.15, -0.1), (0.125, -0.17), (0.13, -0.23), (0.135, -0.24)], 28, clay, cap_bottom=False, cap_top=True, wobble=0.04, seed=2)
+    pot = lathe("pot", [(0.075, 0.17), (0.09, 0.15), (0.13, 0.08), (0.155, -0.02), (0.15, -0.1), (0.125, -0.17), (0.13, -0.27), (0.14, -0.30)], 28, clay, cap_bottom=False, cap_top=True, wobble=0.04, seed=2)
     pot.location = c + Vector((0, 0.005, 0.02))
     apply_mods(pot); bpy.ops.object.transform_apply(location=True)
     bm = bmesh.new(); bm.from_mesh(pot.data)
@@ -200,11 +201,12 @@ def grave_keeper():
 def herald():
     clear_scene()
     p = Person("OwuoHerald", {"gender": 1.0, "age": 0.8, "muscle": 0.15, "weight": 0.0, "proportions": 1.0, "height": 1.0,
-                              "cupsize": 0.5, "firmness": 0.0, "race": {"asian": 0.0, "caucasian": 0.0, "african": 1.0}})
+                              "cupsize": 0.5, "firmness": 0.0, "race": {"asian": 0.0, "caucasian": 0.0, "african": 1.0}},
+               look={"skin": "old_african_male"})
     bend_forward(p, 28, "spine-2")
     p.paint(skin=(0.30, 0.29, 0.29), hair=(0.1, 0.1, 0.1))
-    skin = mat_vcol("M_Herald_Skin", rough=0.75)
-    p.h.data.materials.clear(); p.h.data.materials.append(skin)
+    p.grade(0.15, 0.6)      # drained, the grey of the land of the dead
+    skin = p.h.data.materials[0]
     J = p.J
     wood = mat_flat("M_Herald_Wood", (0.30, 0.17, 0.09), 0.6)
     drumskin = mat_flat("M_Herald_DrumSkin", (0.80, 0.70, 0.55), 0.7)
@@ -249,8 +251,8 @@ def herald():
     seam = tube_along("seam", [c + Vector((-0.045, -0.158, -0.1)), c + Vector((0.045, -0.158, -0.1))], [0.003, 0.003], 4, peg)
     eyes = [tube_along(f"eye{s_}", [c + Vector((s_ * 0.045, -0.16, 0.025)), c + Vector((s_ * 0.025, -0.162, 0.028))], [0.006, 0.006], 6, peg) for s_ in (-1, 1)]
     # strips of mourning cloth and raffia hanging from the waist; ankle rattles
-    red = mat_flat("M_Herald_ClothRed", (0.45, 0.09, 0.06), 0.95)
-    black = mat_flat("M_Herald_ClothBlack", (0.08, 0.06, 0.05), 0.95)
+    red = adinkra_cloth("Herald_ClothRed", (0.45, 0.09, 0.06), (0.05, 0.03, 0.03), ["owuo_atwedee"], S=512, cells=2, seed=41, lines=False)
+    black = adinkra_cloth("Herald_ClothBlack", (0.08, 0.06, 0.05), (0.40, 0.08, 0.05), ["adinkrahene"], S=512, cells=2, seed=42, lines=False)
     raffia = mat_flat("M_Herald_Raffia", (0.70, 0.58, 0.36), 0.95)
     strips = []
     rng = np.random.default_rng(6)
@@ -296,16 +298,60 @@ def herald():
     return body
 
 
+# ------------------------------------------------------------------ Owuo's hunters (2 m wraiths, clay masks, grey thread)
+def hunter():
+    clear_scene()
+    p = Person("OwuoHunter", {"gender": 0.9, "age": 0.6, "muscle": 0.1, "weight": 0.0, "proportions": 1.0, "height": 1.0,
+                              "cupsize": 0.5, "firmness": 0.0, "race": {"asian": 0.0, "caucasian": 0.0, "african": 1.0}},
+               targets=(("l-hand-fingers-length-incr", 1.0), ("r-hand-fingers-length-incr", 1.0)), look={"skin": "old_african_male"})
+    bend_forward(p, 8)
+    p.paint(skin=(0.30, 0.30, 0.31), hair=(0.2, 0.2, 0.2))
+    p.grade(0.1, 0.7)
+    J = p.J
+    cloth = adinkra_cloth("Hunter_Cloth", (0.09, 0.06, 0.05), (0.42, 0.08, 0.05), ["owuo_atwedee", "adinkrahene"], cells=3, seed=31, faded=0.15)
+    wrap = p.wrap(cloth, both_shoulders=True, offset=0.014)
+    sk = p.skirt(cloth, hem_frac=1.0, flare=0.35, folds=12, hem_z=0.06)
+    tatter_hem(sk, amp=0.25, seed=12)
+    hd = hood(p, cloth, 1.3)
+    # smooth clay mask: an oval shell over the face with two narrow eye slits
+    c = (J["head"] + J["head-2"]) / 2
+    clay = mat_flat("M_Hunter_Mask", (0.62, 0.58, 0.54), 0.6)
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=1.0)
+    for v in bm.verts:
+        x, y, z = v.co
+        v.co = Vector((x * 0.085, min(y, 0.2) * 0.07 - 0.095, z * 0.12 - 0.01))
+    mask = new_obj_from_bm("mask", bm, clay); mask.location = c; apply_mods(mask)
+    bpy.ops.object.transform_apply(location=True); shade_smooth(mask, 70)
+    slit = mat_flat("M_Hunter_Slit", (0.02, 0.02, 0.02), 0.9)
+    slits = [tube_along(f"slit{s_}", [c + Vector((s_ * 0.05, -0.168, 0.02)), c + Vector((s_ * 0.018, -0.17, 0.016))], [0.005, 0.005], 6, slit) for s_ in (-1, 1)]
+    # grey grave-thread trailing from the fingertips
+    gthread = mat_flat("M_Hunter_GraveThread", (0.6, 0.6, 0.6), 0.8, emit=(0.5, 0.5, 0.55), emit_strength=0.6)
+    threads = []
+    rng = np.random.default_rng(3)
+    for side in ("l", "r"):
+        for f in range(2, 6):
+            key = f"{side}-finger-{f}-4"
+            if key not in J:
+                continue
+            tip = J[key]
+            pts = [tip + Vector((0.02 * math.sin(t * 5 + f), 0.02 * math.cos(t * 4), -0.6 * t - 0.15 * rng.random() * t)) for t in np.linspace(0, 1, 8)]
+            threads.append(tube_along(f"th{side}{f}", pts, [0.003] * 8, 4, gthread))
+    parts = [p.h, wrap, sk, hd, mask] + slits + threads
+    scale_to(parts, 2.0)
+    body = join(parts, "SKM_OwuoHunter_Body")
+    save("OwuoHunter")
+    return body
+
+
 # ------------------------------------------------------------------ Ntikuma (about 10, toy spider on a string)
 def ntikuma():
     clear_scene()
     p = Person("Ntikuma", {"gender": 1.0, "age": 0.17, "muscle": 0.3, "weight": 0.2, "proportions": 0.7, "height": 0.45,
                            "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 0.0, "caucasian": 0.0, "african": 1.0}},
-               targets=(("l-hand-fingers-length-incr", 1.0), ("r-hand-fingers-length-incr", 1.0), ("mouth-angles-up", 0.6),
-                        ("l-eye-scale-incr", 0.5), ("r-eye-scale-incr", 0.5)))
-    p.paint(skin=(0.40, 0.24, 0.15), hair=(0.03, 0.025, 0.02))
-    skin = mat_vcol("M_Ntikuma_Skin", rough=0.55)
-    p.h.data.materials.clear(); p.h.data.materials.append(skin)
+               targets=(("l-hand-fingers-length-incr", 1.0), ("r-hand-fingers-length-incr", 1.0), ("mouth-angles-up", 0.25),
+                        ("l-eye-scale-incr", 0.5), ("r-eye-scale-incr", 0.5)),
+               look={"skin": "young_african_male", "eyes": "brown", "brows": "eyebrow004", "lashes": "eyelashes01", "hair": "short02"})
+    p.paint(skin=(0.40, 0.24, 0.15))
     cloth = mat_tex("M_Ntikuma_Cloth", stripe_cloth("T_Ntikuma_Cloth_D", (0.78, 0.62, 0.32),
                     [(0.2, 0.06, (0.15, 0.22, 0.45)), (0.3, 0.02, (0.9, 0.85, 0.75)), (0.7, 0.06, (0.15, 0.22, 0.45))], seed=7), 0.9)
     wrap = p.wrap(cloth, offset=0.01)
@@ -325,9 +371,9 @@ def ntikuma():
             a = math.radians(-50 + k * 33)
             d = Vector((side * math.cos(a), math.sin(a), 0))
             legs.append(tube_along(f"leg{side}{k}", [toy_c, toy_c + d * 0.04 + Vector((0, 0, 0.015)), toy_c + d * 0.065 + Vector((0, 0, -0.02))], [0.004] * 3, 5, wood))
-    parts = [p.h, wrap, sk, string, bodyb] + legs
-    for o in parts:
+    for o in [string, bodyb] + legs:
         apply_mods(o)
+    parts = [p.h, wrap, sk, string, bodyb] + legs + p.assets
     scale_to(parts, 1.38)
     body = join(parts, "SKM_Ntikuma_Body")
     save("Ntikuma")
@@ -517,6 +563,8 @@ if who in ("keeper", "all"):
     preview(grave_keeper, "gravekeeper", 1.9, lens=55)
 if who in ("herald", "all"):
     preview(herald, "herald", 2.1, lens=55)
+if who in ("hunter", "all"):
+    preview(hunter, "hunter", 2.0, lens=55)
 if who in ("ntikuma", "all"):
     preview(ntikuma, "ntikuma", 1.3, lens=55)
 if who in ("onini", "all"):

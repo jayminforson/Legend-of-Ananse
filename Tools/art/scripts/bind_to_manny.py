@@ -11,13 +11,14 @@ from alib import ROOT
 
 args = sys.argv[sys.argv.index("--") + 1:]
 CHAR, OUTNAME = args[0], args[1]
-MANNY = os.path.join(ROOT, "ue", "SKM_Manny_Simple.fbx")
+MANNY = os.environ.get("MANNY_FBX", os.path.join(ROOT, "ue", "SKM_Manny_Simple.fbx"))
 OUT = os.path.join(ROOT, "export", "SKEL"); os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, "blend", CHAR + ".blend"))
 rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 meshes = [o for o in bpy.data.objects if o.type == 'MESH' and not o.name.startswith("SM_")]
-body = next(o for o in meshes if any(m.type == 'ARMATURE' for m in o.modifiers))
+body = next((o for o in meshes if (o.name.endswith('_Body') or o.name.startswith('SKM_')) and any(m.type == 'ARMATURE' for m in o.modifiers)), None) \
+    or next(o for o in meshes if any(m.type == 'ARMATURE' for m in o.modifiers))
 # 1) one mesh: join clothing and gear into the body, then give unweighted verts their nearest body weights
 weighted_n = len(body.data.vertices)
 bpy.ops.object.select_all(action='DESELECT')
@@ -45,11 +46,26 @@ for v in me.vertices[weighted_n:]:
         w_ = 1.0 / max(d, 1e-4); tot += w_
         for k, val in W[idx].items():
             acc[k] = acc.get(k, 0) + val * w_
+    # cloth hanging over the legs (skirts, robes, strips) follows the hips more than the legs,
+    # so legs swing inside it instead of dragging it apart
+    named = {}
     for k, val in acc.items():
-        body.vertex_groups[groups[k]].add([v.index], val / tot, 'REPLACE')
+        n = groups[k]
+        if n.startswith(("calf_", "foot_", "ball_")):
+            n = "thigh_" + n[-1]
+        named[n] = named.get(n, 0) + val / tot
+    for side in ("l", "r"):
+        t = named.pop("thigh_" + side, 0.0)
+        if t:
+            named["thigh_" + side] = t * 0.45
+            named["pelvis"] = named.get("pelvis", 0) + t * 0.55
+    for n, val in named.items():
+        if n not in body.vertex_groups:
+            body.vertex_groups.new(name=n)
+        body.vertex_groups[n].add([v.index], val, 'REPLACE')
 
 # 2) bring in Manny
-bpy.ops.import_scene.fbx(filepath=MANNY, use_anim=False, ignore_leaf_bones=True, automatic_bone_orientation=False)
+bpy.ops.import_scene.fbx(filepath=MANNY, use_anim=False, ignore_leaf_bones=False, automatic_bone_orientation=False)
 manny = next(o for o in bpy.context.selected_objects if o.type == 'ARMATURE')
 manny_meshes = [o for o in bpy.context.selected_objects if o.type == 'MESH']
 MW = manny.matrix_world
@@ -134,6 +150,42 @@ body.parent = manny
 body.matrix_parent_inverse = manny.matrix_world.inverted()
 mod = body.modifiers.new("Armature", 'ARMATURE'); mod.object = manny
 body.name = OUTNAME; body.data.name = OUTNAME
+
+# 5b) bake the graded, tinted skin (photo texture x vertex tint x grade) into one plain texture for Unreal
+def bake_skin(obj, res=2048):
+    for slot_i, slot in enumerate(obj.material_slots):
+        m = slot.material
+        if not m or not any(n.type == 'HUE_SAT' for n in m.node_tree.nodes):
+            continue
+        nt = m.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+        src = bsdf.inputs["Base Color"].links[0].from_socket
+        out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
+        old = out.inputs["Surface"].links[0].from_socket
+        em = nt.nodes.new("ShaderNodeEmission"); nt.links.new(src, em.inputs["Color"]); nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        img = bpy.data.images.new(f"T_{OUTNAME}_Skin_D", res, res)
+        tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = img
+        for n in nt.nodes: n.select = False
+        tex.select = True; nt.nodes.active = tex
+        sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1
+        sc.render.bake.margin = 8
+        bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.view_layer.objects.active = obj
+        # bake only this material: temporarily give other materials a dummy active image node isn't needed; Cycles bakes the
+        # active image node of every material, so other materials keep no active image and are skipped with a warning.
+        bpy.ops.object.bake(type='EMIT', use_clear=True, margin=8)
+        img.filepath_raw = os.path.join(OUT, f"T_{OUTNAME}_Skin_D.png"); img.file_format = 'PNG'; img.save()
+        nt.links.new(old, out.inputs["Surface"])
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        for n in list(nt.nodes):
+            if n.type in ('HUE_SAT', 'MIX_RGB', 'VERTEX_COLOR', 'EMISSION') or (n.type == 'MIX'):
+                nt.nodes.remove(n)
+        m.name = f"M_{OUTNAME}_Skin"
+        print("BAKED", img.filepath_raw)
+
+try:
+    bake_skin(body)
+except Exception as e:
+    print("BAKE_FAILED", e)
 
 # 6) export the armature + mesh with the same bone settings the import used
 bpy.ops.object.select_all(action='DESELECT'); manny.select_set(True); body.select_set(True)

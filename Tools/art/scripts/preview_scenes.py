@@ -65,15 +65,16 @@ render_views("village", 6.0, views=((-35, "diorama"),), center=(0, -8, 1.5), dis
 
 # --- cast lineup
 bpy.ops.wm.read_homefile(use_empty=True)
-lineup = [("Ananse", ["Ananse_Body", "Ananse_ClothWrap", "Ananse_ClothSkirt", "Ananse_WaistRoll", "Ananse_Gear", "SM_AnanseStaff"]),
+lineup = [("Ananse", None),
           ("Ntikuma", ["SKM_Ntikuma_Body"]), ("HungryGhost", ["SKM_HungryGhost", "SM_GhostBowl"]),
+          ("OwuoHunter", ["SKM_OwuoHunter_Body"]),
           ("GraveKeeper", ["SKM_GraveKeeper_Body", "SM_GraveKeeperHoe", "SM_GraveKeeperLantern"]),
           ("OwuoHerald", ["SKM_OwuoHerald_Body", "SM_HeraldDrumstick_L", "SM_HeraldDrumstick_R"])]
-x = -4.6
+x = -5.6
 for blend, names in lineup:
     with bpy.data.libraries.load(os.path.join(B, blend + ".blend")) as (src, dst):
-        dst.objects = [n for n in src.objects if n in names]
-    objs = [o for o in dst.objects if o and o.name != "SM_GhostBowl"]
+        dst.objects = [n for n in src.objects if (names is None or n in names)]
+    objs = [o for o in dst.objects if o and o.name != "SM_GhostBowl" and o.type == 'MESH']
     for o in objs:
         link(o)
     for o in objs:
@@ -81,5 +82,5 @@ for blend, names in lineup:
     x += 2.3
 setup_preview_scene()
 bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = 1800, 900
-render_views("cast", 2.4, views=((0, "lineup"),), center=(0, 0, 1.2), dist=11.5, lens=38, size=(1800, 900))
+render_views("cast", 2.4, views=((0, "lineup"),), center=(0.9, 0, 1.2), dist=13.5, lens=38, size=(1800, 900))
 print("DONE")
