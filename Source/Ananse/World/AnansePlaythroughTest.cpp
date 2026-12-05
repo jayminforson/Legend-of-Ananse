@@ -10,6 +10,11 @@
 // screenshot with the HUD at every section. Results: PLAYTEST lines.
 
 #include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/WorldSettings.h"
+#include "Misc/App.h"
 
 #if !UE_BUILD_SHIPPING
 
@@ -70,6 +75,10 @@ namespace AnansePlaythrough
 		int32 Passed = 0, Failed = 0, Deaths = 0, Slips = 0, Twists = 0, Shots = 0;
 		bool bWasDead = false;
 		FTimerHandle Tick;
+		// The bot thinks at 30 Hz but holds the stick every frame (input is consumed per frame)
+		FVector MoveDir = FVector::ZeroVector;
+		bool bMove = false;
+		FDelegateHandle PreTick;
 	};
 	static TSharedPtr<FState> G;
 
@@ -102,7 +111,8 @@ namespace AnansePlaythrough
 	{
 		FVector Dir = Where - G->Player->GetActorLocation();
 		Dir.Z = 0.f;
-		G->Player->AddMovementInput(Dir.GetSafeNormal(), 1.f);
+		G->MoveDir = Dir.GetSafeNormal();
+		G->bMove = true;
 	}
 
 	/** Live enemies in the area (training posts don't count), plus any ghost already after Ananse nearby */
@@ -227,6 +237,15 @@ namespace AnansePlaythrough
 			return;
 		}
 		constexpr float Dt = 1.f / 30.f;
+		G->bMove = false; // re-set below by any step still walking
+		if (FMath::Fmod(G->Clock, 3.f) < Dt)
+		{
+			const UCharacterMovementComponent* Move = P->GetCharacterMovement();
+			UE_LOG(LogAnanse, Display, TEXT("PLAYTEST MOVE: at %s speed %.0f (max %.0f) mode %d fps %.0f dilation %.2f accel %.0f montage %d rootmotion %d mode %d ignoremove %d"), *P->GetActorLocation().ToCompactString(),
+				P->GetVelocity().Size2D(), Move->GetMaxSpeed(), (int32)Move->MovementMode, 1.f / FMath::Max(0.001f, FApp::GetDeltaTime()), World->GetWorldSettings()->GetEffectiveTimeDilation(), Move->GetCurrentAcceleration().Size(),
+				P->GetMesh()->GetAnimInstance() ? (int32)P->GetMesh()->GetAnimInstance()->IsAnyMontagePlaying() : -1, (int32)P->HasAnyRootMotion(),
+				P->GetMesh()->GetAnimInstance() ? (int32)P->GetMesh()->GetAnimInstance()->RootMotionMode.GetValue() : -1, P->GetController() ? (int32)P->GetController()->IsMoveInputIgnored() : -1);
+		}
 		G->Clock += Dt;
 		G->StepTime += Dt;
 		for (const FKey& K : G->ToRelease)
@@ -252,6 +271,8 @@ namespace AnansePlaythrough
 		if (!G->Steps.IsValidIndex(G->Index))
 		{
 			World->GetTimerManager().ClearTimer(G->Tick);
+			FWorldDelegates::OnWorldPreActorTick.Remove(G->PreTick);
+			G->bMove = false;
 			UE_LOG(LogAnanse, Display, TEXT("PLAYTEST DONE: %d passed, %d failed; %d deaths, %d slips, %d Twists, %d screenshots"), G->Passed, G->Failed, G->Deaths, G->Slips, G->Twists, G->Shots);
 			return;
 		}
@@ -323,8 +344,19 @@ namespace AnansePlaythrough
 
 	static void Run(UWorld* World)
 	{
+		if (G.IsValid())
+		{
+			FWorldDelegates::OnWorldPreActorTick.Remove(G->PreTick);
+		}
 		G = MakeShared<FState>();
 		G->World = World;
+		G->PreTick = FWorldDelegates::OnWorldPreActorTick.AddLambda([](UWorld* W, ELevelTick, float)
+		{
+			if (G.IsValid() && G->bMove && W == G->World.Get() && G->Player.IsValid())
+			{
+				G->Player->AddMovementInput(G->MoveDir, 1.f);
+			}
+		});
 		G->Player = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0));
 		for (TActorIterator<AActor> It(World); It; ++It)
 		{
