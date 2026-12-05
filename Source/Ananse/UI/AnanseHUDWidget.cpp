@@ -6,7 +6,9 @@
 #include "AnanseEnemyBase.h"
 #include "AnanseGA_Twist.h"
 #include "AnanseGraveKeeper.h"
+#include "AnanseHungryGhost.h"
 #include "AnanseStoryFigure.h"
+#include "AnansePalmBranch.h"
 #include "AnanseFeedback.h"
 #include "AnanseSilkAnchor.h"
 #include "AnanseSilkLever.h"
@@ -36,8 +38,9 @@ static TAutoConsoleVariable<int32> CVarAnanseShowLabels(TEXT("Ananse.ShowLabels"
 /** Short name for the label over an actor (empty = no label) */
 static FString LabelFor(const AActor* Actor)
 {
-	if (const AAnanseGraveKeeper* W = Cast<AAnanseGraveKeeper>(Actor)) { return W->DisplayName.ToString(); }
+	if (const AAnanseEnemyBase* E = Cast<AAnanseEnemyBase>(Actor)) { if (!E->DisplayName.IsEmpty()) { return E->DisplayName.ToString(); } }
 	if (Cast<AAnanseHungryGhost>(Actor)) { return TEXT("Hungry Ghost"); }
+	if (Cast<AAnansePalmBranch>(Actor)) { return TEXT("Fallen Palm Branch"); }
 	if (const AAnanseStoryFigure* F = Cast<AAnanseStoryFigure>(Actor)) { return F->GetDisplayName().ToString(); }
 	if (Cast<AAnanseTrainingDummy>(Actor)) { return TEXT("Training Post"); }
 	if (const AAnanseSilkAnchor* A = Cast<AAnanseSilkAnchor>(Actor)) { return A->bEnabled ? TEXT("Gold Silk Anchor - L1 / F to zip") : FString(); }
@@ -191,7 +194,8 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		FVector2D Pos;
 		if (It->IsOpenToTwist() && !It->IsDefeated() && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 150.f), Pos, false))
 		{
-			Label(Out, Layer + 4, Geo, Pos - FVector2D(34.f, 30.f), TEXT("BROKEN"), 12, BrokenColor);
+			// A boss that can't be Twisted shows what to do instead
+			Label(Out, Layer + 4, Geo, Pos - FVector2D(It->bTwistable ? 34.f : 90.f, 30.f), It->bTwistable ? TEXT("BROKEN") : TEXT("REELING - SILK BIND (L2)"), 12, BrokenColor);
 		}
 	}
 
@@ -274,10 +278,10 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
-	// --- Boss bar (Grave-Keeper while it is fighting) ---
-	for (TActorIterator<AAnanseGraveKeeper> It(Ananse->GetWorld()); It; ++It)
+	// --- Boss bar (any boss while it is fighting) ---
+	for (TActorIterator<AAnanseHungryGhost> It(Ananse->GetWorld()); It; ++It)
 	{
-		if (It->bAware && !It->IsDefeated())
+		if (It->bIsBoss && It->bAware && !It->IsDefeated())
 		{
 			const UAbilitySystemComponent* BASC = It->GetAbilitySystemComponent();
 			const float BH = Attr(BASC, UAnanseAttributeSet::GetHealthAttribute());
@@ -330,9 +334,9 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		if (HintPC->IsControlsHintShown())
 		{
 			const TArray<FString> Lines = bPad
-				? TArray<FString>{ TEXT("Square  attack"), TEXT("R2 throw staff   R1 recall"), TEXT("L1 Silk Pull"), TEXT("Circle  slip"), TEXT("Triangle  Twist"),
-					TEXT("R3 / L2 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Options  pause   Share  hide this") }
-				: TArray<FString>{ TEXT("Left click / J  attack"), TEXT("Right click / K  throw staff   R  recall"), TEXT("F  Silk Pull"), TEXT("Option / Shift  slip"), TEXT("V  Twist"),
+				? TArray<FString>{ TEXT("Square  attack"), TEXT("R2 throw staff   R1 recall"), TEXT("L1 Silk Pull   L2 Silk Bind"), TEXT("Circle  slip"), TEXT("Triangle  Twist"),
+					TEXT("R3 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Options  pause   Share  hide this") }
+				: TArray<FString>{ TEXT("Left click / J  attack"), TEXT("Right click / K  throw staff   R  recall"), TEXT("F  Silk Pull   G  Silk Bind"), TEXT("Option / Shift  slip"), TEXT("V  Twist"),
 					TEXT("Tab / middle click  lock on   Q E  switch"), TEXT("Space  jump"), TEXT("Esc / P  pause   H  hide this") };
 			const FVector2D HintPos(24.f, ScreenSize.Y - 40.f - Lines.Num() * 20.f);
 			Box(Out, Layer, Geo, HintPos - FVector2D(10.f, 10.f), FVector2D(380.f, Lines.Num() * 20.f + 20.f), Panel);

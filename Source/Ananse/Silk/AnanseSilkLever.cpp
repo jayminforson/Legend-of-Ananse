@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseSilkLever.h"
+#include "AnanseArt.h"
 #include "AnanseGate.h"
 #include "Ananse.h"
 #include "Components/StaticMeshComponent.h"
@@ -43,7 +44,7 @@ void AAnanseSilkLever::BeginPlay()
 	Super::BeginPlay();
 	for (UStaticMeshComponent* M : { BaseMesh.Get(), HandleMesh.Get() })
 	{
-		if (UMaterialInstanceDynamic* MID = M->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(M))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), M == HandleMesh ? FLinearColor(1.f, 0.85f, 0.05f) : FLinearColor(0.45f, 0.35f, 0.05f)); // levers are yellow
 		}

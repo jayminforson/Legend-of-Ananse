@@ -39,6 +39,9 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	LanternLight->SetLightColor(FLinearColor(0.5f, 1.f, 0.4f));
 	TelegraphColor = FLinearColor(0.45f, 0.05f, 0.6f);
 	LockOnHeightOffset = 70.f;
+	DisplayName = NSLOCTEXT("Ananse", "GraveKeeper", "Grave-Keeper Wraith");
+	bIsBoss = true;
+
 	ArtMesh = FSoftObjectPath(AnanseArt::GraveKeeper);
 	ArtMeshScale = 1.214f;
 	ArtRimColor = FLinearColor(0.25f, 1.f, 0.4f); // grave-light green
@@ -55,7 +58,7 @@ void AAnanseGraveKeeper::BeginPlay()
 		ApplyStats();
 		return;
 	}
-	if (UMaterialInstanceDynamic* MID = LanternMesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(LanternMesh))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 1.f, 0.4f));
 	}

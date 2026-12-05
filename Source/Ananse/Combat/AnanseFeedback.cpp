@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseFeedback.h"
+#include "AnanseArt.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -152,7 +153,7 @@ void AAnanseAfterimage::BeginPlay()
 {
 	Super::BeginPlay();
 	StartScale = GetActorScale3D();
-	Material = Body->CreateAndSetMaterialInstanceDynamic(0);
+	Material = AnanseArt::FlatMID(Body);
 	if (Material)
 	{
 		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.55f, 0.75f, 1.f));

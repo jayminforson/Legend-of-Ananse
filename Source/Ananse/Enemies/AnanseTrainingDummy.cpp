@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseTrainingDummy.h"
+#include "AnanseArt.h"
 #include "AbilitySystemComponent.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseGameplayTags.h"
@@ -66,7 +67,7 @@ void AAnanseTrainingDummy::BeginPlay()
 	{
 		if (Mesh)
 		{
-			if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+			if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Mesh))
 			{
 				Materials.Add(MID);
 			}
