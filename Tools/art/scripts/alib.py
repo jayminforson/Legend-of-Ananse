@@ -92,8 +92,19 @@ def mat_vcol(name, rough=0.6, sss=0.0):
     return m
 
 
-def set_vcols(obj, cols):
-    """cols: N x 3 sRGB per vertex -> point color attribute 'Col' (stored linear)."""
+def set_vcols(obj, cols, tint=False):
+    """cols: N x 3 sRGB per vertex -> point color attribute 'Col' (stored linear).
+    tint=True: cols are multiply ratios (may exceed 1), stored as ratio**2.2 without clipping."""
+    if tint:
+        lin = np.clip(np.asarray(cols, np.float32), 0, 4) ** 2.2
+        me = obj.data
+        if "Col" in me.color_attributes:
+            me.color_attributes.remove(me.color_attributes["Col"])
+        ca = me.color_attributes.new("Col", 'FLOAT_COLOR', 'POINT')
+        rgba = np.concatenate([lin, np.ones((len(lin), 1), np.float32)], axis=1)
+        ca.data.foreach_set("color", rgba.ravel())
+        me.color_attributes.active_color = ca
+        return
     me = obj.data
     if "Col" in me.color_attributes:
         me.color_attributes.remove(me.color_attributes["Col"])
