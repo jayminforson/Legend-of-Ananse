@@ -24,6 +24,7 @@ AAnanseOnini::AAnanseOnini()
 	DisplayName = NSLOCTEXT("Ananse", "Onini", "Onini the Python");
 	bIsBoss = true;
 	bTwistable = false;
+	KnockbackScale = 0.f; // far too heavy to shove
 	PaleColor = FLinearColor(0.22f, 0.3f, 0.1f);
 	TelegraphColor = FLinearColor(0.75f, 0.55f, 0.05f);
 	ChaseSpeed = 280.f;
