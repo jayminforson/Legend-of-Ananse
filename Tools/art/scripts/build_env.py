@@ -6,7 +6,8 @@ import numpy as np
 from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from alib import *
-from people import stripe_cloth
+from people import stripe_cloth, adinkra_cloth
+import adinkra
 
 clear_scene()
 S = 1024
@@ -63,8 +64,8 @@ M = {
     "palmbark": mat_flat("M_TAN_PalmBark", (0.33, 0.27, 0.20), 0.9),
     "frond": mat_flat("M_TAN_PalmFrond", (0.28, 0.40, 0.14), 0.7),
 }
-M["funeral"] = mat_tex("M_SHR_FuneralCloth", stripe_cloth("T_SHR_FuneralCloth_D", (0.08, 0.06, 0.05),
-                       [(0.2, 0.18, (0.52, 0.09, 0.05)), (0.6, 0.18, (0.52, 0.09, 0.05)), (0.42, 0.02, (0.75, 0.6, 0.3))], seed=21), 0.9)
+# funeral cloth: kobene red stamped in black with Owuo Atwedee (the ladder of death) and Adinkrahene
+M["funeral"] = adinkra_cloth("SHR_FuneralCloth", (0.48, 0.08, 0.05), (0.05, 0.03, 0.03), ["owuo_atwedee", "adinkrahene"], cells=3, seed=21)
 
 ASSETS = []          # (object, region folder)
 
@@ -101,6 +102,27 @@ def spiral_relief(cx, cy, cz, r, turns=2.2, axis='X', mat=None, depth=0.03, ccw=
     return tube_along("spiral", pts, [0.018] * len(pts), 6, mat)
 
 
+# raised plaster Adinkra relief: a height field from the stamp mask, flat areas dissolved to keep the triangle count low
+def adinkra_relief(symbol, size=0.8, depth=0.035, res=96, mat=None):
+    m = adinkra.SYMBOLS[symbol](res)
+    k = np.ones((3, 3)) / 9.0
+    pad = np.pad(m, 1); m = sum(pad[i:i + res, j:j + res] * k[i, j] for i in range(3) for j in range(3))   # soften edges
+    bm = bmesh.new()
+    vs = [[bm.verts.new((depth * m[r, c], (c / (res - 1) - 0.5) * size, (0.5 - r / (res - 1)) * size)) for c in range(res)] for r in range(res)]
+    for r in range(res - 1):
+        for c in range(res - 1):
+            bm.faces.new((vs[r][c], vs[r + 1][c], vs[r + 1][c + 1], vs[r][c + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        if f.normal.x < 0:
+            f.normal_flip()
+    o = new_obj_from_bm(f"relief_{symbol}", bm, mat or M["plaster"])
+    d = o.modifiers.new("d", 'DECIMATE'); d.decimate_type = 'DISSOLVE'; d.angle_limit = math.radians(3)
+    apply_mods(o)
+    return o
+
+RELIEFS = ["fihankra", "dwennimmen", "adinkrahene", "sankofa"]
+
 # ---------------- modular architecture kit ----------------
 H, T = 3.0, 0.3
 
@@ -116,7 +138,10 @@ def wall(width, variant):
         n = max(1, int(width // 1))
         for i in range(n):
             cy = (i + 0.5) * width / n
-            parts.append(spiral_relief(T, cy, 1.9, 0.32, mat=M["plaster"], ccw=1 if i % 2 else -1))
+            r = adinkra_relief(RELIEFS[(i + width) % len(RELIEFS)], 0.75)
+            r.location = (T, cy, 1.85); apply_mods(r)
+            bpy.ops.object.transform_apply(location=True)
+            parts.append(r)
             parts.append(tube_along("bar", [(T + 0.03, cy - 0.45, 1.35), (T + 0.03, cy + 0.45, 1.35)], [0.022, 0.022], 6, M["plaster"]))
     o = join(parts, "w")
     return finish(o, f"SM_SHR_Wall_{width}m_{variant}")
@@ -220,6 +245,11 @@ def relief_panel(w, kind):
     return finish(join(parts, "rp"), f"SM_SHR_ReliefPanel_{w}x1_{kind}")
 
 relief_panel(1, "Spiral"); relief_panel(2, "Spiral"); relief_panel(2, "Snake")
+for sym in RELIEFS:
+    r = adinkra_relief(sym, 0.82)
+    r.location = (0.04, 0.5, 0.5)
+    panel = join([box(0, 0, 0, 0.04, 1.0, 1.0, M["plaster"]), r], "ap")
+    finish(panel, f"SM_SHR_ReliefPanel_1x1_{''.join(w.capitalize() for w in sym.split('_'))}")
 
 # silk anchor: carved hook post with a gold-thread wrap (spot-able anchor point)
 def silk_anchor():
