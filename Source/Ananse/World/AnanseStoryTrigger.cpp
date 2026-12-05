@@ -6,6 +6,7 @@
 #include "Ananse.h"
 #include "Components/BoxComponent.h"
 #include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
 
 AAnanseStoryTrigger::AAnanseStoryTrigger()
 {
@@ -78,6 +79,16 @@ void AAnanseStoryTrigger::Fire(AAnanseCharacter* Ananse)
 	}
 	UE_LOG(LogAnanse, Log, TEXT("Story trigger %s: %s"), *GetName(), *(Title.IsEmpty() ? Body : Title).ToString());
 	OnTriggered.Broadcast(this);
+
+	if (!NextLevel.IsNone())
+	{
+		GetWorldTimerManager().SetTimer(EndTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UE_LOG(LogAnanse, Log, TEXT("Travelling to %s"), *NextLevel.ToString());
+			UGameplayStatics::OpenLevel(this, NextLevel);
+		}), Duration, false);
+		return;
+	}
 
 	if (bEndOfDemo && PC)
 	{

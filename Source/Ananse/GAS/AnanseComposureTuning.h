@@ -44,6 +44,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks")
 	float TwistFlingImpact = 60.f;
 
+	/** Silk bind: Composure drained per second from each bound enemy */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks")
+	float BindDrainPerSecond = 8.f;
+
+	/** Silk bind: Composure lost at once by two enemies tied together */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks")
+	float BindTieTogether = 20.f;
+
+	/** How long a silk bind holds */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks", meta=(Units="s"))
+	float BindDuration = 4.f;
+
 	/** Explosive pot blast: Composure lost by enemies caught in it */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tricks")
 	float PotBlastComposure = 50.f;

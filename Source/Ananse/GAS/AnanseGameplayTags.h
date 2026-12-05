@@ -32,6 +32,11 @@ namespace AnanseGameplayTags
 	/** Held by Ananse as a Twist shield. */
 	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Held);
 
+	/** Tied by a silk bind: can't move or attack. */
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Bound);
+
+	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown_Bind);
+
 	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown_Melee);
 	ANANSE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown_Twist);
 }

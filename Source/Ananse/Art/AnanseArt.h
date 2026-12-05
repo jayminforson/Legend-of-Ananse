@@ -27,6 +27,12 @@ namespace AnanseArt
 	/** Loads an asset only if its package exists (no load errors for missing art) */
 	UObject* LoadIfPresent(const TCHAR* ObjectPath);
 
+	/**
+	 * Flat-colour MID on a placeholder shape: puts M_AnanseFlat (VectorParameter "Color") on the slot first,
+	 * because the engine shapes default to the grid material, which ignores "Color".
+	 */
+	UMaterialInstanceDynamic* FlatMID(class UMeshComponent* Component, int32 Slot = 0);
+
 	/** Loads /Game/Ananse/Art/Props/<Name> (nullptr if missing) */
 	UStaticMesh* LoadProp(const TCHAR* Name);
 

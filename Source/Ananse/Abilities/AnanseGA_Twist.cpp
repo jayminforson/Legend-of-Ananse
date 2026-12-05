@@ -47,7 +47,7 @@ AAnanseEnemyBase* UAnanseGA_Twist::FindTwistTarget(const AAnanseCharacter* Anans
 
 	auto IsCandidate = [Ananse, Reach](const AAnanseEnemyBase* Enemy)
 	{
-		return Enemy && !Enemy->IsDefeated() && !Enemy->IsHeldAsShield() && Enemy->IsOpenToTwist()
+		return Enemy && Enemy->bTwistable && !Enemy->IsDefeated() && !Enemy->IsHeldAsShield() && Enemy->IsOpenToTwist()
 			&& FVector::Dist(Enemy->GetActorLocation(), Ananse->GetActorLocation()) <= Reach;
 	};
 

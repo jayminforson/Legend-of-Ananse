@@ -411,7 +411,8 @@ namespace AnansePlaythrough
 			  S.Done = [Top]() { return !G->Player->GetSilkPullComponent()->IsZipping() && G->Player->GetActorLocation().Z - 96.f > Top - 30.f; }; G->Steps.Add(S); }
 			if (i == 1) { Shot(TEXT("08 The silk climb")); }
 		}
-		WaitFor(TEXT("end card"), []() { return Cast<AAnansePlayerController>(PC())->GetCardTitle().ToString().Contains(TEXT("End of the Prologue")); }, 12.f);
+		// The Prologue ends on the Sky Court card, which then travels on to Act I (or the demo end card on its own)
+		WaitFor(TEXT("end card"), []() { const FString T = Cast<AAnansePlayerController>(PC())->GetCardTitle().ToString(); return T.Contains(TEXT("End of the Prologue")) || T.Contains(TEXT("Gate of the Sky Court")); }, 12.f);
 		Shot(TEXT("09 End of the Prologue"));
 
 		World->GetTimerManager().SetTimer(G->Tick, FTimerDelegate::CreateStatic(&Tick), 1.f / 30.f, true);

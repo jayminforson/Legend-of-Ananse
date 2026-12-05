@@ -383,8 +383,9 @@ for i, (x, y, top) in enumerate(climb):
     anchor = spawn(cls("AnanseSilkAnchor"), (x - 170, y, top + 500), label="Climb_Anchor_%d" % i)
     anchor.set_landing_offset(unreal.Vector(170, 0, -500))
     hook_post(x - 170, y, top, top + 500, "Climb_AnchorPost_%d" % i)
-story((14950, 0, top + 150), (180, 180, 200), CARD, "Gate of the Sky Court",
-      "[TODO story] Ananse climbs after his son, into the realm of the Sky God.", 5.0, "Story_End", end=True)
+end = story((14950, 0, top + 150), (180, 180, 200), CARD, "Gate of the Sky Court",
+      "[TODO story] Ananse climbs after his son, into the realm of the Sky God.", 5.0, "Story_End")
+end.set_editor_property("next_level", "Lvl_Act1_Tano")   # on to Act I
 
 # ---------------------------------------------------------------- safety net
 safety = spawn(cls("AnanseKillVolume"), (7000, 0, -2500), label="KillVolume_Safety")

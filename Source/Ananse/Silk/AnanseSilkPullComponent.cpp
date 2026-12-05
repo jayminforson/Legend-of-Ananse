@@ -3,6 +3,7 @@
 #include "AnanseSilkPullComponent.h"
 #include "AnanseSilkAnchor.h"
 #include "AnanseSilkLever.h"
+#include "AnansePalmBranch.h"
 #include "AnanseEnemyBase.h"
 #include "AnanseLockOnComponent.h"
 #include "AnanseLockOnTarget.h"
@@ -169,6 +170,13 @@ EAnanseSilkPullResult UAnanseSilkPullComponent::SilkPull()
 		else if (AAnanseEnemyBase* Enemy = Cast<AAnanseEnemyBase>(Target))
 		{
 			Result = YankEnemy(Enemy) ? EAnanseSilkPullResult::YankEnemy : EAnanseSilkPullResult::None;
+		}
+		else if (AAnansePalmBranch* Branch = Cast<AAnansePalmBranch>(Target))
+		{
+			// A tug on the palm branch: the taunt of the Onini story
+			ShowLine(Branch, LineShowTime);
+			Branch->Provoke(GetOwner());
+			Result = EAnanseSilkPullResult::PullLever;
 		}
 		else if (AAnanseSilkLever* Lever = Cast<AAnanseSilkLever>(Target))
 		{

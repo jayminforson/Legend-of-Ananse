@@ -34,6 +34,8 @@ class ANANSE_API AAnanseHungryGhost : public AAnanseEnemyBase
 {
 	GENERATED_BODY()
 
+protected:
+
 	UPROPERTY(VisibleAnywhere, Category="Components")
 	TObjectPtr<UStaticMeshComponent> BodyMesh;
 
@@ -48,6 +50,12 @@ class ANANSE_API AAnanseHungryGhost : public AAnanseEnemyBase
 
 	UPROPERTY(VisibleAnywhere, Category="Components")
 	TObjectPtr<UStaticMeshComponent> ClawMesh;
+
+	/** Recolour the body parts now (state changes) */
+	void RefreshColor();
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Materials;
 
 public:
 
@@ -134,11 +142,6 @@ protected:
 	int32 SwingCount = 0;
 
 private:
-
-	void RefreshColor();
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> Materials;
 
 	EAnanseGhostState GhostState = EAnanseGhostState::Patrol;
 	FVector HomeLocation = FVector::ZeroVector;

@@ -58,6 +58,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story")
 	bool bOnlyOnce = true;
 
+	/** After the card, travel to this level (e.g. Lvl_Act1_Tano). Empty = stay */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story")
+	FName NextLevel;
+
 	/** Ends the demo: after the card, show the end card and stop play */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story")
 	bool bEndOfDemo = false;

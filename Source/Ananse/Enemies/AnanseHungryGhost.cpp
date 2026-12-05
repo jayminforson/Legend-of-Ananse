@@ -97,7 +97,7 @@ void AAnanseHungryGhost::BeginPlay()
 	{
 		for (UStaticMeshComponent* Mesh : { BodyMesh.Get(), HeadMesh.Get(), WispMesh.Get(), ClawMesh.Get() })
 		{
-			if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+			if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Mesh))
 			{
 				Materials.Add(MID);
 			}

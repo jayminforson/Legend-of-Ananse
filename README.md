@@ -36,9 +36,10 @@ Keyboard & mouse, and PlayStation (DualShock 4) controller. Other gamepads use t
 | Throw staff | Right click (two-finger click), or K | R2 |
 | Recall staff | R | R1 |
 | Silk Pull (zip / yank / lever) | F | L1 |
+| Silk Bind (tie enemy to enemy / pot / anchor; tie objects) | G | L2 |
 | Slip (dodge) | Left Option (Alt), or Left Shift | Circle |
 | Twist (broken enemy) | V | Triangle |
-| Lock on / off | Middle click, or Tab | R3 (press right stick), or L2 |
+| Lock on / off | Middle click, or Tab | R3 (press right stick) |
 | Switch target | Q / E | D-pad left / right |
 | Show / hide controls hint | H | Share |
 | Pause menu (resume, restart from checkpoint, VSync, quit) | Esc or P | Options |

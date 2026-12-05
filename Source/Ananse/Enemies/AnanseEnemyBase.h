@@ -122,6 +122,24 @@ public:
 	/** Stop a swing in progress (e.g. when pinned or broken) */
 	void CancelAttack();
 
+	/** Shown on the boss bar */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	FText DisplayName;
+
+	/** Gets a boss bar on the HUD while it is fighting */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	bool bIsBoss = false;
+
+	/** Can be Twisted when its Composure breaks (bosses may say no) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
+	bool bTwistable = true;
+
+	/** A silk bind on this enemy ties it to this partner instead of the usual choice (nullptr = usual) */
+	virtual AActor* GetBindPartnerOverride() const { return nullptr; }
+
+	/** This enemy was just tied by a silk bind */
+	virtual void OnSilkBound(AActor* Partner, AActor* Binder) {}
+
 	/** A Twist finishes this enemy (false for elites: they take TwistDamage instead) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy")
 	bool bTwistDefeats = true;
@@ -186,6 +204,21 @@ protected:
 	/** Blueprint hook for pinned reactions */
 	UFUNCTION(BlueprintImplementableEvent, Category="Abilities", meta=(DisplayName="On Pinned Changed"))
 	void BP_OnPinnedChanged(bool bPinned);
+
+	/** Hooks for bosses: Health / Composure just went down by Amount (server) */
+	virtual void OnHealthLost(float Amount) {}
+	virtual void OnComposureLost(float Amount) {}
+
+	/** False stops Composure regen and broken recovery (e.g. a boss's final phase) */
+	virtual bool CanRecoverComposure() const { return true; }
+
+public:
+	/** False while Health damage must not finish this enemy (a boss that has to be beaten by a trick) */
+	virtual bool CanBeKilledByDamage() const { return true; }
+
+	/** Shown when Triangle is pressed at this enemy while it is broken but can't be Twisted */
+	virtual FText GetNotTwistableHint() const { return FText::GetEmpty(); }
+protected:
 
 	/** Visual hook: the hit flash started or ended */
 	virtual void OnHitFlashChanged() {}

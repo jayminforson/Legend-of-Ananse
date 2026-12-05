@@ -97,8 +97,8 @@ void AAnanseStaffProjectile::Launch(UAnanseStaffComponent* InOwnerComponent, con
 		Collision->IgnoreActorWhenMoving(Thrower, true);
 	}
 
-	// Silk colour: warm off-white (taken from the placeholder shaft's flat material before any art swap)
-	if (UMaterialInstanceDynamic* SilkMID = SilkLine->CreateAndSetMaterialInstanceDynamicFromMaterial(0, HookMesh->GetMaterial(0)))
+	// Silk colour: warm off-white
+	if (UMaterialInstanceDynamic* SilkMID = AnanseArt::FlatMID(SilkLine))
 	{
 		SilkMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.92f, 0.8f));
 	}
@@ -121,7 +121,7 @@ void AAnanseStaffProjectile::Launch(UAnanseStaffComponent* InOwnerComponent, con
 		{
 			continue;
 		}
-		if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Mesh))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), Mesh == HookMesh ? FLinearColor(0.6f, 0.45f, 0.1f) : FLinearColor(0.25f, 0.13f, 0.05f));
 		}
