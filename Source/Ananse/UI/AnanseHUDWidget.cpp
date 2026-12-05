@@ -9,6 +9,7 @@
 #include "AnanseHungryGhost.h"
 #include "AnanseStoryFigure.h"
 #include "AnansePalmBranch.h"
+#include "AnanseSettings.h"
 #include "AnanseFeedback.h"
 #include "AnanseSilkAnchor.h"
 #include "AnanseSilkLever.h"
@@ -199,6 +200,30 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
+	// --- Danger markers (Settings > Colour-blind-safe markers): a shape, not just a colour ---
+	if (AnanseSettings::Get().bColourBlindMarkers)
+	{
+		for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
+		{
+			FVector2D Pos;
+			if (!It->IsDefeated() && It->GetAttackPhase() != EAnanseEnemyAttackPhase::Idle
+				&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 200.f), Pos, false))
+			{
+				Frame(Out, Layer + 4, Geo, Pos, 16.f, 4.f, FLinearColor(0.1f, 0.6f, 1.f));
+				Label(Out, Layer + 5, Geo, Pos - FVector2D(5.f, 12.f), TEXT("!"), 18, FLinearColor::White);
+			}
+		}
+		for (TActorIterator<AAnanseExplosivePot> It(Ananse->GetWorld()); It; ++It)
+		{
+			FVector2D Pos;
+			if (!It->HasExploded() && FVector::Dist(It->GetActorLocation(), Ananse->GetActorLocation()) < 1800.f
+				&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 90.f), Pos, false))
+			{
+				Label(Out, Layer + 4, Geo, Pos - FVector2D(22.f, 10.f), TEXT("[ POT ]"), 10, FLinearColor(0.1f, 0.6f, 1.f));
+			}
+		}
+	}
+
 	// --- Floating numbers ---
 	{
 		TArray<AnanseFeedback::FFloatingNumber>& Numbers = AnanseFeedback::GetNumbers();
@@ -325,6 +350,16 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			Box(Out, Layer + 6, Geo, PromptPos, PromptSize, Panel);
 			Label(Out, Layer + 7, Geo, PromptPos + FVector2D(20.f, 10.f), Prompt, 14, Text);
 		}
+		// Subtitles with the speaker's name (Settings > Subtitles)
+		const FString Line = APC->GetSubtitleLine().ToString();
+		if (!Line.IsEmpty() && AnanseSettings::Get().bSubtitles)
+		{
+			const FString Speaker = APC->GetSubtitleSpeaker().ToString();
+			const FVector2D SubSize(860.f, 50.f);
+			const FVector2D SubPos(ScreenSize.X * 0.5f - SubSize.X * 0.5f, ScreenSize.Y - 124.f);
+			Box(Out, Layer + 6, Geo, SubPos, SubSize, FLinearColor(0.f, 0.f, 0.f, 0.7f));
+			Label(Out, Layer + 7, Geo, SubPos + FVector2D(18.f, 14.f), Speaker.IsEmpty() ? Line : FString::Printf(TEXT("%s:  %s"), *Speaker, *Line), 14, Speaker.IsEmpty() ? Text : FLinearColor(1.f, 0.9f, 0.6f));
+		}
 	}
 
 	// --- Controls hint (bottom left; follows the last device used) ---
@@ -333,11 +368,24 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		const bool bPad = HintPC->WasLastInputGamepad();
 		if (HintPC->IsControlsHintShown())
 		{
-			const TArray<FString> Lines = bPad
-				? TArray<FString>{ TEXT("Square  attack"), TEXT("R2 throw staff   R1 recall"), TEXT("L1 Silk Pull   L2 Silk Bind"), TEXT("Circle  slip"), TEXT("Triangle  Twist"),
-					TEXT("R3 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Options  pause   Share  hide this") }
-				: TArray<FString>{ TEXT("Left click / J  attack"), TEXT("Right click / K  throw staff   R  recall"), TEXT("F  Silk Pull   G  Silk Bind"), TEXT("Option / Shift  slip"), TEXT("V  Twist"),
-					TEXT("Tab / middle click  lock on   Q E  switch"), TEXT("Space  jump"), TEXT("Esc / P  pause   H  hide this") };
+			// From the player's own button map (Settings > Controls)
+			auto K = [bPad](const TCHAR* Id)
+			{
+				for (const FAnanseControl& C : AnanseSettings::Controls())
+				{
+					if (C.Id == Id) { return AnanseSettings::KeyName(bPad ? AnanseSettings::PadKey(C) : AnanseSettings::KeyboardKey(C)).ToString(); }
+				}
+				return FString();
+			};
+			const TArray<FString> Lines = {
+				FString::Printf(TEXT("%s%s  attack"), *K(TEXT("LightAttack")), bPad ? TEXT("") : TEXT(" / left click")),
+				FString::Printf(TEXT("%s throw staff   %s recall"), *K(TEXT("ThrowStaff")), *K(TEXT("RecallStaff"))),
+				FString::Printf(TEXT("%s Silk Pull   %s Silk Bind"), *K(TEXT("SilkPull")), *K(TEXT("SilkBind"))),
+				FString::Printf(TEXT("%s  slip"), *K(TEXT("Slip"))),
+				FString::Printf(TEXT("%s  Twist"), *K(TEXT("Twist"))),
+				FString::Printf(TEXT("%s lock on   %s %s switch"), *K(TEXT("LockOn")), *K(TEXT("SwitchTargetLeft")), *K(TEXT("SwitchTargetRight"))),
+				FString::Printf(TEXT("%s  jump"), *K(TEXT("Jump"))),
+				FString::Printf(TEXT("%s  pause   %s  hide this"), bPad ? TEXT("Options") : TEXT("Esc / P"), *K(TEXT("ToggleHint"))) };
 			const FVector2D HintPos(24.f, ScreenSize.Y - 40.f - Lines.Num() * 20.f);
 			Box(Out, Layer, Geo, HintPos - FVector2D(10.f, 10.f), FVector2D(380.f, Lines.Num() * 20.f + 20.f), Panel);
 			for (int32 i = 0; i < Lines.Num(); ++i)
