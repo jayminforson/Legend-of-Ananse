@@ -1,6 +1,9 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AnanseCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "EngineUtils.h"
+#include "AnanseArt.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -232,9 +235,71 @@ void AAnanseCharacter::NotifySlipStarted()
 
 void AAnanseCharacter::PlayStaffSwing(int32 ComboStep)
 {
+	if (bStaffInHandSocket)
+	{
+		// The body swings the staff: Manny's attack clips, the third hit slower and heavier
+		AnanseArt::PlayAttack(this, FMath::Clamp(ComboStep, 0, 2), ComboStep == 2 ? 0.6f : 0.45f);
+		return;
+	}
 	SwingTime = 0.f;
 	SwingStep = ComboStep;
 }
+
+// In-hand staff placement relative to Manny's hand_r socket (tunable live with Ananse.StaffHand)
+static FVector GStaffHandOffset(0.f, 0.f, 0.f);
+static FRotator GStaffHandRotation(0.f, 0.f, 0.f);
+static float GStaffGrip = 55.f; // cm from the staff's foot to the hand
+
+void AAnanseCharacter::AttachStaffArt(USkeletalMeshComponent* Body)
+{
+	if (!Body || !Body->DoesSocketExist(TEXT("hand_r")))
+	{
+		return;
+	}
+	if (UStaticMesh* Staff = AnanseArt::LoadProp(TEXT("SM_AnanseStaff")))
+	{
+		HeldStaffMesh->SetStaticMesh(Staff);
+		HeldStaffMesh->EmptyOverrideMaterials();
+		HeldStaffMesh->SetRelativeScale3D(FVector(1.f));
+	}
+	StaffPivot->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_r"));
+	bStaffInHandSocket = true;
+	ApplyStaffHandPlacement();
+}
+
+void AAnanseCharacter::ApplyStaffHandPlacement()
+{
+	if (!bStaffInHandSocket)
+	{
+		return;
+	}
+	StaffPivot->SetRelativeLocationAndRotation(GStaffHandOffset, GStaffHandRotation);
+	// The art staff's pivot is its foot; the placeholder cylinder's is its middle
+	const bool bArtStaff = HeldStaffMesh->GetStaticMesh() && !HeldStaffMesh->GetStaticMesh()->GetName().Contains(TEXT("Cylinder"));
+	HeldStaffMesh->SetRelativeLocation(FVector(0.f, 0.f, bArtStaff ? -GStaffGrip : 45.f - GStaffGrip));
+}
+
+#if !UE_BUILD_SHIPPING
+static FAutoConsoleCommandWithWorldAndArgs GAnanseStaffHandCommand(TEXT("Ananse.StaffHand"),
+	TEXT("Ananse.StaffHand X Y Z Pitch Yaw Roll [Grip]: place the in-hand staff relative to hand_r (dev tuning)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (Args.Num() >= 6)
+		{
+			GStaffHandOffset = FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2]));
+			GStaffHandRotation = FRotator(FCString::Atof(*Args[3]), FCString::Atof(*Args[4]), FCString::Atof(*Args[5]));
+		}
+		if (Args.Num() >= 7)
+		{
+			GStaffGrip = FCString::Atof(*Args[6]);
+		}
+		for (TActorIterator<AAnanseCharacter> It(World); It; ++It)
+		{
+			It->ApplyStaffHandPlacement();
+		}
+		UE_LOG(LogAnanse, Display, TEXT("StaffHand: offset %s rotation %s grip %.0f"), *GStaffHandOffset.ToString(), *GStaffHandRotation.ToString(), GStaffGrip);
+	}));
+#endif
 
 void AAnanseCharacter::AddCameraShake(float Strength)
 {
@@ -253,7 +318,7 @@ void AAnanseCharacter::Tick(float DeltaSeconds)
 	// Held staff: hidden while thrown; swing arc on attacks
 	const bool bInHand = !StaffComponent || StaffComponent->HasStaffInHand();
 	HeldStaffMesh->SetVisibility(bInHand);
-	if (SwingTime >= 0.f)
+	if (SwingTime >= 0.f && !bStaffInHandSocket)
 	{
 		const float Duration = SwingStep == 2 ? 0.26f : 0.18f;
 		SwingTime += DeltaSeconds;
@@ -340,8 +405,13 @@ void AAnanseCharacter::BeginPlay()
 		LockOnComponent->OnTargetChanged.AddUniqueDynamic(this, &AAnanseCharacter::HandleLockOnTargetChanged);
 	}
 
-	// Gold staff
-	if (UMaterialInstanceDynamic* StaffMID = HeldStaffMesh->CreateAndSetMaterialInstanceDynamic(0))
+	// Gold placeholder staff (the art staff keeps its own wood and bands)
+	UMaterialInstanceDynamic* StaffMID = nullptr;
+	if (HeldStaffMesh->GetStaticMesh() && HeldStaffMesh->GetStaticMesh()->GetName().Contains(TEXT("Cylinder")))
+	{
+		StaffMID = HeldStaffMesh->CreateAndSetMaterialInstanceDynamic(0);
+	}
+	if (StaffMID)
 	{
 		StaffMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.75f, 0.15f));
 	}

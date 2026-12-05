@@ -94,6 +94,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Look")
 	FLinearColor TelegraphColor = FLinearColor(0.75f, 0.1f, 0.35f);
 
+	/** Blender-made body (skinned to SK_Mannequin); empty or missing = engine-shape placeholder */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Look")
+	FSoftObjectPath ArtMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Look")
+	float ArtMeshScale = 1.f;
+
+	/** Rim colour on the art body while calm (state colours - broken, pinned, telegraph - replace it) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Look")
+	FLinearColor ArtRimColor = FLinearColor(0.62f, 0.82f, 1.f);
+
+	UFUNCTION(BlueprintPure, Category="Ghost|Look")
+	bool IsUsingArtMesh() const { return bUsingArtMesh; }
+
 	UFUNCTION(BlueprintPure, Category="Ghost")
 	EAnanseGhostState GetGhostState() const { return GhostState; }
 
@@ -114,6 +128,18 @@ protected:
 
 	UFUNCTION()
 	void HandleBrokenChanged(AAnanseEnemyBase* Enemy, bool bBroken);
+
+	/** The art body is on: attach hand props etc. */
+	virtual void OnArtMeshApplied();
+
+	/** Which Manny attack clip the next swing plays (0..2 = attack 1..3, 3 = charged) */
+	virtual int32 GetAttackClip() const;
+
+	/** Static mesh prop in a hand socket of the art body (nullptr if the prop is missing) */
+	UStaticMeshComponent* AttachHandProp(const TCHAR* PropName, FName Socket, const FVector& Offset, const FRotator& Rotation);
+
+	bool bUsingArtMesh = false;
+	int32 SwingCount = 0;
 
 private:
 
