@@ -21,9 +21,17 @@ public:
 
 	AAnanseRiverCurrent();
 
-	/** Push in cm/s^2 */
+	/** Legacy push in cm/s^2: no longer used (DriftSpeed carries characters); kept for the map builder */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Current")
 	float Strength = 2600.f;
+
+	/** Speed the current carries characters downstream (Ananse walks at 500) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="River", meta=(Units="cm/s"))
+	float DriftSpeed = 520.f;
+
+	/** Water surface height above the actor's origin: only characters whose feet are below it are carried */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="River", meta=(Units="cm"))
+	float SurfaceOffset = 10.f;
 
 	UFUNCTION(BlueprintCallable, Category="Current")
 	void SetExtent(const FVector& HalfExtent);

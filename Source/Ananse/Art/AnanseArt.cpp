@@ -5,6 +5,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -35,6 +36,28 @@ namespace AnanseArt
 			return nullptr;
 		}
 		return Path.TryLoad();
+	}
+
+	UMaterialInstanceDynamic* FlatMID(UMeshComponent* Component, int32 Slot)
+	{
+		if (!Component)
+		{
+			return nullptr;
+		}
+		static TWeakObjectPtr<UMaterialInterface> Flat;
+		if (!Flat.IsValid())
+		{
+			Flat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Ananse/Materials/M_AnanseFlat.M_AnanseFlat"));
+			if (!Flat.IsValid())
+			{
+				Flat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+			}
+		}
+		if (Flat.IsValid())
+		{
+			Component->SetMaterial(Slot, Flat.Get());
+		}
+		return Component->CreateAndSetMaterialInstanceDynamic(Slot);
 	}
 
 	UStaticMesh* LoadProp(const TCHAR* Name)

@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseExplosivePot.h"
+#include "AnanseArt.h"
 #include "AnanseCharacter.h"
 #include "AnanseComposureTuning.h"
 #include "AnanseEnemyBase.h"
@@ -74,15 +75,15 @@ void AAnanseExplosivePot::BeginPlay()
 	Super::BeginPlay();
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AAnanseExplosivePot::HandleTriggerOverlap);
 
-	if (UMaterialInstanceDynamic* PotMID = PotMesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* PotMID = AnanseArt::FlatMID(PotMesh))
 	{
 		PotMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.55f, 0.22f, 0.06f));
 	}
-	if (UMaterialInstanceDynamic* LidMID = LidMesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* LidMID = AnanseArt::FlatMID(LidMesh))
 	{
 		LidMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.9f, 0.35f, 0.02f));
 	}
-	BlastMaterial = BlastMesh->CreateAndSetMaterialInstanceDynamic(0);
+	BlastMaterial = AnanseArt::FlatMID(BlastMesh);
 	if (BlastMaterial)
 	{
 		BlastMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.55f, 0.05f));

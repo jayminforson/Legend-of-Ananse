@@ -1,8 +1,10 @@
 // Legend of Ananse
 
 #include "AnanseColorShape.h"
+#include "AnanseArt.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 AAnanseColorShape::AAnanseColorShape()
 {
@@ -20,7 +22,7 @@ void AAnanseColorShape::Setup(UStaticMesh* InMesh, FLinearColor InColor, bool bB
 void AAnanseColorShape::BeginPlay()
 {
 	Super::BeginPlay();
-	if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Mesh))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
 	}

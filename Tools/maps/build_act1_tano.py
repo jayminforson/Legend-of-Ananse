@@ -97,6 +97,39 @@ def shrine(x, y, label, extent):
     return s
 
 
+# ---------------------------------------------------------------- art kit (falls back to grey box if missing)
+SHR = "/Game/Environment/Shared/"
+VIL = "/Game/Environment/Village/"
+TAN = "/Game/Environment/Tano/"
+
+
+def kit(path):
+    if not unreal.EditorAssetLibrary.does_asset_exist(path):
+        return None
+    return unreal.EditorAssetLibrary.load_asset(path)
+
+
+def piece(mesh, loc, yaw=0, label=None, scale=(1, 1, 1), collide=True):
+    m = kit(mesh) if isinstance(mesh, str) else mesh
+    if not m:
+        return None
+    a = spawn(unreal.StaticMeshActor, loc, (0, yaw, 0), label)
+    a.static_mesh_component.set_static_mesh(m)
+    a.set_actor_scale3d(unreal.Vector(*scale))
+    if not collide:
+        a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    return a
+
+
+def hook_post(x, y, ground, top, label):
+    """Silk hook post from the ground up to height top (no collision); None if the kit is missing"""
+    post = kit(SHR + "SM_SHR_SilkAnchor_HookPost")
+    if not post:
+        return None
+    h = post.get_bounding_box().max.z
+    return piece(post, (x, y, ground), 0, label, scale=(1, 1, max(1.0, (top - ground) / h)), collide=False)
+
+
 CARD = unreal.AnanseStoryStyle.CARD
 PROMPT = unreal.AnanseStoryStyle.PROMPT
 
@@ -130,6 +163,14 @@ spawn(cls("AnanseRiverSpirit"), (1700, 450, 100), (0, 180, 0), "Spirit_1")
 for i, (x, y) in enumerate([(2800, -400), (2900, 300), (3100, -100), (3000, 700)]):
     spawn(cls("AnanseYoungSnake"), (x, y, 60), (0, 180, 0), "Snake_%d" % i)
 spawn(cls("AnanseExplosivePot"), (2900, 1000, 45), label="Floodplain_Pot")
+# A fishing camp by the shrine: drying rack, baskets, pots and a calabash
+piece(VIL + "SM_VIL_DryingRack", (150, 1500, 0), 0, "Camp_DryingRack")
+piece(VIL + "SM_VIL_Basket", (420, 1350, 0), 0, "Camp_Basket_0")
+piece(VIL + "SM_VIL_Basket", (480, 1420, 0), 30, "Camp_Basket_1")
+piece(VIL + "SM_VIL_Calabash", (360, 1450, 0), 0, "Camp_Calabash")
+piece(VIL + "SM_VIL_ClayPot_C", (-100, 1300, 0), 0, "Camp_Pot_0")
+piece(VIL + "SM_VIL_ClayPot_E", (-160, 1380, 0), 40, "Camp_Pot_1")
+piece(VIL + "SM_VIL_Stool_B", (260, 1250, 0), 10, "Camp_Stool")
 
 # ---------------------------------------------------------------- B: the river and the bind bridge
 floor(4000, 4900, -2000, 1500, "Riverbed", top=-140)
@@ -144,7 +185,8 @@ bridge = spawn(cls("AnanseBindBridge"), (4000, 0, 0), (0, 0, 0), "River_Bridge")
 bridge.set_editor_property("length", 900.0)
 post = spawn(cls("AnanseSilkAnchor"), (5050, 0, 380), label="River_BindPost")
 post.set_editor_property("enabled", False)   # a bind post, not a zip anchor
-shape(CYL, (5050, 0, 190), (40, 40, 380), TRUNK, "River_PostPole")
+if not hook_post(5050, 0, 0, 380, "River_PostPole"):
+    shape(CYL, (5050, 0, 190), (40, 40, 380), TRUNK, "River_PostPole")
 story((3650, 0, 150), (100, 1900, 300), PROMPT, "",
       "The current is too strong to wade. Lock on to the raised palm trunk (Tab / R3) and Silk Bind it (G / L2) to the post across the water.", 10.0, "Tutorial_Bridge",
       objective="Cross the river: Silk Bind (L2 / G) the raised palm trunk to the far post", area="The Tano River")
@@ -166,6 +208,12 @@ floor(7000, 10200, -1700, 1700, "Grove_Floor")
 water(7000, 10200, -1700, 1700, "Grove_Water", z=10)
 for i, (x, y) in enumerate([(7500, -1200), (7600, 1300), (8600, -1400), (9600, -900), (9700, 1200), (8400, 300)]):
     palm(x, y, "GrovePalm_%d" % i, h=800)
+# Landmark: the giant fallen palm lying along the grove's north side (decor only, no collision)
+giant = kit(TAN + "SM_TAN_FallenPalm_Giant")
+if giant:
+    bb = giant.get_bounding_box()
+    along_y = (bb.max.y - bb.min.y) > (bb.max.x - bb.min.x)
+    piece(giant, (7300, 1450, 0), 90 if along_y else 0, "Landmark_GiantFallenPalm", collide=False)
 branch = spawn(cls("AnansePalmBranch"), (8000, 950, 0), (0, 0, 0), "PalmBranch")
 branch.set_editor_property("length", 1200.0)
 spawn(cls("AnanseOnini"), (8900, -350, 120), (0, 180, 0), "Onini")

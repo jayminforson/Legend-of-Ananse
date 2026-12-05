@@ -60,6 +60,8 @@ namespace AnanseAct1Test
 	}
 	template<typename T> static T* Get(const TCHAR* Label) { return Cast<T>(G->Actors.FindRef(Label).Get()); }
 	static AAnansePlayerController* PC() { return Cast<AAnansePlayerController>(G->Player->GetController()); }
+	/** Screenshot with the HUD (Saved/Screenshots) so a person can see each beat */
+	static void Shot(const TCHAR* What) { UE_LOG(LogAnanse, Display, TEXT("ACT1TEST SHOT: %s"), What); PC()->ConsoleCommand(TEXT("shot showui"), true); }
 	static float Attr(AActor* A, const FGameplayAttribute& Attribute)
 	{
 		const IAbilitySystemInterface* ASI = Cast<IAbilitySystemInterface>(A);
@@ -115,6 +117,7 @@ namespace AnanseAct1Test
 			Check(G->Player.IsValid() && Get<AAnanseOnini>(TEXT("Onini")) && Get<AAnansePalmBranch>(TEXT("PalmBranch")), TEXT("Ananse, Onini and the palm branch in Lvl_Act1_Tano"));
 			G->Player->SetGodMode(true);
 			Check(Get<AAnanseStoryTrigger>(TEXT("Story_Act1"))->HasFired(), TEXT("Act I card shown at the start"));
+			Shot(TEXT("01 The floodplain reed beds"));
 			Place(Get<AActor>(TEXT("Tutorial_Bind"))->GetActorLocation() + FVector(0.f, 0.f, -50.f), FVector(3000.f, 0.f, 100.f));
 		});
 		Step(0.4f, []() { Check(Get<AAnanseStoryTrigger>(TEXT("Tutorial_Bind"))->HasFired(), TEXT("Silk Bind tutorial prompt")); });
@@ -128,6 +131,7 @@ namespace AnanseAct1Test
 		});
 		Step(1.2f, []()
 		{
+			Shot(TEXT("02 River spirits and young snakes"));
 			const EAnanseBindKind K = BindOn(Get<AActor>(TEXT("Spirit_0")));
 			Check(K == EAnanseBindKind::EnemyToEnemy, FString::Printf(TEXT("bind a river spirit: %s"), *KindName(K)));
 		});
@@ -180,7 +184,7 @@ namespace AnanseAct1Test
 			Place(FVector(3700.f, 0.f, 100.f), FVector(4400.f, 0.f, 600.f));
 			Check(Get<AAnanseStoryTrigger>(TEXT("Tutorial_Bridge")) != nullptr, TEXT("bridge prompt in place"));
 		});
-		Step(0.8f, []()
+		Step(1.8f, []() // the trunk takes 1.2 s to swing down
 		{
 			Check(Get<AAnanseStoryTrigger>(TEXT("Tutorial_Bridge"))->HasFired(), TEXT("bridge prompt shown"));
 			const EAnanseBindKind K = BindOn(Get<AActor>(TEXT("River_Bridge")));
@@ -189,6 +193,7 @@ namespace AnanseAct1Test
 		Step(1.8f, []()
 		{
 			Check(Get<AAnanseBindBridge>(TEXT("River_Bridge"))->IsLowered(), TEXT("the trunk swings down into a bridge"));
+			Shot(TEXT("03 The bind bridge over the Tano"));
 			Place(FVector(4450.f, 0.f, 120.f), FVector(6000.f, 0.f, 100.f));
 		});
 		Step(0.8f, []()
@@ -248,7 +253,7 @@ namespace AnanseAct1Test
 			AAnansePalmBranch* B = Get<AAnansePalmBranch>(TEXT("PalmBranch"));
 			Place(B->GetEnd() + FVector(500.f, -200.f, 100.f), IAnanseLockOnTarget::Execute_GetLockOnLocation(B));
 		});
-		Step(0.6f, []()
+		Step(2.0f, []() // staff flight, then Onini's 1 s slide onto the branch
 		{
 			Check(G->Player->GetLockOnComponent()->LockOnTo(Get<AActor>(TEXT("PalmBranch"))), TEXT("lock on to the palm branch"));
 			Check(G->Player->GetStaffComponent()->ThrowStaff(), TEXT("throw the staff at the branch"));
@@ -259,16 +264,18 @@ namespace AnanseAct1Test
 			const AAnanseStaffProjectile* Staff = G->Player->GetStaffComponent()->GetActiveStaff();
 			Check(Staff && Staff->GetPinnedActor() == Get<AActor>(TEXT("PalmBranch")), FString::Printf(TEXT("staff pinned in the branch (%s)"), Staff ? *GetNameSafe(Staff->GetPinnedActor()) : TEXT("none")));
 			Check(O->IsStretched(), TEXT("Onini stretches out along the branch"));
+			Shot(TEXT("04 Onini stretched along the palm branch"));
 			G->Player->GetStaffComponent()->RecallStaff();
 			Check(BindOn(O) != EAnanseBindKind::None, TEXT("bind Onini"));
 		});
-		Step(0.5f, []()
+		Step(7.0f, []() // the victory card stays 6 s before the end-of-slice card
 		{
 			AAnanseOnini* O = Get<AAnanseOnini>(TEXT("Onini"));
 			Check(O->GetPhase() == EAnanseOniniPhase::Defeated && O->IsDefeated(), TEXT("Onini is bound to the palm branch - defeated"));
 			Check(PC()->GetCardTitle().ToString().Contains(TEXT("Onini is bound")), FString::Printf(TEXT("victory card (\"%s\")"), *PC()->GetCardTitle().ToString()));
+			Shot(TEXT("05 Onini is bound"));
 		});
-		Step(6.5f, []() { Check(PC()->GetCardTitle().ToString().Contains(TEXT("Act I")), FString::Printf(TEXT("end-of-slice card (\"%s\")"), *PC()->GetCardTitle().ToString())); });
+		Step(0.5f, []() { Check(PC()->GetCardTitle().ToString().Contains(TEXT("Act I")), FString::Printf(TEXT("end-of-slice card (\"%s\")"), *PC()->GetCardTitle().ToString())); });
 
 		RunStep(0);
 	}

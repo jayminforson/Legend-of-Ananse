@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseOnini.h"
+#include "AnanseArt.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseFeedback.h"
 #include "AnansePalmBranch.h"
@@ -24,6 +25,7 @@ AAnanseOnini::AAnanseOnini()
 	DisplayName = NSLOCTEXT("Ananse", "Onini", "Onini the Python");
 	bIsBoss = true;
 	bTwistable = false;
+	ArtMesh.Reset(); // no Blender body yet: keep the python's own segments
 	KnockbackScale = 0.f; // far too heavy to shove
 	PaleColor = FLinearColor(0.22f, 0.3f, 0.1f);
 	TelegraphColor = FLinearColor(0.75f, 0.55f, 0.05f);
@@ -58,7 +60,7 @@ void AAnanseOnini::BeginPlay()
 	}
 	for (UStaticMeshComponent* Seg : Segments)
 	{
-		if (UMaterialInstanceDynamic* MID = Seg->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Seg))
 		{
 			Materials.Add(MID);
 		}
@@ -245,6 +247,7 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 		{
 			MoveAlpha = -1.f;
 			bStretched = true;
+			UE_LOG(LogAnanse, Log, TEXT("Onini lies stretched along the branch"));
 			StretchLeft = StretchTime;
 			SetActorEnableCollision(true);
 			// Lie straight along the branch

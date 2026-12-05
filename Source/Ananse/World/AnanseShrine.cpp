@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseShrine.h"
+#include "AnanseArt.h"
 #include "AnanseCharacter.h"
 #include "AnanseGameMode.h"
 #include "AnansePlayerController.h"
@@ -60,7 +61,7 @@ void AAnanseShrine::BeginPlay()
 {
 	Super::BeginPlay();
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AAnanseShrine::HandleOverlap);
-	FlameMaterial = FlameMesh->CreateAndSetMaterialInstanceDynamic(0);
+	FlameMaterial = AnanseArt::FlatMID(FlameMesh);
 	if (FlameMaterial)
 	{
 		FlameMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.75f, 0.55f, 0.15f)); // dim gold until lit
