@@ -16,7 +16,7 @@ enum class EAnanseOniniPhase : uint8
 	Patterns,
 	/** He is angry and careless: tricks drain his Composure */
 	Composure,
-	/** Reeling: taunt him with the palm branch, then bind him to it */
+	/** Reeling: Silk Bind him to the palm branch (or taunt him with it first) to win */
 	Trick,
 	Defeated
 };
@@ -82,6 +82,12 @@ protected:
 	virtual void OnComposureLost(float Amount) override;
 	virtual bool CanRecoverComposure() const override { return Phase < EAnanseOniniPhase::Trick; }
 
+public:
+	/** Only the palm-branch trick beats Onini: damage leaves him at 1 Health */
+	virtual bool CanBeKilledByDamage() const override { return Phase == EAnanseOniniPhase::Defeated; }
+	virtual FText GetNotTwistableHint() const override;
+protected:
+
 	UFUNCTION()
 	void HandleProvoked(AAnansePalmBranch* Branch);
 
@@ -100,6 +106,8 @@ private:
 	int32 Avoided = 0;
 	int32 AttackCount = 0;
 	bool bStretched = false;
+	/** Bound towards the branch before he stretched: tie him as soon as he lies along it */
+	bool bTieOnArrival = false;
 	float StretchLeft = 0.f;
 	float MoveAlpha = -1.f;
 	FVector MoveFrom = FVector::ZeroVector;

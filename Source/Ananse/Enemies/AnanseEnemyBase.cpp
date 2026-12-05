@@ -112,6 +112,12 @@ void AAnanseEnemyBase::HandleHealthChanged(const FOnAttributeChangeData& Data)
 	}
 	if (Data.NewValue <= 0.f && HasAuthority())
 	{
+		if (!CanBeKilledByDamage())
+		{
+			// Hold at 1: this one has to be beaten another way
+			GetAbilitySystemComponent()->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), 1.f);
+			return;
+		}
 		Defeat();
 	}
 }

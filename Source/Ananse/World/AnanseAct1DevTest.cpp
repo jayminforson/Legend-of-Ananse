@@ -59,6 +59,7 @@ namespace AnanseAct1Test
 		UE_LOG(LogAnanse, Display, TEXT("ACT1TEST %s: %s"), bOk ? TEXT("PASS") : TEXT("FAIL"), *What);
 	}
 	template<typename T> static T* Get(const TCHAR* Label) { return Cast<T>(G->Actors.FindRef(Label).Get()); }
+	static bool GBindPath = false;
 	static AAnansePlayerController* PC() { return Cast<AAnansePlayerController>(G->Player->GetController()); }
 	/** Screenshot with the HUD (Saved/Screenshots) so a person can see each beat */
 	static void Shot(const TCHAR* What) { UE_LOG(LogAnanse, Display, TEXT("ACT1TEST SHOT: %s"), What); PC()->ConsoleCommand(TEXT("shot showui"), true); }
@@ -255,11 +256,21 @@ namespace AnanseAct1Test
 		});
 		Step(2.0f, []() // staff flight, then Onini's 1 s slide onto the branch
 		{
+			if (GBindPath)
+			{
+				// No taunt: a Silk Bind on reeling Onini draws him along the branch and ties him
+				Check(BindOn(Get<AActor>(TEXT("Onini"))) == EAnanseBindKind::EnemyToWorld, TEXT("Silk Bind on reeling Onini goes to the palm branch"));
+				return;
+			}
 			Check(G->Player->GetLockOnComponent()->LockOnTo(Get<AActor>(TEXT("PalmBranch"))), TEXT("lock on to the palm branch"));
 			Check(G->Player->GetStaffComponent()->ThrowStaff(), TEXT("throw the staff at the branch"));
 		});
 		Step(2.0f, []()
 		{
+			if (GBindPath)
+			{
+				return;
+			}
 			AAnanseOnini* O = Get<AAnanseOnini>(TEXT("Onini"));
 			const AAnanseStaffProjectile* Staff = G->Player->GetStaffComponent()->GetActiveStaff();
 			Check(Staff && Staff->GetPinnedActor() == Get<AActor>(TEXT("PalmBranch")), FString::Printf(TEXT("staff pinned in the branch (%s)"), Staff ? *GetNameSafe(Staff->GetPinnedActor()) : TEXT("none")));
@@ -281,10 +292,11 @@ namespace AnanseAct1Test
 	}
 }
 
-static FAutoConsoleCommandWithWorld GAnanseAct1TestCommand(TEXT("Ananse.Act1Test"),
-	TEXT("Scripted walk of the Act I slice incl. the Onini trick. Results in the log (ACT1TEST lines)."),
-	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+static FAutoConsoleCommandWithWorldAndArgs GAnanseAct1TestCommand(TEXT("Ananse.Act1Test"),
+	TEXT("Ananse.Act1Test [bind]: scripted walk of the Act I slice incl. the Onini trick (bind = finish Onini with a Silk Bind alone, no staff taunt). Results in the log (ACT1TEST lines)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
+		AnanseAct1Test::GBindPath = Args.Num() > 0 && Args[0].Equals(TEXT("bind"), ESearchCase::IgnoreCase);
 		AnanseDev::PrepareScriptedTest(World);
 		FTimerHandle Handle;
 		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World)]()

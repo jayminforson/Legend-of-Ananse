@@ -199,11 +199,19 @@ void AAnanseCharacter::TwistPressed()
 {
 	if (!UAnanseGA_Twist::FindTwistTarget(this))
 	{
-		// Say why nothing happened
-		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 120.f), TEXT("NO BROKEN ENEMY IN REACH"), FLinearColor(0.8f, 0.8f, 0.8f), 0.9f);
+		// Say why nothing happened: a boss that can't be Twisted says what to do instead
+		FText Hint;
+		for (TActorIterator<AAnanseEnemyBase> It(GetWorld()); It && Hint.IsEmpty(); ++It)
+		{
+			if (!It->IsDefeated() && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 1500.f)
+			{
+				Hint = It->GetNotTwistableHint();
+			}
+		}
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 120.f), Hint.IsEmpty() ? TEXT("NO BROKEN ENEMY IN REACH") : TEXT("CAN'T TWIST THIS ONE"), FLinearColor(0.8f, 0.8f, 0.8f), 0.9f);
 		if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetController()))
 		{
-			PC->ShowPrompt(NSLOCTEXT("Ananse", "TwistHow", "Twist needs a BROKEN enemy close by: drain its Composure with hits, staff throws and pulls until it shows BROKEN (gold), then Triangle / V."), 4.f);
+			PC->ShowPrompt(Hint.IsEmpty() ? NSLOCTEXT("Ananse", "TwistHow", "Twist needs a BROKEN enemy close by: drain its Composure with hits, staff throws and pulls until it shows BROKEN (gold), then Triangle / V.") : Hint, 5.f);
 		}
 	}
 	UE_LOG(LogAnanse, Log, TEXT("INPUT Twist"));

@@ -212,6 +212,14 @@ protected:
 	/** False stops Composure regen and broken recovery (e.g. a boss's final phase) */
 	virtual bool CanRecoverComposure() const { return true; }
 
+public:
+	/** False while Health damage must not finish this enemy (a boss that has to be beaten by a trick) */
+	virtual bool CanBeKilledByDamage() const { return true; }
+
+	/** Shown when Triangle is pressed at this enemy while it is broken but can't be Twisted */
+	virtual FText GetNotTwistableHint() const { return FText::GetEmpty(); }
+protected:
+
 	/** Visual hook: the hit flash started or ended */
 	virtual void OnHitFlashChanged() {}
 

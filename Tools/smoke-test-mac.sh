@@ -5,6 +5,9 @@
 #  2. Controls: launches it again and runs Ananse.InputSelfTest, which presses every mapped
 #     keyboard, mouse and gamepad control through the real input path and fails if any
 #     action doesn't fire.
+#  3. Boss: launches it in Lvl_Act1_Tano and runs Ananse.OniniBotTest, which walks into Onini's lagoon
+#     with the left stick and fights him with pad buttons only, and fails unless Onini attacks,
+#     takes hits, moves through all three phases and ends tied to the palm branch.
 #
 # Usage: Tools/smoke-test-mac.sh [path/to/Ananse.app] [map]
 # Writes the screenshot next to the app as smoke-test.png.
@@ -81,4 +84,22 @@ echo "Input test: ${RESULT#*INPUTTEST DONE: }"
 case "$RESULT" in
 	*", 0 failed"*) echo "INPUT TEST PASSED" ;;
 	*) echo "INPUT TEST FAILED: some controls did not reach their actions (see $LOGDIR/smoke-input.log)" >&2; exit 1 ;;
+esac
+
+# ---- 3. Onini, with pad input only
+rm -f "$LOGDIR/smoke-onini.log"
+"$APP/Contents/MacOS/Ananse" /Game/Ananse/Maps/Lvl_Act1_Tano -windowed -resx=1280 -resy=720 -nosplash \
+	-ExecCmds="Ananse.OniniBotTest quit" -log=smoke-onini.log >/dev/null 2>&1 &
+PID=$!
+( sleep 420; kill $PID 2>/dev/null ) &
+WATCHDOG=$!
+wait $PID || true
+kill $WATCHDOG 2>/dev/null || true
+
+RESULT=$(grep -h "ONINIBOT DONE" "$LOGDIR/smoke-onini.log" 2>/dev/null | tail -1)
+grep -h "ONINIBOT FAIL" "$LOGDIR/smoke-onini.log" 2>/dev/null | sed 's/.*ONINIBOT/ONINIBOT/' >&2 || true
+echo "Onini bot: ${RESULT#*ONINIBOT DONE: }"
+case "$RESULT" in
+	*", 0 failed"*) echo "ONINI BOT PASSED" ;;
+	*) echo "ONINI BOT FAILED: see $LOGDIR/smoke-onini.log" >&2; exit 1 ;;
 esac
