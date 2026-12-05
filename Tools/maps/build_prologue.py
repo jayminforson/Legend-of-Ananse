@@ -78,8 +78,12 @@ def text(s):
     return unreal.Text(s)
 
 
-def story(loc, extent, style, title, body, duration, label, end=False):
+def story(loc, extent, style, title, body, duration, label, end=False, objective="", area=""):
     t = spawn(cls("AnanseStoryTrigger"), loc, label=label)
+    if objective:
+        t.set_editor_property("objective", text(objective))
+    if area:
+        t.set_editor_property("area_name", text(area))
     t.set_extent(unreal.Vector(*extent))
     t.set_editor_property("style", style)
     t.set_editor_property("title", text(title))
@@ -87,6 +91,20 @@ def story(loc, extent, style, title, body, duration, label, end=False):
     t.set_editor_property("duration", duration)
     t.set_editor_property("end_of_demo", end)
     return t
+
+
+def trail(points, label, color=None):
+    """Glowing waypoint orbs along the way on"""
+    for i, (x, y) in enumerate(points):
+        m = spawn(cls("AnanseTrailMarker"), (x, y, 150), label="%s_%d" % (label, i))
+        if color:
+            m.set_editor_property("color", color)
+
+
+def shrine(x, y, label, extent):
+    s = spawn(cls("AnanseShrine"), (x, y, 0), label=label)
+    s.set_trigger_extent(unreal.Vector(*extent))   # spans the route: nobody walks past
+    return s
 
 
 CARD = unreal.AnanseStoryStyle.CARD
@@ -126,20 +144,34 @@ for i, (x, y) in enumerate([(700, 1000), (900, -1000), (1700, 1050), (2300, -950
 
 spawn(unreal.PlayerStart, (0, 0, 100), (0, 0, 0), "PlayerStart")
 story((80, 0, 150), (120, 1400, 300), CARD, "The compound of Kweku Ananse",
-      "[TODO story] Dusk settles over the village. Something is wrong at the funeral ground beyond the path.", 6.0, "Story_Intro")
+      "[TODO story] Dusk settles over the village. Something is wrong at the funeral ground beyond the path.", 6.0, "Story_Intro",
+      objective="Leave the compound - follow the silk lights east to the gap in the wall", area="Ananse's Compound")
 story((450, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Move: WASD / left stick.  Look: mouse / right stick.  Jump: Space / A.", 6.0, "Tutorial_Move")
+      "Move: left stick / WASD.  Camera: right stick / mouse.  Jump: Cross / Space.", 6.0, "Tutorial_Move")
 story((1150, 0, 150), (100, 1400, 300), PROMPT, "",
-      "A training post. Lock on: middle mouse / press right stick.  Switch target: Q / E.", 7.0, "Tutorial_LockOn")
+      "A training post. Lock on: R3 (press the right stick) / Tab.  Switch target: D-pad / Q E.  Strike: Square / left click.", 8.0, "Tutorial_LockOn")
 spawn(cls("AnanseTrainingDummy"), (1500, 0, 100), (0, 180, 0), "Village_TrainingPost")
 story((1800, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Throw your staff: right mouse / RT - it pins what it hits.  Call it back: R / Y - it strikes on the way.", 8.0, "Tutorial_Staff")
+      "Throw your staff: R2 / right click - it pins what it hits.  Call it back: R1 / R - it strikes on the way.", 8.0, "Tutorial_Staff")
 story((2450, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Strike: left mouse / X.  Slip an attack: Left Alt / B.  Silk Pull: F / LB.  Twist a broken foe: V / RB.", 8.0, "Tutorial_Combat")
-spawn(cls("AnanseShrine"), (2750, 900, 0), label="Shrine_Village")
+      "Slip an attack: Circle / Option.  Silk Pull: L1 / F.  Hits drain Composure - when an enemy shows BROKEN, Twist it: Triangle / V.", 9.0, "Tutorial_Combat")
+shrine(2700, -380, "Shrine_Village", (180, 1500, 300))
+trail([(400, 250), (1000, 250), (1900, 250), (2500, 0), (2950, 0)], "Trail_Village")
+# Landmark: the village drum tower by the way out
+box((2550, 1150, 600), (300, 300, 1200), "Landmark_DrumTower", mesh=CYL)
+roof = spawn(unreal.StaticMeshActor, (2550, 1150, 1300), label="Landmark_DrumTower_Roof")
+roof.static_mesh_component.set_static_mesh(CONE)
+roof.set_actor_scale3d(unreal.Vector(4.0, 4.0, 2.0))
 
 # ---------------------------------------------------------------- B: the path
 floor(3000, 7000, -600, 600, "Path_Floor")
+story((3150, 0, 150), (100, 600, 300), PROMPT, "", "", 1.0, "Story_PathEntry",
+      objective="Clear the hungry ghosts on the path", area="The Village Lanes")
+# Landmark: a stone arch over the start of the path
+box((3250, -520, 300), (120, 120, 600), "Landmark_Arch_S")
+box((3250, 520, 300), (120, 120, 600), "Landmark_Arch_N")
+box((3250, 0, 660), (160, 1200, 120), "Landmark_Arch_Top")
+trail([(3600, 0), (4500, 0), (5300, 0), (5650, -100)], "Trail_Path")
 wall_y(-650, 3000, 7000, "Path_WallS")
 wall_y(650, 3000, 7000, "Path_WallN")
 spawn(GHOST, (3900, -250, 100), (0, 180, 0), "Path_Ghost_0")
@@ -157,10 +189,12 @@ lever = spawn(cls("AnanseSilkLever"), (5900, 500, 500), (0, 180, 0), "Puzzle_Lev
 puzzle_anchor = spawn(cls("AnanseSilkAnchor"), (5900, 180, 1050), label="Puzzle_Anchor")
 puzzle_anchor.set_landing_offset(unreal.Vector(0, 120, -550))
 story((5550, 0, 150), (100, 600, 300), PROMPT, "",
-      "The gate is shut. The lever is up on the ledge: look at the silk anchor above it and pull (F / LB) to zip up.", 9.0, "Tutorial_Puzzle")
+      "The red gate is shut. The yellow lever is up on the ledge. Near the glowing white anchor, press L1 / F to zip up - then L1 / F again by the lever.", 12.0, "Tutorial_Puzzle",
+      objective="Zip up to the ledge (L1 / F by the white anchor), then pull the yellow lever (L1 / F)")
 path_gate = gate_in_wall(6400, "Path_Gate")
 lever.set_editor_property("linked_gate", path_gate)
-spawn(cls("AnanseShrine"), (6750, -400, 0), label="Shrine_Path")
+shrine(6750, -400, "Shrine_Path", (160, 700, 300))
+trail([(6500, 0), (6900, 0)], "Trail_Gate")
 
 # ---------------------------------------------------------------- C: Grave-Keeper arena
 floor(7000, 9200, -1100, 1100, "Wraith_Floor")
@@ -172,10 +206,13 @@ for i, (x, y) in enumerate([(7700, -600), (7700, 600), (8700, -600), (8700, 600)
     box((x, y, 150), (120, 120, 300), "Wraith_Grave_%d" % i, mesh=CYL)
 wraith = spawn(cls("AnanseGraveKeeper"), (8400, 0, 150), (0, 180, 0), "GraveKeeper")
 story((7250, 0, 150), (100, 600, 300), CARD, "The Grave-Keeper",
-      "[TODO story] A keeper of the dead bars the way to the funeral ground.\nIts grave slam is too wide to outrun - slip it (Left Alt / B).", 6.0, "Story_GraveKeeper")
+      "[TODO story] A keeper of the dead bars the way to the funeral ground.\nWhen it rears up for its Grave Slam, slip it (Circle / Option).", 6.0, "Story_GraveKeeper",
+      objective="Defeat the Grave-Keeper - slip its Grave Slam (Circle / Option)", area="The Village Shrine")
+# Landmark: a tall grave obelisk
+box((8100, -880, 750), (180, 180, 1500), "Landmark_Obelisk")
 wraith_gate = gate_in_wall(9200, "Wraith_Gate", y0=-1100, y1=1100)
 wraith_gate.set_editor_property("open_when_defeated", [wraith])
-spawn(cls("AnanseShrine"), (9500, -500, 0), label="Shrine_Wraith")
+shrine(9500, -200, "Shrine_Wraith", (160, 1200, 300))
 
 # ---------------------------------------------------------------- D: funeral-ground gauntlet
 floor(9200, 12600, -700, 1500, "Gauntlet_Floor")   # the south edge (y=-700) is a ledge over the pit
@@ -189,7 +226,11 @@ spawner.set_extent(unreal.Vector(150, 1100, 300))
 spawner.add_wave([unreal.Vector(1100, 0, 0), unreal.Vector(1400, -600, 0), unreal.Vector(1400, 700, 0)])
 spawner.add_wave([unreal.Vector(1900, 300, 0), unreal.Vector(2100, -500, 0), unreal.Vector(2300, 900, 0)])
 story((9700, 400, 150), (100, 1100, 300), CARD, "The funeral ground",
-      "[TODO story] The restless dead gather. The pots of palm oil and the edge of the pit are your friends.", 6.0, "Story_Gauntlet")
+      "[TODO story] The restless dead gather. The pots of palm oil and the edge of the pit are your friends.", 6.0, "Story_Gauntlet",
+      objective="Survive both waves of ghosts - pots and the pit edge help", area="The Funeral Ground")
+# Landmark: a great dead silk-cotton tree
+box((11200, 1250, 900), (260, 260, 1800), "Landmark_DeadTree", mesh=CYL)
+trail([(10200, 400), (11200, 400), (12200, 400), (12550, 400)], "Trail_Gauntlet")
 wall_x(12600, -700, 100, "Gauntlet_WallE_S")
 wall_x(12600, 700, 1500, "Gauntlet_WallE_N")
 gauntlet_gate = spawn(cls("AnanseGate"), (12600, 400, 200), label="Gauntlet_Gate")
@@ -198,16 +239,17 @@ spawner.set_editor_property("linked_gate", gauntlet_gate)
 # ---------------------------------------------------------------- E: the herald, the climb, the end
 floor(12600, 13700, -300, 1100, "End_Floor")
 story((12800, 400, 150), (120, 700, 300), CARD, "Owuo's herald takes Ntikuma",
-      "[TODO story] Placeholder: Death's herald seizes Ananse's son Ntikuma and carries him up into the sky.\nFollow the thread.", 7.0, "Story_Herald")
+      "[TODO story] Placeholder: Death's herald seizes Ananse's son Ntikuma and carries him up into the sky.\nFollow the thread.", 7.0, "Story_Herald",
+      objective="Climb the silk thread: L1 / F by each glowing white anchor", area="The Sky Road")
 story((13050, 400, 150), (100, 700, 300), PROMPT, "",
-      "Climb the silk thread: look at each anchor and pull (F / LB).", 8.0, "Tutorial_Climb")
+      "Climb the silk thread: by each glowing white anchor, press L1 / F to zip up.", 8.0, "Tutorial_Climb")
 climb = [(13450, 400, 500), (13950, 800, 1000), (14450, 400, 1500), (14950, 0, 2000)]
 for i, (x, y, top) in enumerate(climb):
     tower(x, y, top, "Climb_Tower_%d" % i)
     # Anchor hangs over the tower's near (west) edge so the tower top doesn't hide it; land on the centre
     anchor = spawn(cls("AnanseSilkAnchor"), (x - 170, y, top + 500), label="Climb_Anchor_%d" % i)
     anchor.set_landing_offset(unreal.Vector(170, 0, -500))
-end = story((14950, 0, top + 150), (180, 180, 200), CARD, "Toward Nyame's sky",
+end = story((14950, 0, top + 150), (180, 180, 200), CARD, "Gate of the Sky Court",
       "[TODO story] Ananse climbs after his son, into the realm of the Sky God.", 5.0, "Story_End")
 end.set_editor_property("next_level", "Lvl_Act1_Tano")   # on to Act I
 

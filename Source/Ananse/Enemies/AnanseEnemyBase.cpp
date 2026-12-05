@@ -122,9 +122,9 @@ void AAnanseEnemyBase::Defeat()
 	{
 		return;
 	}
+	bDefeated = true; // first, so releasing a held shield doesn't finish it twice
 	ReleaseFromShield(false);
 	CancelAttack();
-	bDefeated = true;
 	GetWorldTimerManager().ClearTimer(RecoveryTimer);
 
 	if (AbilitySystemComponent)
@@ -166,11 +166,13 @@ void AAnanseEnemyBase::ReactToHit(const FVector& From, float Knockback)
 	OnHitFlashChanged();
 	GetWorldTimerManager().SetTimer(HitFlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { OnHitFlashChanged(); }), 0.13f, false);
 
-	if (Knockback > 0.f && !IsImmobilised() && !IsHeldAsShield() && !bBeingThrown)
+	// A shove along the ground (no launch: being airborne counts as stunned and would cancel attacks);
+	// nothing shoves an enemy mid-swing
+	if (Knockback * KnockbackScale > 0.f && !IsImmobilised() && !IsHeldAsShield() && !bBeingThrown && !IsAttacking())
 	{
 		FVector Away = GetActorLocation() - From;
 		Away.Z = 0.f;
-		LaunchCharacter(Away.GetSafeNormal() * Knockback + FVector(0.f, 0.f, Knockback * 0.25f), true, false);
+		GetCharacterMovement()->AddImpulse(Away.GetSafeNormal() * Knockback * KnockbackScale, true);
 	}
 }
 
@@ -303,11 +305,18 @@ void AAnanseEnemyBase::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
 	bBeingThrown = false;
+	if (bFinishTwistOnLanding)
+	{
+		FinishTwist();
+	}
 }
 
 void AAnanseEnemyBase::ResetEnemy()
 {
+	bDefeated = true; // (cleared below) so releasing a held shield during a reset doesn't defeat it
 	ReleaseFromShield(false);
+	bFinishTwistOnLanding = false;
+	GetWorldTimerManager().ClearTimer(TwistFinishTimer);
 	CancelAttack();
 	GetWorldTimerManager().ClearTimer(FlingTimer);
 	bBeingThrown = false;
@@ -421,6 +430,28 @@ void AAnanseEnemyBase::HandleFlingImpact()
 	AnanseEffects::ApplyComposureDamage(Source, Target->GetAbilitySystemComponent(), Tuning.TwistFlingImpact);
 	AnanseEffects::ApplyTimedTag(Source, Target->GetAbilitySystemComponent(), AnanseGameplayTags::State_Staggered, Tuning.TwistStaggerTime);
 	UE_LOG(LogAnanse, Log, TEXT("Twist impact: %s hit %s"), *GetName(), *Target->GetName());
+	FinishTwist();
+}
+
+void AAnanseEnemyBase::FinishTwist()
+{
+	bFinishTwistOnLanding = false;
+	GetWorldTimerManager().ClearTimer(TwistFinishTimer);
+	if (bDefeated)
+	{
+		return;
+	}
+	if (bTwistDefeats)
+	{
+		UE_LOG(LogAnanse, Log, TEXT("%s finished by the Twist"), *GetName());
+		Defeat();
+		return;
+	}
+	// Elites survive a Twist but pay for it, and gather themselves again
+	AnanseEffects::ApplyHealthDamage(nullptr, AbilitySystemComponent, TwistDamage);
+	AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetComposureAttribute(),
+		AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetMaxComposureAttribute()));
+	UE_LOG(LogAnanse, Log, TEXT("%s takes %.0f from the Twist"), *GetName(), TwistDamage);
 }
 
 void AAnanseEnemyBase::TwistThrowTowards(const FVector& Point, AActor* Instigator)
@@ -438,6 +469,9 @@ void AAnanseEnemyBase::TwistThrowTowards(const FVector& Point, AActor* Instigato
 	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 	LaunchCharacter(To.GetSafeNormal() * (Distance / FlightTime) + FVector(0.f, 0.f, 250.f), true, true);
 	UE_LOG(LogAnanse, Log, TEXT("Twist: %s thrown towards hazard at %s"), *GetName(), *Point.ToCompactString());
+	// Finished when it lands (or after a moment, whatever the hazard did)
+	bFinishTwistOnLanding = true;
+	GetWorldTimerManager().SetTimer(TwistFinishTimer, this, &AAnanseEnemyBase::FinishTwist, 1.6f, false);
 }
 
 void AAnanseEnemyBase::TwistHoldAsShield(AAnanseCharacter* Holder, float Duration)
@@ -476,10 +510,9 @@ void AAnanseEnemyBase::ReleaseFromShield(bool bAbsorbedHit)
 	SetActorEnableCollision(true);
 	AbilitySystemComponent->SetLooseGameplayTagCount(AnanseGameplayTags::State_Held, 0, EGameplayTagReplicationState::TagOnly);
 
-	// Used up: the trick is over and it gathers itself
-	AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetComposureAttribute(),
-		AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetMaxComposureAttribute()));
+	// Used up: the shield is spent
 	UpdateMobility();
+	FinishTwist();
 	UE_LOG(LogAnanse, Log, TEXT("Twist shield %s released (%s)"), *GetName(), bAbsorbedHit ? TEXT("absorbed a hit") : TEXT("time up"));
 }
 

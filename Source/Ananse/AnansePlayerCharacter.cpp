@@ -10,6 +10,8 @@
 #include "Engine/StaticMesh.h"
 #include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 AAnansePlayerCharacter::AAnansePlayerCharacter()
 {
@@ -72,6 +74,21 @@ void AAnansePlayerCharacter::ResolveAppearance()
 	}
 
 	const bool bHasMesh = MeshComp->GetSkeletalMeshAsset() != nullptr;
+
+	// Placeholder identity: Ananse is dark indigo (M_AnanseFlat: flat colour, skeletal-mesh usage on, on every slot)
+	if (UMaterialInterface* Flat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Ananse/Materials/M_AnanseFlat.M_AnanseFlat")))
+	{
+		const FLinearColor Indigo(0.12f, 0.1f, 0.38f);
+		for (int32 i = 0; bHasMesh && i < MeshComp->GetNumMaterials(); ++i)
+		{
+			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Flat, this);
+			MID->SetVectorParameterValue(TEXT("Color"), Indigo);
+			MeshComp->SetMaterial(i, MID);
+		}
+		UMaterialInstanceDynamic* BodyMID = UMaterialInstanceDynamic::Create(Flat, this);
+		BodyMID->SetVectorParameterValue(TEXT("Color"), Indigo);
+		PlaceholderBody->SetMaterial(0, BodyMID);
+	}
 	PlaceholderBody->SetHiddenInGame(bHasMesh);
 	PlaceholderBody->SetVisibility(!bHasMesh);
 
