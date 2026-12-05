@@ -121,7 +121,12 @@ void AAnanseOnini::EnterPhase(EAnanseOniniPhase NewPhase)
 		Say(TEXT(""), TEXT("Onini grows careless in his anger. Tricks will shake him: pins, pulls, binds, pots."), 7.f);
 		break;
 	case EAnanseOniniPhase::Trick:
-		Say(TEXT(""), TEXT("Onini is reeling. Taunt him with the palm branch: pin your staff in its tip (or Silk Pull it). Then bind him to it."), 10.f);
+		Say(TEXT(""), TEXT("Onini is reeling! Silk Bind him (L2 / G) to the fallen palm branch - he will stretch along it to prove his length, and the silk ties him there."), 12.f);
+		if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+		{
+			PC->SetObjective(NSLOCTEXT("Ananse", "OniniTrickObjective", "Onini is reeling: Silk Bind him (L2 / G) to the fallen palm branch"));
+		}
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("SILK BIND HIM! (L2 / G)"), FLinearColor(1.f, 0.85f, 0.2f), 2.f);
 		break;
 	case EAnanseOniniPhase::Defeated:
 		Say(TEXT("Onini is bound"), TEXT("[TODO story] Stretched along the palm branch to prove his length, Onini is tied fast.\nAnanse has the python for Nyame."), 6.f);
@@ -247,6 +252,12 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 		{
 			MoveAlpha = -1.f;
 			bStretched = true;
+			if (bTieOnArrival)
+			{
+				bTieOnArrival = false;
+				OnSilkBound(PalmBranch, nullptr);
+				return;
+			}
 			UE_LOG(LogAnanse, Log, TEXT("Onini lies stretched along the branch"));
 			StretchLeft = StretchTime;
 			SetActorEnableCollision(true);
@@ -270,11 +281,26 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 
 AActor* AAnanseOnini::GetBindPartnerOverride() const
 {
-	return (bStretched && Phase == EAnanseOniniPhase::Trick) ? PalmBranch.Get() : nullptr;
+	// While he is reeling, any bind on him goes to the palm branch
+	return Phase == EAnanseOniniPhase::Trick ? PalmBranch.Get() : nullptr;
+}
+
+FText AAnanseOnini::GetNotTwistableHint() const
+{
+	return Phase == EAnanseOniniPhase::Trick
+		? NSLOCTEXT("Ananse", "OniniNoTwistTrick", "Onini is too big to Twist. Silk Bind him (L2 / G) to the fallen palm branch!")
+		: NSLOCTEXT("Ananse", "OniniNoTwist", "Onini is too big to Twist. Break his Composure, then Silk Bind him (L2 / G) to the palm branch.");
 }
 
 void AAnanseOnini::OnSilkBound(AActor* Partner, AActor* Binder)
 {
+	if (!bStretched && Phase == EAnanseOniniPhase::Trick && Partner == PalmBranch && PalmBranch)
+	{
+		// Bound before he stretched: the silk draws him along the branch, then ties him
+		bTieOnArrival = true;
+		HandleProvoked(PalmBranch);
+		return;
+	}
 	if (bStretched && Phase == EAnanseOniniPhase::Trick && Partner == PalmBranch)
 	{
 		bStretched = false;

@@ -7,10 +7,12 @@
 # step drops Contents/UE (content paks and libtbb), giving an app that won't start.
 #
 # Usage: Tools/package-mac.sh [path-to-UE_5.7]   (default /Users/Shared/Epic Games/UE_5.7)
+# Set ANANSE_OUT to copy the app somewhere else (e.g. ANANSE_OUT=../Builds/Mac-Act1).
 set -e
 ENGINE="${1:-/Users/Shared/Epic Games/UE_5.7}"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-OUT="$ROOT/../Builds/Mac"
+OUT="${ANANSE_OUT:-$ROOT/../Builds/Mac}"
+case "$OUT" in /*) ;; *) OUT="$ROOT/$OUT" ;; esac
 
 "$ENGINE/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
 	-project="$ROOT/Ananse.uproject" -platform=Mac -clientconfig=Development \
