@@ -64,9 +64,17 @@ void AAnanseStoryTrigger::Fire(AAnanseCharacter* Ananse)
 		{
 			PC->ShowTextCard(Title, Body, Duration);
 		}
-		else
+		else if (!Body.IsEmpty())
 		{
 			PC->ShowPrompt(Body, Duration);
+		}
+		if (!Objective.IsEmpty())
+		{
+			PC->SetObjective(Objective);
+		}
+		if (!AreaName.IsEmpty())
+		{
+			PC->ShowAreaBanner(AreaName);
 		}
 	}
 	UE_LOG(LogAnanse, Log, TEXT("Story trigger %s: %s"), *GetName(), *(Title.IsEmpty() ? Body : Title).ToString());

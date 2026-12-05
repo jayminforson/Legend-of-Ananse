@@ -62,11 +62,11 @@ public:
 	AAnanseHungryGhost();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Senses", meta=(Units="cm"))
-	float SightRange = 1500.f;
+	float SightRange = 1100.f;
 
 	/** Gives up the chase beyond this */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Senses", meta=(Units="cm"))
-	float LoseInterestRange = 2500.f;
+	float LoseInterestRange = 1800.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Senses", meta=(Units="s"))
 	float NoticeTime = 0.5f;
@@ -89,7 +89,7 @@ public:
 	TArray<FVector> PatrolOffsets = { FVector(300.f, 0.f, 0.f), FVector(0.f, 300.f, 0.f), FVector(-300.f, 0.f, 0.f), FVector(0.f, -300.f, 0.f) };
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Look")
-	FLinearColor PaleColor = FLinearColor(0.78f, 0.86f, 0.95f);
+	FLinearColor PaleColor = FLinearColor(0.62f, 0.82f, 1.f);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Look")
 	FLinearColor TelegraphColor = FLinearColor(0.75f, 0.1f, 0.35f);

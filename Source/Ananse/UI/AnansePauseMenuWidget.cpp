@@ -13,6 +13,8 @@
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "InputCoreTypes.h"
+#include "Input/Reply.h"
 
 void UAnansePauseMenuWidget::NativeOnInitialized()
 {
@@ -33,18 +35,31 @@ void UAnansePauseMenuWidget::NativeOnInitialized()
 	TitleFont.Size = 32;
 	Title->SetFont(TitleFont);
 	Title->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.82f, 0.3f)));
+	UTextBlock* Help = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Help"));
+	Help->SetText(NSLOCTEXT("Ananse", "PauseHelp", "D-pad / stick to choose, Cross to select, Circle or Options to resume.  Mouse works too."));
+	Help->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.85f, 0.85f)));
 	if (UVerticalBoxSlot* TitleSlot = Box->AddChildToVerticalBox(Title))
 	{
 		TitleSlot->SetHorizontalAlignment(HAlign_Center);
-		TitleSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 24.f));
+		TitleSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
+	}
+	if (UVerticalBoxSlot* HelpSlot = Box->AddChildToVerticalBox(Help))
+	{
+		HelpSlot->SetHorizontalAlignment(HAlign_Center);
+		HelpSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
 	}
 
+	SetIsFocusable(true);
 	UTextBlock* Unused = nullptr;
-	MakeButton(Box, NSLOCTEXT("Ananse", "Resume", "Resume"), Unused)->OnClicked.AddDynamic(this, &UAnansePauseMenuWidget::HandleResume);
+	FirstButton = MakeButton(Box, NSLOCTEXT("Ananse", "Resume", "Resume"), Unused);
+	FirstButton->OnClicked.AddDynamic(this, &UAnansePauseMenuWidget::HandleResume);
 	MakeButton(Box, NSLOCTEXT("Ananse", "Restart", "Restart from checkpoint"), Unused)->OnClicked.AddDynamic(this, &UAnansePauseMenuWidget::HandleRestart);
 	UTextBlock* VSyncLabel = nullptr;
 	MakeButton(Box, FText::GetEmpty(), VSyncLabel)->OnClicked.AddDynamic(this, &UAnansePauseMenuWidget::HandleVSync);
 	VSyncText = VSyncLabel;
+	UTextBlock* LabelsLabel = nullptr;
+	MakeButton(Box, FText::GetEmpty(), LabelsLabel)->OnClicked.AddDynamic(this, &UAnansePauseMenuWidget::HandleLabels);
+	LabelsText = LabelsLabel;
 	MakeButton(Box, NSLOCTEXT("Ananse", "Quit", "Quit to desktop"), Unused)->OnClicked.AddDynamic(this, &UAnansePauseMenuWidget::HandleQuit);
 
 	Refresh();
@@ -94,8 +109,42 @@ void UAnansePauseMenuWidget::SetVSync(bool bEnabled)
 	}
 }
 
+void UAnansePauseMenuWidget::FocusFirstButton(APlayerController* PC)
+{
+	if (FirstButton)
+	{
+		FirstButton->SetUserFocus(PC);
+		FirstButton->SetKeyboardFocus();
+	}
+}
+
+FReply UAnansePauseMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	const FKey Key = InKeyEvent.GetKey();
+	if (Key == EKeys::Escape || Key == EKeys::P || Key == EKeys::Gamepad_Special_Right || Key == EKeys::Gamepad_FaceButton_Right)
+	{
+		HandleResume();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+void UAnansePauseMenuWidget::HandleLabels()
+{
+	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Ananse.ShowLabels")))
+	{
+		Var->Set(Var->GetInt() > 0 ? 0 : 1, ECVF_SetByConsole);
+	}
+	Refresh();
+}
+
 void UAnansePauseMenuWidget::Refresh()
 {
+	if (LabelsText)
+	{
+		const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Ananse.ShowLabels"));
+		LabelsText->SetText((Var && Var->GetInt() > 0) ? NSLOCTEXT("Ananse", "LabelsOn", "Name labels: On") : NSLOCTEXT("Ananse", "LabelsOff", "Name labels: Off"));
+	}
 	if (VSyncText)
 	{
 		VSyncText->SetText(IsVSyncOn() ? NSLOCTEXT("Ananse", "VSyncOn", "VSync: On (60 fps cap)") : NSLOCTEXT("Ananse", "VSyncOff", "VSync: Off (uncapped)"));

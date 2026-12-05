@@ -53,6 +53,9 @@ public:
 	virtual FVector GetLockOnLocation_Implementation() const override;
 	virtual bool CanBeLockedOn_Implementation() const override { return !bPulled; }
 
+protected:
+	virtual void BeginPlay() override;
+
 private:
 
 	bool bPulled = false;

@@ -44,6 +44,12 @@ public:
 
 	virtual bool PerformAttack() override;
 
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> LanternMesh;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<class UPointLightComponent> LanternLight;
+
 protected:
 
 	virtual void BeginPlay() override;

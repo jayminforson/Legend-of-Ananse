@@ -29,6 +29,7 @@
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 #include "TimerManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
@@ -93,6 +94,10 @@ AAnanseCharacter::AAnanseCharacter()
 	HeldStaffMesh->SetRelativeScale3D(FVector(0.05f, 0.05f, 1.5f));
 	HeldStaffMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HeldStaffMesh->SetCastShadow(false);
+	if (UMaterialInterface* Flat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	{
+		HeldStaffMesh->SetMaterial(0, Flat); // tinted gold in BeginPlay
+	}
 	PrimaryActorTick.bCanEverTick = true;
 
 	SlipAbilityClass = UAnanseGA_Slip::StaticClass();
@@ -142,6 +147,10 @@ void AAnanseCharacter::GrantDefaultAbilities()
 
 void AAnanseCharacter::HandleHealthChanged(const FOnAttributeChangeData& Data)
 {
+	if (Data.NewValue < Data.OldValue)
+	{
+		LastDamageTime = GetWorld()->GetTimeSeconds();
+	}
 	if (Data.NewValue <= 0.f && Data.OldValue > 0.f)
 	{
 		if (AAnanseGameMode* GameMode = GetWorld()->GetAuthGameMode<AAnanseGameMode>())
@@ -185,6 +194,15 @@ void AAnanseCharacter::LightAttackPressed()
 
 void AAnanseCharacter::TwistPressed()
 {
+	if (!UAnanseGA_Twist::FindTwistTarget(this))
+	{
+		// Say why nothing happened
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 120.f), TEXT("NO BROKEN ENEMY IN REACH"), FLinearColor(0.8f, 0.8f, 0.8f), 0.9f);
+		if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetController()))
+		{
+			PC->ShowPrompt(NSLOCTEXT("Ananse", "TwistHow", "Twist needs a BROKEN enemy close by: drain its Composure with hits, staff throws and pulls until it shows BROKEN (gold), then Triangle / V."), 4.f);
+		}
+	}
 	UE_LOG(LogAnanse, Log, TEXT("INPUT Twist"));
 	TryTwist();
 }
@@ -252,6 +270,17 @@ void AAnanseCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
+	// Out of combat for 5 s: Health slowly comes back (6 per second)
+	if (HasAuthority() && AbilitySystemComponent && GetWorld()->GetTimeSeconds() - LastDamageTime > 5.0)
+	{
+		const float Health = AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute());
+		const float Max = AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetMaxHealthAttribute());
+		if (Health > 0.f && Health < Max)
+		{
+			AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), FMath::Min(Max, Health + 6.f * DeltaSeconds));
+		}
+	}
+
 	// Camera shake
 	if (FollowCamera && ShakeTime > 0.f)
 	{
@@ -309,6 +338,12 @@ void AAnanseCharacter::BeginPlay()
 	if (LockOnComponent)
 	{
 		LockOnComponent->OnTargetChanged.AddUniqueDynamic(this, &AAnanseCharacter::HandleLockOnTargetChanged);
+	}
+
+	// Gold staff
+	if (UMaterialInstanceDynamic* StaffMID = HeldStaffMesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		StaffMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.75f, 0.15f));
 	}
 }
 
@@ -645,9 +680,17 @@ void AAnanseCharacter::DoMove(float Right, float Forward)
 
 void AAnanseCharacter::DoLook(float Yaw, float Pitch)
 {
-	// While locked on, the lock-on component steers the camera
+	// While locked on, the lock-on component steers the camera; a strong flick switches target
 	if (LockOnComponent && LockOnComponent->IsLockedOn())
 	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		const AAnansePlayerController* APC = Cast<AAnansePlayerController>(GetController());
+		const float FlickThreshold = (APC && APC->WasLastInputGamepad()) ? 0.75f : 12.f; // stick vs mouse
+		if (FMath::Abs(Yaw) > FlickThreshold && Now - LastFlickSwitchTime > 0.45)
+		{
+			LastFlickSwitchTime = Now;
+			LockOnComponent->SwitchTarget(Yaw);
+		}
 		return;
 	}
 
