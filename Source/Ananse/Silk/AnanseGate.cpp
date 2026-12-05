@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseGate.h"
+#include "AnanseArt.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
@@ -28,7 +29,7 @@ void AAnanseGate::BeginPlay()
 {
 	Super::BeginPlay();
 	ClosedLocation = GetActorLocation();
-	if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Mesh))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 0.06f, 0.04f)); // gates are red
 	}

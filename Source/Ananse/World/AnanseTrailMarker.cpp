@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseTrailMarker.h"
+#include "AnanseArt.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -30,7 +31,7 @@ void AAnanseTrailMarker::BeginPlay()
 	Base = GetActorLocation();
 	Phase = FMath::FRandRange(0.f, 6.28f);
 	Light->SetLightColor(Color);
-	if (UMaterialInstanceDynamic* MID = Orb->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Orb))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
 	}

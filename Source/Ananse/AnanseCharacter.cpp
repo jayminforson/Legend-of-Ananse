@@ -409,7 +409,7 @@ void AAnanseCharacter::BeginPlay()
 	UMaterialInstanceDynamic* StaffMID = nullptr;
 	if (HeldStaffMesh->GetStaticMesh() && HeldStaffMesh->GetStaticMesh()->GetName().Contains(TEXT("Cylinder")))
 	{
-		StaffMID = HeldStaffMesh->CreateAndSetMaterialInstanceDynamic(0);
+		StaffMID = AnanseArt::FlatMID(HeldStaffMesh);
 	}
 	if (StaffMID)
 	{

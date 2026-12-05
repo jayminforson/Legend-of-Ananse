@@ -58,7 +58,7 @@ void AAnanseStoryFigure::BeginPlay()
 	{
 		Placeholder->SetRelativeScale3D(FVector(0.5f, 0.5f, 1.6f * Scale));
 		Placeholder->SetRelativeLocation(FVector(0.f, 0.f, 80.f * Scale));
-		if (UMaterialInstanceDynamic* MID = Placeholder->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Placeholder))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), PostColor);
 		}

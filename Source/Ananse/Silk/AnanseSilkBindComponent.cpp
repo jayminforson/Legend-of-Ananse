@@ -97,10 +97,10 @@ EAnanseBindKind UAnanseSilkBindComponent::Bind()
 	}
 
 	const FVector From = Source->GetActorLocation();
-	auto Nearest = [&](auto Filter) -> AActor*
+	auto Nearest = [&](auto Filter, float Range = -1.f) -> AActor*
 	{
 		AActor* Best = nullptr;
-		float BestDist = PartnerRange;
+		float BestDist = Range > 0.f ? Range : PartnerRange;
 		for (TActorIterator<AActor> It(World); It; ++It)
 		{
 			AActor* Actor = *It;
@@ -163,7 +163,8 @@ EAnanseBindKind UAnanseSilkBindComponent::Bind()
 	}
 	else if (IAnanseBindTarget* Target = Cast<IAnanseBindTarget>(Source))
 	{
-		if ((B = Nearest([](const AActor* A) { return Cast<AAnanseSilkAnchor>(A) != nullptr; })) != nullptr && Target->OnSilkBound(B, GetOwner()))
+		// Objects (a raised trunk) reach a long way: their far end, not their pivot, meets the anchor
+		if ((B = Nearest([](const AActor* A) { return Cast<AAnanseSilkAnchor>(A) != nullptr; }, PartnerRange * 2.f)) != nullptr && Target->OnSilkBound(B, GetOwner()))
 		{
 			Kind = EAnanseBindKind::ObjectToAnchor;
 		}

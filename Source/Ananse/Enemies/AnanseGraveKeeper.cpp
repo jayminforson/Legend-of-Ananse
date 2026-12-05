@@ -58,7 +58,7 @@ void AAnanseGraveKeeper::BeginPlay()
 		ApplyStats();
 		return;
 	}
-	if (UMaterialInstanceDynamic* MID = LanternMesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(LanternMesh))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 1.f, 0.4f));
 	}

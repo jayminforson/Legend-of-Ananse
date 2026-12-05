@@ -2,6 +2,7 @@
 
 #include "AnanseRiverCurrent.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -27,15 +28,18 @@ void AAnanseRiverCurrent::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	TArray<AActor*> Inside;
 	Box->GetOverlappingActors(Inside, ACharacter::StaticClass());
-	const FVector Push = GetActorForwardVector() * Strength;
+	// Carry everything inside downstream at DriftSpeed. A force would be eaten by walking friction and
+	// braking; a swept offset can't be, and at more than walking speed nobody wades across.
+	const FVector Drift = GetActorForwardVector() * DriftSpeed * DeltaSeconds;
 	for (AActor* Actor : Inside)
 	{
-		if (UCharacterMovementComponent* Move = Cast<ACharacter>(Actor)->GetCharacterMovement())
+		const ACharacter* Character = Cast<ACharacter>(Actor);
+		const UCharacterMovementComponent* Move = Character->GetCharacterMovement();
+		// Only what is in the water: feet below the surface (not someone on the bridge above it)
+		const float FeetZ = Character->GetActorLocation().Z - Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		if (Move && Move->MovementMode != MOVE_None && FeetZ < GetActorLocation().Z + SurfaceOffset)
 		{
-			if (Move->MovementMode != MOVE_None)
-			{
-				Move->AddForce(Push * Move->Mass);
-			}
+			Actor->AddActorWorldOffset(Drift, true);
 		}
 	}
 }

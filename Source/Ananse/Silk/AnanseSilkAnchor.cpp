@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseSilkAnchor.h"
+#include "AnanseArt.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -36,7 +37,7 @@ AAnanseSilkAnchor::AAnanseSilkAnchor()
 void AAnanseSilkAnchor::BeginPlay()
 {
 	Super::BeginPlay();
-	if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Mesh))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), bEnabled ? FLinearColor(1.f, 0.86f, 0.45f) : FLinearColor(0.5f, 0.45f, 0.35f)); // pale gold thread-wrap
 	}
