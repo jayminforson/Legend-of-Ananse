@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseCombat.h"
+#include "AnanseSettings.h"
 #include "AnanseCharacter.h"
 #include "AnanseGameplayEffects.h"
 #include "AnanseComposureTuning.h"
@@ -95,7 +96,7 @@ namespace AnanseCombat
 		}
 		else
 		{
-			AnanseEffects::ApplyHealthDamage(AttackerASC, TargetASC, Damage);
+			AnanseEffects::ApplyHealthDamage(AttackerASC, TargetASC, Ananse ? Damage * AnanseSettings::DamageTakenScale() : Damage);
 			Outcome = EAnanseAttackOutcome::Hit;
 			AnanseFeedback::PlaySfx(Target, AnanseFeedback::ESfx::Hurt);
 			if (Ananse)

@@ -68,7 +68,11 @@ void AAnanseGhostAIController::Tick(float DeltaSeconds)
 		|| Ghost->IsOpenToTwist() || Ghost->GetCharacterMovement()->IsFalling();
 	if (bStunned)
 	{
-		Ghost->CancelAttack();
+		// (a reeling boss may still lash out: it says so through CanAttack)
+		if (!Ghost->CanAttack() || Ghost->GetCharacterMovement()->IsFalling())
+		{
+			Ghost->CancelAttack();
+		}
 		Enter(EAnanseGhostState::Stunned);
 		return;
 	}

@@ -104,7 +104,7 @@ public:
 
 	/** Not defeated, held, pinned, staggered or broken */
 	UFUNCTION(BlueprintPure, Category="Attack")
-	bool CanAttack() const;
+	virtual bool CanAttack() const;
 
 	UFUNCTION(BlueprintPure, Category="Attack")
 	bool IsAttacking() const { return AttackPhase != EAnanseEnemyAttackPhase::Idle; }

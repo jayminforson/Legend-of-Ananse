@@ -44,6 +44,22 @@ Keyboard & mouse, and PlayStation (DualShock 4) controller. Other gamepads use t
 | Show / hide controls hint | H | Share |
 | Pause menu (resume, restart from checkpoint, VSync, quit) | Esc or P | Options |
 
+Every button can be remapped, for the pad and the keyboard: Settings > Controls (select a control with
+Cross, then press the new button or key). The table shows the defaults.
+
+## Menus and settings
+
+The game opens on the main menu: **Continue** (from the last shrine lit - the save is called Ananse
+Ntontan, the spider's web), **New Game**, **Settings** and **Quit**. In play, Options / Esc opens the
+pause menu: Resume, Restart from shrine, Settings, Main menu, Quit. Everything works with the pad alone
+(D-pad or left stick to move, Cross to select, D-pad left / right to change a setting, Circle to go back).
+
+Settings (saved between launches): difficulty (Story, Easy, Normal, Hard - easier settings take a wave
+off each gauntlet and soften blows, Hard adds an elite to the gauntlet), graphics quality (Low, Medium,
+Custom), resolution scale, camera sensitivity, invert Y, subtitles with speaker names, camera shake,
+colour-blind-safe danger markers, hold-to-repeat strikes, VSync, name labels, the control legend and
+remapping, and a Twi glossary.
+
 Every action gives feedback even with placeholder art: a staff swing, white hit flash and
 knockback, floating damage / Composure numbers (toggle with the console: `Ananse.ShowNumbers 0`),
 slip afterimages, "BROKEN" over broken enemies, camera shake on explosions, and simple synthesised

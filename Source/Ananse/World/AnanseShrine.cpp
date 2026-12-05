@@ -1,6 +1,8 @@
 // Legend of Ananse
 
 #include "AnanseShrine.h"
+#include "AnanseSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "AnanseArt.h"
 #include "AnanseCharacter.h"
 #include "AnanseGameMode.h"
@@ -108,6 +110,12 @@ void AAnanseShrine::Activate(AAnanseCharacter* Ananse)
 		return;
 	}
 	GameMode->SetCheckpoint(this, RespawnPoint->GetComponentTransform());
+	// Ananse Ntontan: the web remembers the last shrine lit
+	{
+		const AAnansePlayerController* SavePC = Ananse ? Cast<AAnansePlayerController>(Ananse->GetController()) : nullptr;
+		const FString Place = SavePC && !SavePC->GetAreaBanner().IsEmpty() ? SavePC->GetAreaBanner().ToString() : UGameplayStatics::GetCurrentLevelName(this);
+		AnanseSettings::SaveProgress(UGameplayStatics::GetCurrentLevelName(this), GetName(), Place);
+	}
 	if (FlameMaterial)
 	{
 		FlameMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.85f, 0.2f));

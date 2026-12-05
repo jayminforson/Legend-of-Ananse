@@ -47,7 +47,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tuning")
 	TObjectPtr<UAnanseComposureTuning> ComposureTuning;
 
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void StartPlay() override;
+
 private:
+
+	/** "Continue": the shrine (by name) to come back at, from the ?shrine= travel option */
+	FString ContinueShrine;
 
 	TWeakObjectPtr<AActor> ActiveCheckpoint;
 	FTransform CheckpointTransform;

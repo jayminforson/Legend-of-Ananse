@@ -11,14 +11,40 @@
 #include "HAL/IConsoleManager.h"
 #include "AnanseHUDWidget.h"
 #include "AnansePauseMenuWidget.h"
+#include "AnanseSettings.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "GameFramework/GameModeBase.h"
+#include "TimerManager.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
+bool AAnansePlayerController::bMainMenuShownThisRun = false;
+
 void AAnansePlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// The main menu: once at launch (not when a test drives the game: -ExecCmds, unless -menu),
+	// and whenever "Main menu" reloads the first map with ?menu=1
+	if (IsLocalPlayerController() && GetWorld()->IsGameWorld())
+	{
+		const TCHAR* Cmd = FCommandLine::Get();
+		const AGameModeBase* GM = GetWorld()->GetAuthGameMode();
+		const bool bAsked = GM && UGameplayStatics::HasOption(GM->OptionsString, TEXT("menu"));
+		const bool bLaunch = !bMainMenuShownThisRun && !FParse::Param(Cmd, TEXT("nomenu"))
+			&& (FParse::Param(Cmd, TEXT("menu")) || !FCString::Stristr(Cmd, TEXT("ExecCmds")));
+		if (bAsked || bLaunch)
+		{
+			bMainMenuShownThisRun = true;
+			const bool bFresh = !bAsked;
+			FTimerHandle H;
+			GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, bFresh]() { OpenMainMenu(bFresh); }), 0.05f, false);
+		}
+		bMainMenuShownThisRun = true;
+	}
 
 	// Ananse's HUD
 	if (IsLocalPlayerController())
@@ -120,8 +146,9 @@ void AAnansePlayerController::SetPauseMenuOpen(bool bOpen)
 		{
 			PauseMenu = CreateWidget<UAnansePauseMenuWidget>(this, UAnansePauseMenuWidget::StaticClass());
 		}
-		PauseMenu->Refresh();
+		PauseMenu->bMainMenu = false;
 		PauseMenu->AddToViewport(50);
+		PauseMenu->ShowPage(EAnanseMenuPage::Pause);
 		SetPause(true);
 		// UI only while paused: the d-pad / stick move between buttons, Cross presses, the menu handles Circle / Options / Esc
 		FInputModeUIOnly Mode;
@@ -138,6 +165,24 @@ void AAnansePlayerController::SetPauseMenuOpen(bool bOpen)
 		SetInputMode(FInputModeGameOnly());
 		SetShowMouseCursor(false);
 	}
+}
+
+UAnansePauseMenuWidget* AAnansePlayerController::GetMenu() const
+{
+	return IsPauseMenuOpen() ? PauseMenu.Get() : nullptr;
+}
+
+void AAnansePlayerController::OpenMainMenu(bool bFreshStart)
+{
+	if (IsPauseMenuOpen())
+	{
+		SetPauseMenuOpen(false);
+	}
+	SetPauseMenuOpen(true);
+	PauseMenu->bMainMenu = true;
+	PauseMenu->bFreshStart = bFreshStart;
+	PauseMenu->ShowPage(EAnanseMenuPage::Main);
+	UE_LOG(LogAnanse, Log, TEXT("MENU main menu open"));
 }
 
 void AAnansePlayerController::ShowTextCard(const FText& Title, const FText& Body, float Duration)
@@ -169,9 +214,26 @@ void AAnansePlayerController::ShowPrompt(const FText& Text, float Duration)
 	PromptTimeLeft = Duration > 0.f ? Duration : TNumericLimits<float>::Max();
 }
 
+void AAnansePlayerController::ShowSubtitle(const FText& Speaker, const FText& Line, float Duration)
+{
+	SubtitleSpeaker = Speaker;
+	SubtitleLine = Line;
+	SubtitleTimeLeft = Duration > 0.f ? Duration : 4.f;
+	UE_LOG(LogAnanse, Log, TEXT("SUBTITLE %s: %s"), *Speaker.ToString(), *Line.ToString());
+}
+
 void AAnansePlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (SubtitleTimeLeft > 0.f)
+	{
+		SubtitleTimeLeft -= DeltaSeconds;
+		if (SubtitleTimeLeft <= 0.f)
+		{
+			SubtitleLine = FText::GetEmpty();
+			SubtitleSpeaker = FText::GetEmpty();
+		}
+	}
 	if (CardTimeLeft > 0.f)
 	{
 		CardTimeLeft -= DeltaSeconds;

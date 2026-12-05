@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AnanseCharacter.h"
+#include "AnanseSettings.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
 #include "AnanseArt.h"
@@ -311,6 +312,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseStaffHandCommand(TEXT("Ananse.
 
 void AAnanseCharacter::AddCameraShake(float Strength)
 {
+	Strength *= AnanseSettings::CameraShakeScale();
 	if (Strength <= 0.f)
 	{
 		return;
@@ -351,6 +353,28 @@ void AAnanseCharacter::Tick(float DeltaSeconds)
 		if (Health > 0.f && Health < Max)
 		{
 			AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), FMath::Min(Max, Health + 6.f * DeltaSeconds));
+		}
+	}
+
+	// Hold-to-repeat setting: a held strike button keeps the combo going
+	if (AnanseSettings::Get().bHoldToRepeat && IsLocallyControlled())
+	{
+		if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			bool bHeld = false;
+			for (const FAnanseControl& Control : AnanseSettings::Controls())
+			{
+				if (Control.Id == TEXT("LightAttack"))
+				{
+					bHeld = PC->IsInputKeyDown(AnanseSettings::PadKey(Control)) || PC->IsInputKeyDown(AnanseSettings::KeyboardKey(Control)) || PC->IsInputKeyDown(EKeys::LeftMouseButton);
+				}
+			}
+			HoldRepeatTime = bHeld ? HoldRepeatTime + DeltaSeconds : 0.f;
+			if (HoldRepeatTime > 0.34f)
+			{
+				HoldRepeatTime = 0.0001f;
+				LightAttackPressed();
+			}
 		}
 	}
 
@@ -506,17 +530,8 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 				Map->MapKey(Action, Key);
 			}
 		};
-		Keys(LightAttackAction,       { EKeys::LeftMouseButton, EKeys::J, EKeys::Gamepad_FaceButton_Left });            // Square
-		Keys(ThrowStaffAction,        { EKeys::RightMouseButton, EKeys::K, EKeys::Gamepad_RightTrigger });              // R2
-		Keys(RecallStaffAction,       { EKeys::R, EKeys::Gamepad_RightShoulder });                                     // R1
-		Keys(SilkPullAction,          { EKeys::F, EKeys::Gamepad_LeftShoulder });                                      // L1
-		Keys(SlipAction,              { EKeys::LeftAlt, EKeys::LeftShift, EKeys::Gamepad_FaceButton_Right });          // Circle
-		Keys(TwistAction,             { EKeys::V, EKeys::Gamepad_FaceButton_Top });                                    // Triangle
-		Keys(LockOnAction,            { EKeys::MiddleMouseButton, EKeys::Tab, EKeys::Gamepad_RightThumbstick });        // R3
-		Keys(SilkBindAction,          { EKeys::G, EKeys::Gamepad_LeftTrigger });                                       // L2
-		Keys(SwitchTargetLeftAction,  { EKeys::Q, EKeys::Gamepad_DPad_Left });
-		Keys(SwitchTargetRightAction, { EKeys::E, EKeys::Gamepad_DPad_Right });
-		Keys(ToggleHintAction,        { EKeys::H, EKeys::Gamepad_Special_Left });                                      // Share
+		(void)Keys;
+		ApplyButtonBindings(bMakeJump);
 
 		UInputMappingContext* Context = LockOnMappingContext;
 		auto Negate = [Context](bool bX, bool bY)
@@ -534,11 +549,6 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 			return Mod;
 		};
 
-		if (bMakeJump)
-		{
-			Context->MapKey(JumpAction, EKeys::SpaceBar);
-			Context->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
-		}
 		if (bMakeMove)
 		{
 			// Move is (X = right, Y = forward)
@@ -557,6 +567,42 @@ void AAnanseCharacter::EnsureDefaultLockOnInput()
 		if (bMakeMouseLook)
 		{
 			Context->MapKey(MouseLookAction, EKeys::Mouse2D).Modifiers.Add(Negate(false, true));
+		}
+	}
+}
+
+void AAnanseCharacter::ApplyButtonBindings(bool bIncludeJump)
+{
+	if (!LockOnMappingContext)
+	{
+		return;
+	}
+	const TMap<FName, UInputAction*> Actions = {
+		{ TEXT("LightAttack"), LightAttackAction }, { TEXT("ThrowStaff"), ThrowStaffAction }, { TEXT("RecallStaff"), RecallStaffAction },
+		{ TEXT("SilkPull"), SilkPullAction }, { TEXT("SilkBind"), SilkBindAction }, { TEXT("Slip"), SlipAction }, { TEXT("Twist"), TwistAction },
+		{ TEXT("Jump"), JumpAction }, { TEXT("LockOn"), LockOnAction }, { TEXT("SwitchTargetLeft"), SwitchTargetLeftAction },
+		{ TEXT("SwitchTargetRight"), SwitchTargetRightAction }, { TEXT("ToggleHint"), ToggleHintAction } };
+	for (const FAnanseControl& Control : AnanseSettings::Controls())
+	{
+		UInputAction* Action = Actions.FindRef(Control.Id);
+		if (!Action || (Control.Id == TEXT("Jump") && !bIncludeJump && !bOwnJumpMapping))
+		{
+			continue;
+		}
+		if (Control.Id == TEXT("Jump")) { bOwnJumpMapping = true; }
+		LockOnMappingContext->UnmapAllKeysFromAction(Action);
+		LockOnMappingContext->MapKey(Action, AnanseSettings::PadKey(Control));
+		LockOnMappingContext->MapKey(Action, AnanseSettings::KeyboardKey(Control));
+		for (const FKey& Extra : Control.Extras)
+		{
+			LockOnMappingContext->MapKey(Action, Extra);
+		}
+	}
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			Subsystem->RequestRebuildControlMappings();
 		}
 	}
 }
@@ -774,9 +820,11 @@ void AAnanseCharacter::DoLook(float Yaw, float Pitch)
 
 	if (GetController() != nullptr)
 	{
-		// add yaw and pitch input to controller
-		AddControllerYawInput(Yaw);
-		AddControllerPitchInput(Pitch);
+		// add yaw and pitch input to controller (the player's camera speed and invert-Y setting)
+		const UAnanseSettingsSave& Settings = AnanseSettings::Get();
+		const float Speed = FMath::Clamp(Settings.CameraSensitivity, 0.25f, 2.f);
+		AddControllerYawInput(Yaw * Speed);
+		AddControllerPitchInput(Pitch * Speed * (Settings.bInvertY ? -1.f : 1.f));
 	}
 }
 

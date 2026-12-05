@@ -18,6 +18,8 @@
 #include "AnanseCharacter.h"
 #include "AnanseDevTools.h"
 #include "AnanseGameMode.h"
+#include "AnanseOwuoHerald.h"
+#include "AnanseGhostAIController.h"
 #include "AnanseGameplayEffects.h"
 #include "AnanseGameplayTags.h"
 #include "AnanseGate.h"
@@ -50,6 +52,7 @@ namespace AnansePrologueTest
 		TArray<TFunction<void()>> Steps;
 		TArray<float> Delays;
 		int32 Passed = 0, Failed = 0;
+		float Saved = 0.f;
 	};
 	static TSharedPtr<FState> G;
 
@@ -218,9 +221,38 @@ namespace AnansePrologueTest
 			Check(!UGameplayStatics::IsGamePaused(G->World.Get()), TEXT("resume unpauses"));
 		});
 
-		// --- E: herald card, the climb, the end card
-		Step(0.4f, []() { PlaceOn(Get<AActor>(TEXT("Story_Herald"))); });
-		Step(0.2f, []() { Check(Fired(TEXT("Story_Herald")) && PC()->GetCardTitle().ToString().Contains(TEXT("Ntikuma")), TEXT("herald card: Owuo's herald takes Ntikuma")); });
+		// --- E: the herald (a fight Ananse can't win), the climb, the end card
+		Step(0.4f, []() { PlaceOn(Get<AActor>(TEXT("Shrine_Herald"))); });
+		Step(0.3f, []() { Check(Mode()->GetActiveCheckpoint() == Get<AActor>(TEXT("Shrine_Herald")), TEXT("a shrine before the herald's arena")); PlaceOn(Get<AActor>(TEXT("Story_Herald"))); });
+		Step(0.3f, []()
+		{
+			Check(Fired(TEXT("Story_Herald")) && PC()->GetCardTitle().ToString().Contains(TEXT("herald")), FString::Printf(TEXT("herald card (\"%s\")"), *PC()->GetCardTitle().ToString()));
+			AAnanseOwuoHerald* H = Get<AAnanseOwuoHerald>(TEXT("OwuoHerald"));
+			Check(H && H->bIsBoss && !H->IsDefeated(), TEXT("Owuo's herald is here, a boss"));
+			if (AAnanseGhostAIController* AI = H ? Cast<AAnanseGhostAIController>(H->GetController()) : nullptr) { AI->SetAIPaused(false); }
+		});
+		Step(3.0f, []()
+		{
+			AAnanseOwuoHerald* H = Get<AAnanseOwuoHerald>(TEXT("OwuoHerald"));
+			Check(H->IsFightStarted(), TEXT("the herald fight starts when Ananse comes"));
+			G->Saved = H->GetAbilitySystemComponent()->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute());
+			AnanseEffects::ApplyHealthDamage(G->Player->GetAbilitySystemComponent(), H->GetAbilitySystemComponent(), 300.f);
+		});
+		Step(0.3f, []()
+		{
+			AAnanseOwuoHerald* H = Get<AAnanseOwuoHerald>(TEXT("OwuoHerald"));
+			const float Lost = G->Saved - H->GetAbilitySystemComponent()->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute());
+			Check(Lost > 0.f && Lost < 60.f && !H->IsDefeated(), FString::Printf(TEXT("blows land but barely mark him (a 300 blow took %.0f)"), Lost));
+			H->ForceEndForTest();
+		});
+		Step(6.0f, []() { Check(PC()->GetCardTitle().ToString().Contains(TEXT("takes Ntikuma")), FString::Printf(TEXT("scripted loss card (\"%s\")"), *PC()->GetCardTitle().ToString())); });
+		Step(0.3f, []()
+		{
+			AAnanseOwuoHerald* H = Get<AAnanseOwuoHerald>(TEXT("OwuoHerald"));
+			Check(H->HasTakenNtikuma() && H->IsDefeated(), TEXT("the herald rises away with Ntikuma"));
+			Check(Get<AActor>(TEXT("Ntikuma_Taken"))->IsHidden(), TEXT("Ntikuma is gone"));
+			Check(G->Player->InputEnabled(), TEXT("Ananse can move again"));
+		});
 		Step(0.3f, []() { Place(FVector(13050.f, 400.f, 100.f), Get<AActor>(TEXT("Climb_Anchor_0"))->GetActorLocation()); });
 		for (int32 i = 0; i < 4; ++i)
 		{

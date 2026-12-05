@@ -7,7 +7,8 @@ Builds /Game/Ananse/Maps/Lvl_Act1_Tano: the Act I slice in grey box (engine shap
   C  Far bank: a mixed fight, a shrine before the arena.
   D  The drowned palm grove: Onini the python and the fallen palm branch of the folk trick.
 
-Story text is placeholder, marked [TODO story].
+Story text is a draft for Jaymin to approve: Docs/story/act1_cards.md.
+  Mid-act elite: Odenkyem the crocodile (grey box) on the floodplain's river bank; his lunge previews Onini's.
 
 Run headless from the repo root (delete the old .umap first if rebuilding):
   "<UE_5.7>/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/Ananse.uproject" \\
@@ -150,7 +151,7 @@ for i, (x, y) in enumerate([(-300, -1500), (500, 1500), (1200, -1700), (2100, 16
     palm(x, y, "Palm_%d" % i)
 spawn(unreal.PlayerStart, (0, 0, 100), (0, 0, 0), "PlayerStart")
 story((80, 0, 150), (120, 1900, 300), CARD, "Act I - The Tano river",
-      "[TODO story] Nyame's price for the stories: Onini the python, who no one has ever caught.\nAnanse follows the Tano river to the drowned palm grove.", 7.0, "Story_Act1",
+      "Nyame named his price for the stories: Onini the python, the Mmoboro hornets, Osebo the leopard and Mmoatia. Ananse, laughing, added his own mother.\nFirst, Onini. Ananse follows the Tano river to the drowned palm grove.", 7.0, "Story_Act1",
       objective="Follow the glowing orbs east along the Tano", area="The Floodplain Reed Beds")
 story((700, 0, 150), (100, 1900, 300), PROMPT, "",
       "New silk: Silk Bind (G / L2) ties your target to what is near it - another enemy, a pot, a post.", 9.0, "Tutorial_Bind")
@@ -163,6 +164,11 @@ spawn(cls("AnanseRiverSpirit"), (1700, 450, 100), (0, 180, 0), "Spirit_1")
 for i, (x, y) in enumerate([(2800, -400), (2900, 300), (3100, -100), (3000, 700)]):
     spawn(cls("AnanseYoungSnake"), (x, y, 60), (0, 180, 0), "Snake_%d" % i)
 spawn(cls("AnanseExplosivePot"), (2900, 1000, 45), label="Floodplain_Pot")
+# Mid-act elite: Odenkyem the crocodile guards the way down to the river (his lunge previews Onini's)
+spawn(cls("AnanseOdenkyem"), (3450, -900, 70), (0, 180, 0), "Odenkyem")
+story((3250, 0, 150), (100, 1900, 300), PROMPT, "",
+      "Odenkyem the crocodile! Watch his long, low LUNGE - step aside or slip it (Circle / Option). Onini strikes the same way.", 8.0, "Tutorial_Odenkyem",
+      objective="Get past Odenkyem the crocodile to the river")
 # A fishing camp by the shrine: drying rack, baskets, pots and a calabash
 piece(VIL + "SM_VIL_DryingRack", (150, 1500, 0), 0, "Camp_DryingRack")
 piece(VIL + "SM_VIL_Basket", (420, 1350, 0), 0, "Camp_Basket_0")
@@ -218,7 +224,7 @@ branch = spawn(cls("AnansePalmBranch"), (8000, 950, 0), (0, 0, 0), "PalmBranch")
 branch.set_editor_property("length", 1200.0)
 spawn(cls("AnanseOnini"), (8900, -350, 120), (0, 180, 0), "Onini")
 story((7200, 0, 150), (120, 1600, 300), CARD, "The drowned palm grove",
-      "[TODO story] Onini rests in the flooded grove, longer than any snake. Ananse has a bet to make with him.", 6.0, "Story_Grove",
+      "Onini lies coiled in the flooded grove and boasts that nothing in the forest is longer than he is.\nAnanse has cut a palm branch - and has a question ready.", 6.0, "Story_Grove",
       objective="Break Onini's Composure, then Silk Bind him to the fallen palm branch", area="Onini's Lagoon")
 for name, (x0, x1, y0, y1) in [("Grove_WallN", (7000, 10200, 1700, 1750)), ("Grove_WallS", (7000, 10200, -1750, -1700)), ("Grove_WallE", (10200, 10250, -1700, 1700))]:
     shape(CUBE, ((x0 + x1) / 2, (y0 + y1) / 2, 200), (x1 - x0, y1 - y0, 400), MUD, name)

@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseStoryTrigger.h"
+#include "AnanseSettings.h"
 #include "AnanseCharacter.h"
 #include "AnansePlayerController.h"
 #include "Ananse.h"
@@ -85,6 +86,7 @@ void AAnanseStoryTrigger::Fire(AAnanseCharacter* Ananse)
 		GetWorldTimerManager().SetTimer(EndTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
 			UE_LOG(LogAnanse, Log, TEXT("Travelling to %s"), *NextLevel.ToString());
+			AnanseSettings::SaveProgress(NextLevel.ToString(), FString(), Title.ToString());
 			UGameplayStatics::OpenLevel(this, NextLevel);
 		}), Duration, false);
 		return;
