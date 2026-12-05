@@ -254,6 +254,18 @@ public:
 	/** Swing the held staff for combo step 0, 1 or 2 (visual only) */
 	void PlayStaffSwing(int32 ComboStep);
 
+	/**
+	 * Swaps the placeholder staff for the Blender staff (if present) and puts it in Body's right hand.
+	 * Attacks then play Manny's attack clips instead of the placeholder swing arc.
+	 */
+	void AttachStaffArt(class USkeletalMeshComponent* Body);
+
+	/** Re-applies the in-hand staff placement (dev tuning: Ananse.StaffHand) */
+	void ApplyStaffHandPlacement();
+
+	/** Staff held in the hand socket (art mesh) rather than on the placeholder pivot */
+	bool IsStaffInHandSocket() const { return bStaffInHandSocket; }
+
 	/** Shake the camera briefly (Strength in cm) */
 	UFUNCTION(BlueprintCallable, Category="Camera")
 	void AddCameraShake(float Strength);
@@ -307,7 +319,10 @@ private:
 	void HandleHealthChanged(const struct FOnAttributeChangeData& Data);
 
 	FVector SlipStartLocation = FVector::ZeroVector;
+	double LastFlickSwitchTime = -10.0;
+	double LastDamageTime = -100.0;
 	float SwingTime = -1.f;
+	bool bStaffInHandSocket = false;
 	int32 SwingStep = 0;
 	float ShakeTime = 0.f;
 	float ShakeStrength = 0.f;

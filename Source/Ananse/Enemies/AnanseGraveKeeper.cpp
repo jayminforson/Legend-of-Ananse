@@ -1,12 +1,19 @@
 // Legend of Ananse
 
 #include "AnanseGraveKeeper.h"
+#include "AnanseArt.h"
+#include "Engine/StaticMesh.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseGameplayTags.h"
 #include "Ananse.h"
 #include "AbilitySystemComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "TimerManager.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 AAnanseGraveKeeper::AAnanseGraveKeeper()
 {
@@ -16,15 +23,65 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	AttackStartRange = 260.f;
 	SightRange = 1800.f;
 	RecoverTime = 0.9f;
-	PaleColor = FLinearColor(0.42f, 0.45f, 0.55f);
+	PaleColor = FLinearColor(0.06f, 0.28f, 0.14f); // dark green
+	// A grave lantern held out in front
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> LanternSphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	LanternMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LanternMesh"));
+	LanternMesh->SetupAttachment(GetCapsuleComponent());
+	LanternMesh->SetStaticMesh(LanternSphere.Object);
+	LanternMesh->SetRelativeLocation(FVector(45.f, -35.f, 20.f));
+	LanternMesh->SetRelativeScale3D(FVector(0.22f));
+	LanternMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LanternLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("LanternLight"));
+	LanternLight->SetupAttachment(LanternMesh);
+	LanternLight->SetIntensity(8000.f);
+	LanternLight->SetAttenuationRadius(900.f);
+	LanternLight->SetLightColor(FLinearColor(0.5f, 1.f, 0.4f));
 	TelegraphColor = FLinearColor(0.45f, 0.05f, 0.6f);
 	LockOnHeightOffset = 70.f;
+	ArtMesh = FSoftObjectPath(AnanseArt::GraveKeeper);
+	ArtMeshScale = 1.214f;
+	ArtRimColor = FLinearColor(0.25f, 1.f, 0.4f); // grave-light green
+	KnockbackScale = 0.f; // too big to shove
+	bTwistDefeats = false; // a Twist hurts it badly instead
+	TwistDamage = 110.f;
 }
 
 void AAnanseGraveKeeper::BeginPlay()
 {
 	Super::BeginPlay();
+	if (bUsingArtMesh)
+	{
+		ApplyStats();
+		return;
+	}
+	if (UMaterialInstanceDynamic* MID = LanternMesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 1.f, 0.4f));
+	}
 	ApplyStats();
+}
+
+void AAnanseGraveKeeper::OnArtMeshApplied()
+{
+	// The grave lantern in the left hand (its green light comes with it), the burial hoe in the right
+	if (UStaticMesh* Lantern = AnanseArt::LoadProp(TEXT("SM_GraveKeeperLantern")))
+	{
+		LanternMesh->SetStaticMesh(Lantern);
+		LanternMesh->EmptyOverrideMaterials();
+		LanternMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_l"));
+		LanternMesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -30.f), FRotator::ZeroRotator);
+		LanternMesh->SetRelativeScale3D(FVector(1.f));
+		LanternLight->SetRelativeLocation(FVector(0.f, 0.f, 15.f));
+	}
+	AttachHandProp(TEXT("SM_GraveKeeperHoe"), TEXT("hand_r"), FVector(0.f, 0.f, -60.f), FRotator::ZeroRotator);
+}
+
+int32 AAnanseGraveKeeper::GetAttackClip() const
+{
+	// Called as the wind-up starts, before PerformAttack has counted this attack
+	const bool bThisIsSlam = SlamEvery > 0 && ((AttackCount + 1) % SlamEvery) == 0;
+	return bThisIsSlam ? 3 : 2;
 }
 
 void AAnanseGraveKeeper::ApplyStats()
@@ -54,7 +111,7 @@ bool AAnanseGraveKeeper::PerformAttack()
 		TelegraphTime = 1.0f;
 		AttackReach = 600.f;
 		AttackHalfAngle = 180.f;
-		AttackDamage = 35.f;
+		AttackDamage = 28.f;
 	}
 	else
 	{
@@ -62,7 +119,7 @@ bool AAnanseGraveKeeper::PerformAttack()
 		TelegraphTime = 0.6f;
 		AttackReach = 300.f;
 		AttackHalfAngle = 70.f;
-		AttackDamage = 15.f;
+		AttackDamage = 12.f;
 	}
 	if (!Super::PerformAttack())
 	{

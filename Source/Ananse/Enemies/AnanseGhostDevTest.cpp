@@ -238,7 +238,7 @@ namespace AnanseGhostTest
 			Check(Get<AAnanseExplosivePot>(TEXT("ExplosivePot_0"))->HasExploded(), TEXT("pot exploded when the ghost was thrown into it"));
 			const float Now = Attr(G, UAnanseAttributeSet::GetHealthAttribute());
 			Check(GState->SavedValue - Now > 1.f, FString::Printf(TEXT("blast hurt the ghost (Health %.0f -> %.0f)"), GState->SavedValue, Now));
-			Check(FMath::IsNearlyEqual(Attr(GState->Player.Get(), UAnanseAttributeSet::GetHealthAttribute()), GState->SavedHealth, 0.1f), TEXT("Ananse outside the blast is unhurt"));
+			Check(Attr(GState->Player.Get(), UAnanseAttributeSet::GetHealthAttribute()) >= GState->SavedHealth - 0.1f, TEXT("Ananse outside the blast is unhurt")); // >= : out-of-combat regen may heal
 		});
 
 		// E) Staff sets off the other pot; it respawns

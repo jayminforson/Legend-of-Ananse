@@ -32,6 +32,9 @@ class ANANSE_API AAnanseShrine : public AActor
 	UPROPERTY(VisibleAnywhere, Category="Components")
 	TObjectPtr<USceneComponent> RespawnPoint;
 
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<class UPointLightComponent> Glow;
+
 public:
 
 	AAnanseShrine();
@@ -44,6 +47,10 @@ public:
 	FText LitPrompt = NSLOCTEXT("Ananse", "ShrineLit", "Shrine lit - your spirit will return here");
 
 	void Activate(class AAnanseCharacter* Ananse);
+
+	/** Half size of the area that lights the shrine (make it span the path so nobody walks past) */
+	UFUNCTION(BlueprintCallable, Category="Shrine")
+	void SetTriggerExtent(const FVector& HalfExtent);
 
 protected:
 

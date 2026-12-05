@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseHungryGhost.h"
+#include "AnanseArt.h"
 #include "AnanseGhostAIController.h"
 #include "AnanseGameplayTags.h"
 #include "Ananse.h"
@@ -63,7 +64,10 @@ AAnanseHungryGhost::AAnanseHungryGhost()
 	HitWindowTime = 0.2f;
 	AttackReach = 230.f;
 	AttackHalfAngle = 70.f;
-	AttackDamage = 12.f;
+	AttackDamage = 8.f;
+
+	ArtMesh = FSoftObjectPath(AnanseArt::HungryGhost);
+	ArtMeshScale = 1.034f;
 
 	AIControllerClass = AAnanseGhostAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
@@ -74,11 +78,29 @@ void AAnanseHungryGhost::BeginPlay()
 	Super::BeginPlay();
 	HomeLocation = GetActorLocation();
 
-	for (UStaticMeshComponent* Mesh : { BodyMesh.Get(), HeadMesh.Get(), WispMesh.Get(), ClawMesh.Get() })
+	bUsingArtMesh = ArtMesh.IsValid() && AnanseArt::ApplyCharacterMesh(this, *ArtMesh.ToString(), ArtMeshScale);
+	if (bUsingArtMesh)
 	{
-		if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+		// Real body: hide the shapes; state colours show as a rim light over the art
+		for (UStaticMeshComponent* Mesh : { BodyMesh.Get(), HeadMesh.Get(), WispMesh.Get(), ClawMesh.Get() })
 		{
-			Materials.Add(MID);
+			Mesh->SetVisibility(false);
+			Mesh->SetHiddenInGame(true);
+		}
+		if (UMaterialInstanceDynamic* Rim = AnanseArt::AddRimOverlay(this, ArtRimColor))
+		{
+			Materials.Add(Rim);
+		}
+		OnArtMeshApplied();
+	}
+	else
+	{
+		for (UStaticMeshComponent* Mesh : { BodyMesh.Get(), HeadMesh.Get(), WispMesh.Get(), ClawMesh.Get() })
+		{
+			if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+			{
+				Materials.Add(MID);
+			}
 		}
 	}
 	OnComposureBrokenChanged.AddUniqueDynamic(this, &AAnanseHungryGhost::HandleBrokenChanged);
@@ -99,6 +121,12 @@ void AAnanseHungryGhost::SetGhostState(EAnanseGhostState NewState)
 
 void AAnanseHungryGhost::OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase)
 {
+	if (bUsingArtMesh && NewPhase == EAnanseEnemyAttackPhase::Telegraph)
+	{
+		// The wind-up and swing of the clip span the telegraph and the hit window
+		AnanseArt::PlayAttack(this, GetAttackClip(), TelegraphTime + HitWindowTime + 0.25f);
+		++SwingCount;
+	}
 	switch (NewPhase)
 	{
 	case EAnanseEnemyAttackPhase::Telegraph: ClawPivot->SetRelativeRotation(FRotator(65.f, -20.f, 0.f)); break;
@@ -127,10 +155,37 @@ void AAnanseHungryGhost::ResetEnemy()
 	RefreshColor();
 }
 
+void AAnanseHungryGhost::OnArtMeshApplied()
+{
+	// A hungry ghost still carries its begging bowl
+	AttachHandProp(TEXT("SM_GhostBowl"), TEXT("hand_l"), FVector(0.f, 8.f, 0.f), FRotator(0.f, 0.f, 90.f));
+}
+
+int32 AAnanseHungryGhost::GetAttackClip() const
+{
+	return SwingCount % 2;
+}
+
+UStaticMeshComponent* AAnanseHungryGhost::AttachHandProp(const TCHAR* PropName, FName Socket, const FVector& Offset, const FRotator& Rotation)
+{
+	UStaticMesh* Prop = AnanseArt::LoadProp(PropName);
+	if (!Prop || !GetMesh()->DoesSocketExist(Socket))
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("Prop_%s"), PropName));
+	Comp->SetStaticMesh(Prop);
+	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Comp->SetupAttachment(GetMesh(), Socket);
+	Comp->SetRelativeLocationAndRotation(Offset, Rotation);
+	Comp->RegisterComponent();
+	return Comp;
+}
+
 void AAnanseHungryGhost::RefreshColor()
 {
 	const UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-	FLinearColor Color = PaleColor;
+	FLinearColor Color = bUsingArtMesh ? ArtRimColor : PaleColor;
 	if (IsOpenToTwist())
 	{
 		Color = GhostBroken;

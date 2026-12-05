@@ -47,11 +47,19 @@ public:
 
 	virtual bool PerformAttack() override;
 
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> LanternMesh;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<class UPointLightComponent> LanternLight;
+
 protected:
 
 	virtual void BeginPlay() override;
 	virtual void OnPinnedChanged(bool bPinned) override;
 	virtual void ResetEnemy() override;
+	virtual void OnArtMeshApplied() override;
+	virtual int32 GetAttackClip() const override;
 
 private:
 

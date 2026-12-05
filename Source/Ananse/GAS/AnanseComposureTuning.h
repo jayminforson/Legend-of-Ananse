@@ -60,7 +60,7 @@ public:
 
 	/** Light staff combo: Composure per hit (1st, 2nd, 3rd) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Melee")
-	TArray<float> MeleeComposure = { 3.f, 3.f, 6.f };
+	TArray<float> MeleeComposure = { 5.f, 5.f, 10.f };
 
 	/** Light staff combo: Health damage per hit (1st, 2nd, 3rd) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Melee")
@@ -77,13 +77,13 @@ public:
 
 	/** A broken enemy pulls itself together (full Composure) after this long if not Twisted */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Recovery", meta=(Units="s"))
-	float BrokenRecoverTime = 5.f;
+	float BrokenRecoverTime = 6.f;
 
 	// --- Twist ---
 
 	/** Twist reaches a broken enemy this close to Ananse */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Twist", meta=(Units="cm"))
-	float TwistReach = 300.f;
+	float TwistReach = 450.f;
 
 	/** Other enemies and hazards this close to the broken enemy shape the Twist */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Twist", meta=(Units="cm"))

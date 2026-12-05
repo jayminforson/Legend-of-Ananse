@@ -1,6 +1,9 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AnanseCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "EngineUtils.h"
+#include "AnanseArt.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -28,6 +31,7 @@
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 #include "TimerManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
@@ -91,6 +95,10 @@ AAnanseCharacter::AAnanseCharacter()
 	HeldStaffMesh->SetRelativeScale3D(FVector(0.05f, 0.05f, 1.5f));
 	HeldStaffMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HeldStaffMesh->SetCastShadow(false);
+	if (UMaterialInterface* Flat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	{
+		HeldStaffMesh->SetMaterial(0, Flat); // tinted gold in BeginPlay
+	}
 	PrimaryActorTick.bCanEverTick = true;
 
 	SlipAbilityClass = UAnanseGA_Slip::StaticClass();
@@ -140,6 +148,10 @@ void AAnanseCharacter::GrantDefaultAbilities()
 
 void AAnanseCharacter::HandleHealthChanged(const FOnAttributeChangeData& Data)
 {
+	if (Data.NewValue < Data.OldValue)
+	{
+		LastDamageTime = GetWorld()->GetTimeSeconds();
+	}
 	if (Data.NewValue <= 0.f && Data.OldValue > 0.f)
 	{
 		if (AAnanseGameMode* GameMode = GetWorld()->GetAuthGameMode<AAnanseGameMode>())
@@ -183,6 +195,15 @@ void AAnanseCharacter::LightAttackPressed()
 
 void AAnanseCharacter::TwistPressed()
 {
+	if (!UAnanseGA_Twist::FindTwistTarget(this))
+	{
+		// Say why nothing happened
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 120.f), TEXT("NO BROKEN ENEMY IN REACH"), FLinearColor(0.8f, 0.8f, 0.8f), 0.9f);
+		if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetController()))
+		{
+			PC->ShowPrompt(NSLOCTEXT("Ananse", "TwistHow", "Twist needs a BROKEN enemy close by: drain its Composure with hits, staff throws and pulls until it shows BROKEN (gold), then Triangle / V."), 4.f);
+		}
+	}
 	UE_LOG(LogAnanse, Log, TEXT("INPUT Twist"));
 	TryTwist();
 }
@@ -212,9 +233,71 @@ void AAnanseCharacter::NotifySlipStarted()
 
 void AAnanseCharacter::PlayStaffSwing(int32 ComboStep)
 {
+	if (bStaffInHandSocket)
+	{
+		// The body swings the staff: Manny's attack clips, the third hit slower and heavier
+		AnanseArt::PlayAttack(this, FMath::Clamp(ComboStep, 0, 2), ComboStep == 2 ? 0.6f : 0.45f);
+		return;
+	}
 	SwingTime = 0.f;
 	SwingStep = ComboStep;
 }
+
+// In-hand staff placement relative to Manny's hand_r socket (tunable live with Ananse.StaffHand)
+static FVector GStaffHandOffset(0.f, 0.f, 0.f);
+static FRotator GStaffHandRotation(0.f, 0.f, 0.f);
+static float GStaffGrip = 55.f; // cm from the staff's foot to the hand
+
+void AAnanseCharacter::AttachStaffArt(USkeletalMeshComponent* Body)
+{
+	if (!Body || !Body->DoesSocketExist(TEXT("hand_r")))
+	{
+		return;
+	}
+	if (UStaticMesh* Staff = AnanseArt::LoadProp(TEXT("SM_AnanseStaff")))
+	{
+		HeldStaffMesh->SetStaticMesh(Staff);
+		HeldStaffMesh->EmptyOverrideMaterials();
+		HeldStaffMesh->SetRelativeScale3D(FVector(1.f));
+	}
+	StaffPivot->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_r"));
+	bStaffInHandSocket = true;
+	ApplyStaffHandPlacement();
+}
+
+void AAnanseCharacter::ApplyStaffHandPlacement()
+{
+	if (!bStaffInHandSocket)
+	{
+		return;
+	}
+	StaffPivot->SetRelativeLocationAndRotation(GStaffHandOffset, GStaffHandRotation);
+	// The art staff's pivot is its foot; the placeholder cylinder's is its middle
+	const bool bArtStaff = HeldStaffMesh->GetStaticMesh() && !HeldStaffMesh->GetStaticMesh()->GetName().Contains(TEXT("Cylinder"));
+	HeldStaffMesh->SetRelativeLocation(FVector(0.f, 0.f, bArtStaff ? -GStaffGrip : 45.f - GStaffGrip));
+}
+
+#if !UE_BUILD_SHIPPING
+static FAutoConsoleCommandWithWorldAndArgs GAnanseStaffHandCommand(TEXT("Ananse.StaffHand"),
+	TEXT("Ananse.StaffHand X Y Z Pitch Yaw Roll [Grip]: place the in-hand staff relative to hand_r (dev tuning)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (Args.Num() >= 6)
+		{
+			GStaffHandOffset = FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2]));
+			GStaffHandRotation = FRotator(FCString::Atof(*Args[3]), FCString::Atof(*Args[4]), FCString::Atof(*Args[5]));
+		}
+		if (Args.Num() >= 7)
+		{
+			GStaffGrip = FCString::Atof(*Args[6]);
+		}
+		for (TActorIterator<AAnanseCharacter> It(World); It; ++It)
+		{
+			It->ApplyStaffHandPlacement();
+		}
+		UE_LOG(LogAnanse, Display, TEXT("StaffHand: offset %s rotation %s grip %.0f"), *GStaffHandOffset.ToString(), *GStaffHandRotation.ToString(), GStaffGrip);
+	}));
+#endif
 
 void AAnanseCharacter::AddCameraShake(float Strength)
 {
@@ -233,7 +316,7 @@ void AAnanseCharacter::Tick(float DeltaSeconds)
 	// Held staff: hidden while thrown; swing arc on attacks
 	const bool bInHand = !StaffComponent || StaffComponent->HasStaffInHand();
 	HeldStaffMesh->SetVisibility(bInHand);
-	if (SwingTime >= 0.f)
+	if (SwingTime >= 0.f && !bStaffInHandSocket)
 	{
 		const float Duration = SwingStep == 2 ? 0.26f : 0.18f;
 		SwingTime += DeltaSeconds;
@@ -247,6 +330,17 @@ void AAnanseCharacter::Tick(float DeltaSeconds)
 		if (A >= 1.f)
 		{
 			SwingTime = -1.f;
+		}
+	}
+
+	// Out of combat for 5 s: Health slowly comes back (6 per second)
+	if (HasAuthority() && AbilitySystemComponent && GetWorld()->GetTimeSeconds() - LastDamageTime > 5.0)
+	{
+		const float Health = AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute());
+		const float Max = AbilitySystemComponent->GetNumericAttribute(UAnanseAttributeSet::GetMaxHealthAttribute());
+		if (Health > 0.f && Health < Max)
+		{
+			AbilitySystemComponent->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), FMath::Min(Max, Health + 6.f * DeltaSeconds));
 		}
 	}
 
@@ -298,6 +392,17 @@ void AAnanseCharacter::BeginPlay()
 	if (LockOnComponent)
 	{
 		LockOnComponent->OnTargetChanged.AddUniqueDynamic(this, &AAnanseCharacter::HandleLockOnTargetChanged);
+	}
+
+	// Gold placeholder staff (the art staff keeps its own wood and bands)
+	UMaterialInstanceDynamic* StaffMID = nullptr;
+	if (HeldStaffMesh->GetStaticMesh() && HeldStaffMesh->GetStaticMesh()->GetName().Contains(TEXT("Cylinder")))
+	{
+		StaffMID = HeldStaffMesh->CreateAndSetMaterialInstanceDynamic(0);
+	}
+	if (StaffMID)
+	{
+		StaffMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.75f, 0.15f));
 	}
 }
 
@@ -631,9 +736,17 @@ void AAnanseCharacter::DoMove(float Right, float Forward)
 
 void AAnanseCharacter::DoLook(float Yaw, float Pitch)
 {
-	// While locked on, the lock-on component steers the camera
+	// While locked on, the lock-on component steers the camera; a strong flick switches target
 	if (LockOnComponent && LockOnComponent->IsLockedOn())
 	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		const AAnansePlayerController* APC = Cast<AAnansePlayerController>(GetController());
+		const float FlickThreshold = (APC && APC->WasLastInputGamepad()) ? 0.75f : 12.f; // stick vs mouse
+		if (FMath::Abs(Yaw) > FlickThreshold && Now - LastFlickSwitchTime > 0.45)
+		{
+			LastFlickSwitchTime = Now;
+			LockOnComponent->SwitchTarget(Yaw);
+		}
 		return;
 	}
 

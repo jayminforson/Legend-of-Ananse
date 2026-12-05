@@ -41,6 +41,9 @@ public:
 	UFUNCTION(BlueprintPure, Category="Appearance")
 	bool IsUsingPlaceholderBody() const;
 
+	/** True when the Blender-made Ananse mesh is in use */
+	bool IsUsingArtMesh() const { return bUsingArtMesh; }
+
 protected:
 
 	virtual void PostInitializeComponents() override;
@@ -48,4 +51,6 @@ protected:
 private:
 
 	void ResolveAppearance();
+
+	bool bUsingArtMesh = false;
 };

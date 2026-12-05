@@ -7,6 +7,7 @@
 //   Ananse.PauseAI        toggle freezing the ghosts' AI
 
 #include "AnanseDevTools.h"
+#include "Containers/Ticker.h"
 #include "Ananse.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseCharacter.h"
@@ -97,6 +98,45 @@ static FAutoConsoleCommandWithWorld GAnansePauseAICommand(TEXT("Ananse.PauseAI")
 		for (TActorIterator<AAnanseGhostAIController> It(World); It; ++It) { bAnyRunning |= !It->IsAIPaused(); }
 		AAnanseGhostAIController::SetAllGhostsPaused(World, bAnyRunning);
 		UE_LOG(LogAnanse, Display, TEXT("Ghost AI %s"), bAnyRunning ? TEXT("paused") : TEXT("running"));
+	}));
+
+// Ananse.FpsProbe [Seconds] [quit]: samples frame times for Seconds (default 20) after a 5 s settle,
+// logs "FPSPROBE min/avg/p5" and optionally quits. Used to check the packaged build on Low.
+static FAutoConsoleCommandWithWorldAndArgs GAnanseFpsProbeCommand(TEXT("Ananse.FpsProbe"),
+	TEXT("Ananse.FpsProbe [Seconds] [quit]: log min/average/5th-percentile fps over Seconds after a 5 s settle."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const float Seconds = Args.Num() > 0 ? FCString::Atof(*Args[0]) : 20.f;
+		const bool bQuit = Args.Num() > 1 && Args[1].Equals(TEXT("quit"), ESearchCase::IgnoreCase);
+		TSharedRef<TArray<float>> Samples = MakeShared<TArray<float>>();
+		TSharedRef<double> Start = MakeShared<double>(FPlatformTime::Seconds() + 5.0);
+		TSharedRef<FTSTicker::FDelegateHandle> Handle = MakeShared<FTSTicker::FDelegateHandle>();
+		*Handle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Samples, Start, Seconds, bQuit, Handle](float Dt)
+		{
+			const double Now = FPlatformTime::Seconds();
+			if (Now < *Start)
+			{
+				return true;
+			}
+			Samples->Add(Dt);
+			if (Now < *Start + Seconds)
+			{
+				return true;
+			}
+			TArray<float> Sorted = *Samples;
+			Sorted.Sort();
+			double Sum = 0.0;
+			for (float S : Sorted) { Sum += S; }
+			const float Avg = Sorted.Num() / FMath::Max(Sum, 0.001);
+			const float Min = 1.f / FMath::Max(Sorted.Last(), 0.0001f);
+			const float P5 = 1.f / FMath::Max(Sorted[FMath::Clamp(int32(Sorted.Num() * 0.95f), 0, Sorted.Num() - 1)], 0.0001f);
+			UE_LOG(LogAnanse, Display, TEXT("FPSPROBE frames %d: avg %.1f fps, 5th percentile %.1f fps, worst frame %.1f fps"), Sorted.Num(), Avg, P5, Min);
+			if (bQuit)
+			{
+				FPlatformMisc::RequestExit(false);
+			}
+			return false;
+		}));
 	}));
 
 // Ananse.SmokeShot [Delay]: after Delay seconds (default 6) take a screenshot, then quit.
