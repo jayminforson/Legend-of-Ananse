@@ -70,14 +70,31 @@ def text(s):
     return unreal.Text(s)
 
 
-def story(loc, extent, style, title, body, duration, label):
+def story(loc, extent, style, title, body, duration, label, objective="", area=""):
+    """Story card / prompt; objective= replaces the objective line, area= shows a zone banner (empty body = objective only)"""
     t = spawn(cls("AnanseStoryTrigger"), loc, label=label)
+    if objective:
+        t.set_editor_property("objective", text(objective))
+    if area:
+        t.set_editor_property("area_name", text(area))
     t.set_extent(unreal.Vector(*extent))
     t.set_editor_property("style", style)
     t.set_editor_property("title", text(title))
     t.set_editor_property("body", text(body))
     t.set_editor_property("duration", duration)
     return t
+
+
+def trail(points, label):
+    """Glowing waypoint orbs along the way on"""
+    for i, (x, y) in enumerate(points):
+        spawn(cls("AnanseTrailMarker"), (x, y, 150), label="%s_%d" % (label, i))
+
+
+def shrine(x, y, label, extent):
+    s = spawn(cls("AnanseShrine"), (x, y, 0), label=label)
+    s.set_trigger_extent(unreal.Vector(*extent))   # spans the route: nobody walks past
+    return s
 
 
 CARD = unreal.AnanseStoryStyle.CARD
@@ -100,10 +117,14 @@ for i, (x, y) in enumerate([(-300, -1500), (500, 1500), (1200, -1700), (2100, 16
     palm(x, y, "Palm_%d" % i)
 spawn(unreal.PlayerStart, (0, 0, 100), (0, 0, 0), "PlayerStart")
 story((80, 0, 150), (120, 1900, 300), CARD, "Act I - The Tano river",
-      "[TODO story] Nyame's price for the stories: Onini the python, who no one has ever caught.\nAnanse follows the Tano river to the drowned palm grove.", 7.0, "Story_Act1")
+      "[TODO story] Nyame's price for the stories: Onini the python, who no one has ever caught.\nAnanse follows the Tano river to the drowned palm grove.", 7.0, "Story_Act1",
+      objective="Follow the glowing orbs east along the Tano", area="The Floodplain Reed Beds")
 story((700, 0, 150), (100, 1900, 300), PROMPT, "",
       "New silk: Silk Bind (G / L2) ties your target to what is near it - another enemy, a pot, a post.", 9.0, "Tutorial_Bind")
-spawn(cls("AnanseShrine"), (300, 900, 0), label="Shrine_Tano")
+shrine(300, 900, "Shrine_Tano", (180, 600, 300))
+trail([(500, 0), (1100, 0), (2000, 0), (3300, 0), (3800, 0)], "Trail_Floodplain")
+story((1300, 0, 150), (100, 1900, 300), PROMPT, "", "", 1.0, "Objective_Spirits",
+      objective="Defeat the mad river spirits and Onini's young snakes")
 spawn(cls("AnanseRiverSpirit"), (1600, -500, 100), (0, 180, 0), "Spirit_0")
 spawn(cls("AnanseRiverSpirit"), (1700, 450, 100), (0, 180, 0), "Spirit_1")
 for i, (x, y) in enumerate([(2800, -400), (2900, 300), (3100, -100), (3000, 700)]):
@@ -125,7 +146,8 @@ post = spawn(cls("AnanseSilkAnchor"), (5050, 0, 380), label="River_BindPost")
 post.set_editor_property("enabled", False)   # a bind post, not a zip anchor
 shape(CYL, (5050, 0, 190), (40, 40, 380), TRUNK, "River_PostPole")
 story((3650, 0, 150), (100, 1900, 300), PROMPT, "",
-      "The current is too strong to wade. Lock on to the raised palm trunk (Tab / R3) and Silk Bind it (G / L2) to the post across the water.", 10.0, "Tutorial_Bridge")
+      "The current is too strong to wade. Lock on to the raised palm trunk (Tab / R3) and Silk Bind it (G / L2) to the post across the water.", 10.0, "Tutorial_Bridge",
+      objective="Cross the river: Silk Bind (L2 / G) the raised palm trunk to the far post", area="The Tano River")
 
 # ---------------------------------------------------------------- C: far bank
 floor(4900, 7000, -2000, 2000, "FarBank_Floor")
@@ -134,7 +156,10 @@ for i, (x, y) in enumerate([(5300, -1600), (6000, 1500), (6600, -1200)]):
 spawn(cls("AnanseRiverSpirit"), (5900, 0, 100), (0, 180, 0), "Spirit_2")
 for i, (x, y) in enumerate([(5800, -600), (6000, 600), (6100, -300)]):
     spawn(cls("AnanseYoungSnake"), (x, y, 60), (0, 180, 0), "FarSnake_%d" % i)
-spawn(cls("AnanseShrine"), (6650, -700, 0), label="Shrine_Grove")
+shrine(6650, -700, "Shrine_Grove", (180, 1600, 300))
+story((5100, 0, 150), (100, 1900, 300), PROMPT, "", "", 1.0, "Objective_FarBank",
+      objective="Clear the brood on the far bank, then rest at the shrine", area="The Drowned Palm Grove")
+trail([(5200, 0), (5700, 0), (6300, 0), (6900, 0)], "Trail_FarBank")
 
 # ---------------------------------------------------------------- D: the drowned palm grove
 floor(7000, 10200, -1700, 1700, "Grove_Floor")
@@ -145,7 +170,8 @@ branch = spawn(cls("AnansePalmBranch"), (8000, 950, 0), (0, 0, 0), "PalmBranch")
 branch.set_editor_property("length", 1200.0)
 spawn(cls("AnanseOnini"), (8900, -350, 120), (0, 180, 0), "Onini")
 story((7200, 0, 150), (120, 1600, 300), CARD, "The drowned palm grove",
-      "[TODO story] Onini rests in the flooded grove, longer than any snake. Ananse has a bet to make with him.", 6.0, "Story_Grove")
+      "[TODO story] Onini rests in the flooded grove, longer than any snake. Ananse has a bet to make with him.", 6.0, "Story_Grove",
+      objective="Break Onini's Composure, then Silk Bind him to the fallen palm branch", area="Onini's Lagoon")
 for name, (x0, x1, y0, y1) in [("Grove_WallN", (7000, 10200, 1700, 1750)), ("Grove_WallS", (7000, 10200, -1750, -1700)), ("Grove_WallE", (10200, 10250, -1700, 1700))]:
     shape(CUBE, ((x0 + x1) / 2, (y0 + y1) / 2, 200), (x1 - x0, y1 - y0, 400), MUD, name)
 
