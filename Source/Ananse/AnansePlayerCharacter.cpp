@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnansePlayerCharacter.h"
+#include "AnanseArt.h"
 #include "Ananse.h"
 #include "Animation/AnimInstance.h"
 #include "Components/CapsuleComponent.h"
@@ -50,6 +51,16 @@ void AAnansePlayerCharacter::ResolveAppearance()
 	USkeletalMeshComponent* MeshComp = GetMesh();
 	if (!MeshComp)
 	{
+		return;
+	}
+
+	// Blender-made Ananse (Content/Ananse/Art), 1.68 m; falls back to the template mannequin, then the post
+	bUsingArtMesh = AnanseArt::ApplyCharacterMesh(this, AnanseArt::Ananse, 0.943f);
+	if (bUsingArtMesh)
+	{
+		PlaceholderBody->SetHiddenInGame(true);
+		PlaceholderBody->SetVisibility(false);
+		AttachStaffArt(MeshComp);
 		return;
 	}
 

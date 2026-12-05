@@ -58,6 +58,8 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void OnPinnedChanged(bool bPinned) override;
 	virtual void ResetEnemy() override;
+	virtual void OnArtMeshApplied() override;
+	virtual int32 GetAttackClip() const override;
 
 private:
 
