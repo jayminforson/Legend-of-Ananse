@@ -148,6 +148,7 @@ void AAnansePlayerController::SetPauseMenuOpen(bool bOpen)
 		}
 		PauseMenu->bMainMenu = false;
 		PauseMenu->AddToViewport(50);
+		if (HUDWidget) { HUDWidget->SetVisibility(ESlateVisibility::Collapsed); } // the menus stand alone
 		PauseMenu->ShowPage(EAnanseMenuPage::Pause);
 		SetPause(true);
 		// UI only while paused: the d-pad / stick move between buttons, Cross presses, the menu handles Circle / Options / Esc
@@ -161,6 +162,7 @@ void AAnansePlayerController::SetPauseMenuOpen(bool bOpen)
 	else
 	{
 		PauseMenu->RemoveFromParent();
+		if (HUDWidget) { HUDWidget->SetVisibility(ESlateVisibility::HitTestInvisible); }
 		SetPause(false);
 		SetInputMode(FInputModeGameOnly());
 		SetShowMouseCursor(false);
