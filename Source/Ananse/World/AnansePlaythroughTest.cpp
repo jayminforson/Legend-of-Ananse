@@ -39,6 +39,7 @@
 #include "AnanseTrainingDummy.h"
 #include "AnanseHungryGhost.h"
 #include "AnanseOwuoHerald.h"
+#include "AnanseHUDWidget.h"
 #include "Engine/Engine.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Containers/Ticker.h"
@@ -349,6 +350,10 @@ namespace AnansePlaythrough
 
 		if (!G->Steps.IsValidIndex(G->Index))
 		{
+			// Twist, made readable: the prompt showed, and each outcome happened at least once
+			Report(UAnanseHUDWidget::GLastTwistPromptTime > 0.0, TEXT("the HUD showed a TWIST prompt over a broken enemy"));
+			const int32 Fl = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Fling), Hz = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Hazard), Sh = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Shield);
+			Report(Fl > 0 && Hz > 0 && Sh > 0, FString::Printf(TEXT("all three Twist outcomes happened: %d FLUNG, %d into a hazard, %d SHIELD"), Fl, Hz, Sh));
 			G->bDone = true;
 			FWorldDelegates::OnWorldPreActorTick.Remove(G->PreTick);
 			G->bMove = false;

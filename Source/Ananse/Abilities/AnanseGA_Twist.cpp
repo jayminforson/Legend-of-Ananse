@@ -8,11 +8,20 @@
 #include "AnanseGameplayTags.h"
 #include "AnanseLockOnComponent.h"
 #include "AnanseTwistHazard.h"
+#include "AnanseExplosivePot.h"
+#include "AnanseSilkWhip.h"
 #include "Ananse.h"
 #include "AnanseFeedback.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+
+static int32 GTwistCounts[4] = { 0, 0, 0, 0 };
+
+int32 UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome Outcome)
+{
+	return GTwistCounts[FMath::Clamp((int32)Outcome, 0, 3)];
+}
 
 UAnanseGA_Twist::UAnanseGA_Twist()
 {
@@ -136,22 +145,30 @@ void UAnanseGA_Twist::ActivateAbility(const FGameplayAbilitySpecHandle Handle, c
 	}
 
 	EAnanseTwistOutcome Outcome;
+	const TCHAR* Shout = TEXT("TWIST!");
 	if (Other)
 	{
 		Outcome = EAnanseTwistOutcome::Fling;
 		Broken->TwistFlingInto(Other, Ananse);
+		Shout = TEXT("FLUNG!");
+		AAnanseSilkWhip::Spawn(World, Ananse, Broken, 0.7f);  // the silk whips it across
 	}
 	else if (Hazard)
 	{
 		Outcome = EAnanseTwistOutcome::Hazard;
 		Broken->TwistThrowTowards(Hazard->GetTwistThrowPoint(From), Ananse);
+		Shout = Cast<AAnanseExplosivePot>(Cast<UObject>(Hazard)) ? TEXT("INTO THE FIRE!") : TEXT("OVER THE EDGE!");
+		AAnanseSilkWhip::Spawn(World, Ananse, Broken, 0.9f);
 	}
 	else
 	{
 		// (c) nothing to use: keep it as a shield
 		Outcome = EAnanseTwistOutcome::Shield;
 		Broken->TwistHoldAsShield(Ananse, Tuning.TwistShieldTime);
+		Shout = TEXT("SHIELD!");
+		AAnanseSilkWhip::Spawn(World, Ananse, Broken, Tuning.TwistShieldTime);  // tied to Ananse while it lasts
 	}
+	GTwistCounts[(int32)Outcome]++;
 
 	if (UAnanseLockOnComponent* LockOn = Ananse->GetLockOnComponent())
 	{
@@ -163,7 +180,7 @@ void UAnanseGA_Twist::ActivateAbility(const FGameplayAbilitySpecHandle Handle, c
 
 	AnanseEffects::ApplyWakeGain(ActorInfo->AbilitySystemComponent.Get(), Tuning.TwistWakeGain);
 	AnanseFeedback::PlaySfx(Ananse, AnanseFeedback::ESfx::Twist);
-	AnanseFeedback::AddNumber(Ananse->GetWorld(), From + FVector(0.f, 0.f, 200.f), TEXT("TWIST!"), FLinearColor(1.f, 0.82f, 0.3f), 1.5f);
+	AnanseFeedback::AddNumber(Ananse->GetWorld(), From + FVector(0.f, 0.f, 200.f), Shout, FLinearColor(1.f, 0.82f, 0.3f), 1.8f);
 	Ananse->LastTwistOutcome = static_cast<uint8>(Outcome);
 
 	UE_LOG(LogAnanse, Log, TEXT("Twist on %s: %s"), *Broken->GetName(), *UEnum::GetValueAsString(Outcome));

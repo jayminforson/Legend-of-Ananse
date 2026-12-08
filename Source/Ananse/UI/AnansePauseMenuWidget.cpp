@@ -140,9 +140,7 @@ void UAnansePauseMenuWidget::AddFooter()
 		}
 		UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		T->SetText(Text);
-		FSlateFontInfo Font = T->GetFont();
-		Font.Size = 13;
-		T->SetFont(Font);
+		T->SetFont(AnanseUIArt::BodyFont(16));
 		T->SetColorAndOpacity(FSlateColor(Soft));
 		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(T)) { S->SetVerticalAlignment(VAlign_Center); }
 	};
@@ -240,9 +238,8 @@ void UAnansePauseMenuWidget::AddHeading(const FText& Text, int32 Size, const FLi
 {
 	UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	T->SetText(Text);
-	FSlateFontInfo Font = T->GetFont();
-	Font.Size = Size;
-	T->SetFont(Font);
+	// Big headings in Cinzel, the small print in Alegreya Sans
+	T->SetFont(Size >= 24 ? AnanseUIArt::TitleFont(Size) : AnanseUIArt::BodyFont(Size + 2, false));
 	T->SetColorAndOpacity(FSlateColor(Color));
 	T->SetAutoWrapText(true);
 	T->SetShadowOffset(FVector2D(1.5f, 2.f));
@@ -265,9 +262,7 @@ void UAnansePauseMenuWidget::AddRow(TFunction<FText()> Label, TFunction<void(int
 
 	UAnanseMenuButton* Button = WidgetTree->ConstructWidget<UAnanseMenuButton>(UAnanseMenuButton::StaticClass());
 	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	FSlateFontInfo Font = Text->GetFont();
-	Font.Size = Page == EAnanseMenuPage::Main || Page == EAnanseMenuPage::Pause ? 22 : 15;
-	Text->SetFont(Font);
+	Text->SetFont(AnanseUIArt::BodyFont(Page == EAnanseMenuPage::Main || Page == EAnanseMenuPage::Pause ? 26 : 18));
 	Text->SetColorAndOpacity(FSlateColor(AnanseUIArt::Cream));
 	Text->SetShadowOffset(FVector2D(1.f, 1.5f));
 	Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));

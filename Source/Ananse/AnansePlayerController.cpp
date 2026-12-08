@@ -12,6 +12,8 @@
 #include "AnanseHUDWidget.h"
 #include "AnansePauseMenuWidget.h"
 #include "AnanseSettings.h"
+#include "AnanseEnemyBase.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "GameFramework/GameModeBase.h"
@@ -227,6 +229,22 @@ void AAnansePlayerController::ShowSubtitle(const FText& Speaker, const FText& Li
 void AAnansePlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// The first time an enemy breaks near Ananse: what Twist is, once
+	if (!AnanseSettings::Get().bSeenTwistTip && CardTitle.IsEmpty() && GetPawn() && !IsPauseMenuOpen())
+	{
+		for (TActorIterator<AAnanseEnemyBase> It(GetWorld()); It; ++It)
+		{
+			if (It->bTwistable && It->IsOpenToTwist() && !It->IsDefeated() && FVector::Dist(It->GetActorLocation(), GetPawn()->GetActorLocation()) < 1800.f)
+			{
+				AnanseSettings::Get().bSeenTwistTip = true;
+				AnanseSettings::Save();
+				ShowTextCard(NSLOCTEXT("Ananse", "TwistTipTitle", "Broken! Now Twist it (Triangle / V)"),
+					NSLOCTEXT("Ananse", "TwistTipBody", "Its Composure is broken: it sags and shows TWIST in gold. Get close and press Triangle / V.\nWhat the Twist does depends on what's near it: another enemy - you FLING it into them;\na pot or a drop - you throw it INTO THE HAZARD; nothing - you hold it as a SHIELD that takes the next blow."), 10.f);
+				UE_LOG(LogAnanse, Log, TEXT("Twist tutorial card shown"));
+				break;
+			}
+		}
+	}
 	if (SubtitleTimeLeft > 0.f)
 	{
 		SubtitleTimeLeft -= DeltaSeconds;

@@ -49,6 +49,8 @@ public:
 	UPROPERTY() bool bHoldToRepeat = false;
 	UPROPERTY() bool bVSync = true;
 	UPROPERTY() bool bNameLabels = true;
+	/** The one-time Twist tutorial card has been shown */
+	UPROPERTY() bool bSeenTwistTip = false;
 	/** Remapped buttons, by control id (missing = default) */
 	UPROPERTY() TMap<FName, FKey> PadKeys;
 	UPROPERTY() TMap<FName, FKey> KeyboardKeys;

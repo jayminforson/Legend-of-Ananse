@@ -482,6 +482,7 @@ void AAnanseEnemyBase::TwistThrowTowards(const FVector& Point, AActor* Instigato
 
 void AAnanseEnemyBase::TwistHoldAsShield(AAnanseCharacter* Holder, float Duration)
 {
+	ShieldDuration = FMath::Max(0.1f, Duration);
 	if (!Holder || bDefeated)
 	{
 		return;
@@ -561,4 +562,9 @@ void AAnanseEnemyBase::HandleComposureChanged(const FOnAttributeChangeData& Data
 
 	OnComposureBrokenChanged.Broadcast(this, bIsBroken);
 	BP_OnComposureBrokenChanged(bIsBroken);
+}
+
+float AAnanseEnemyBase::GetShieldTimeLeft() const
+{
+	return IsHeldAsShield() ? FMath::Max(0.f, GetWorldTimerManager().GetTimerRemaining(ShieldTimer)) : 0.f;
 }

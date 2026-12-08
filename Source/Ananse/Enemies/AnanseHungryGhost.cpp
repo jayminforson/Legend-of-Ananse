@@ -145,6 +145,12 @@ void AAnanseHungryGhost::OnPinnedChanged(bool bPinned)
 void AAnanseHungryGhost::HandleBrokenChanged(AAnanseEnemyBase* Enemy, bool bBroken)
 {
 	RefreshColor();
+	// Dazed: the broken body sags to one side (the HUD shows TWIST over it)
+	if (bTwistable && GetMesh())
+	{
+		if (bBroken && !bSagging) { GetMesh()->AddRelativeRotation(FRotator(0.f, 0.f, 14.f)); GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, -8.f)); bSagging = true; }
+		else if (!bBroken && bSagging) { GetMesh()->AddRelativeRotation(FRotator(0.f, 0.f, -14.f)); GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, 8.f)); bSagging = false; }
+	}
 }
 
 void AAnanseHungryGhost::ResetEnemy()

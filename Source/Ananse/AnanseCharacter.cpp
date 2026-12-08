@@ -209,10 +209,11 @@ void AAnanseCharacter::TwistPressed()
 				Hint = It->GetNotTwistableHint();
 			}
 		}
-		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 120.f), Hint.IsEmpty() ? TEXT("NO BROKEN ENEMY IN REACH") : TEXT("CAN'T TWIST THIS ONE"), FLinearColor(0.8f, 0.8f, 0.8f), 0.9f);
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 120.f), Hint.IsEmpty() ? TEXT("BREAK THEIR COMPOSURE FIRST") : TEXT("CAN'T TWIST THIS ONE"), FLinearColor(0.8f, 0.8f, 0.8f), 1.2f);
+		AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Denied);
 		if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetController()))
 		{
-			PC->ShowPrompt(Hint.IsEmpty() ? NSLOCTEXT("Ananse", "TwistHow", "Twist needs a BROKEN enemy close by: drain its Composure with hits, staff throws and pulls until it shows BROKEN (gold), then Triangle / V.") : Hint, 5.f);
+			PC->ShowPrompt(Hint.IsEmpty() ? NSLOCTEXT("Ananse", "TwistHow", "Break their Composure first: hits, staff pins, Silk Pulls and binds drain it. When an enemy sags and shows TWIST in gold, press Triangle / V close by.") : Hint, 5.f);
 		}
 	}
 	UE_LOG(LogAnanse, Log, TEXT("INPUT Twist"));
