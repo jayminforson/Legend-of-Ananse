@@ -637,7 +637,7 @@ namespace AnansePlaythrough
 		Shot(TEXT("06 The Funeral Ground gauntlet"));
 		{ FStep S; S.Kind = EKind::FightWaves; S.Name = TEXT("gauntlet: both waves"); S.Target = FVector(10600.f, 300.f, 0.f); S.Timeout = 240.f; G->Steps.Add(S); }
 		WaitFor(TEXT("gauntlet gate opens"), []() { return Get<AAnanseGate>(TEXT("Gauntlet_Gate"))->IsOpen(); });
-		Walk(TEXT("past the herald shrine"), FVector(12850.f, 400.f, 0.f));
+		Walk(TEXT("past the herald shrine"), FVector(12850.f, 400.f, 0.f), 150.f, 120.f); // the herald may start the fight on the way
 		WaitFor(TEXT("shrine lit before the herald"), []() { return G->World->GetAuthGameMode<AAnanseGameMode>()->GetActiveCheckpoint() == Get<AActor>(TEXT("Shrine_Herald")); }, 3.f);
 		Walk(TEXT("into the herald's arena"), FVector(13050.f, 400.f, 0.f));
 		Shot(TEXT("07 Owuo's herald"));
@@ -677,7 +677,7 @@ namespace AnansePlaythrough
 			Fight(TEXT("far bank: the brood"), FVector(5900.f, 0.f, 0.f), 1000.f, 150.f);
 			Walk(TEXT("to the grove shrine"), FVector(6650.f, -500.f, 0.f), 200.f);
 			WaitFor(TEXT("grove shrine lit (save, full Health)"), []() { return G->World->GetAuthGameMode<AAnanseGameMode>()->GetActiveCheckpoint() == Get<AActor>(TEXT("Shrine_Grove")); }, 3.f);
-			Walk(TEXT("into Onini's lagoon"), FVector(7600.f, -100.f, 0.f), 250.f);
+			Walk(TEXT("into Onini's lagoon"), FVector(7600.f, -100.f, 0.f), 600.f, 60.f);
 			Shot(TEXT("13 Onini's lagoon"));
 			{ FStep O; O.Kind = EKind::FightOnini; O.Name = TEXT("Onini: three phases, then Silk Bind him to the palm branch"); O.Timeout = 300.f; G->Steps.Add(O); }
 			WaitFor(TEXT("victory card"), []() { return Cast<AAnansePlayerController>(PC())->GetCardTitle().ToString().Contains(TEXT("Onini is bound")); }, 4.f);
