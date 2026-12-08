@@ -14,6 +14,10 @@ class ANANSE_API AAnanseRiverSpirit : public AAnanseHungryGhost
 
 public:
 	AAnanseRiverSpirit();
+
+protected:
+	/** No begging bowl: a river spirit, not a hungry ghost */
+	virtual void OnArtMeshApplied() override {}
 };
 
 /** Onini's brood (Act I): small, fast young snakes with a quick, weak lunge and little Health */
@@ -27,4 +31,5 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void OnArtMeshApplied() override {}
 };

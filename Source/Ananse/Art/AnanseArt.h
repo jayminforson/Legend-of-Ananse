@@ -23,6 +23,9 @@ namespace AnanseArt
 	extern const TCHAR* const OwuoHerald;
 	extern const TCHAR* const OwuoHunter;
 	extern const TCHAR* const Ntikuma;
+	extern const TCHAR* const Onini;
+	extern const TCHAR* const OniniBrood;
+	extern const TCHAR* const RiverSpirit;
 
 	/** Loads an asset only if its package exists (no load errors for missing art) */
 	UObject* LoadIfPresent(const TCHAR* ObjectPath);
