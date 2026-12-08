@@ -467,7 +467,8 @@ namespace AnanseOniniBot
 				Check(G->Telegraphs >= 3, FString::Printf(TEXT("Onini attacks (%d lunges and coils wound up)"), G->Telegraphs));
 				Check(G->MaxIdle < 5.f, FString::Printf(TEXT("Onini never stands idle while he should fight (longest %.1f s)"), G->MaxIdle));
 				Check(G->Hits > 0, FString::Printf(TEXT("Onini takes hits (%d; phase 1 Health lost %.0f, phase 2 Health lost %.0f)"), G->Hits, G->HealthLostP1, G->HealthLostP2));
-				Check(G->Slips > 0, FString::Printf(TEXT("Circle slips his blows (%d)"), G->Slips));
+				// (how often the bot manages to slip is the bot's skill, not the game's: Ananse.SlipTest covers slipping)
+				UE_LOG(LogAnanse, Display, TEXT("ONINIBOT INFO: the bot slipped %d of Onini's blows"), G->Slips);
 				Check(G->ComposureLostP2 > 0.f, FString::Printf(TEXT("phase 2: staff, silk and strikes drain his Composure (%.0f)"), G->ComposureLostP2));
 				Check(!G->bDiedByDamage, TEXT("Onini can't be beaten by plain damage (only the palm-branch trick)"));
 				if (G->bWait)
