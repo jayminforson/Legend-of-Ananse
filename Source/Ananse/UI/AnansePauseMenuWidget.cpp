@@ -5,6 +5,13 @@
 #include "AnanseGameMode.h"
 #include "AnansePlayerController.h"
 #include "AnanseSettings.h"
+#include "AnanseUIArt.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/SizeBox.h"
 #include "Ananse.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -22,8 +29,8 @@
 
 namespace
 {
-	const FLinearColor Gold(1.f, 0.82f, 0.3f);
-	const FLinearColor Soft(0.85f, 0.85f, 0.85f);
+	const FLinearColor Gold = AnanseUIArt::Gold;
+	const FLinearColor Soft(0.80f, 0.74f, 0.64f);
 	const TCHAR* const FirstMap = TEXT("Lvl_Prologue");
 
 	FText OnOff(bool b) { return b ? NSLOCTEXT("Ananse", "On", "On") : NSLOCTEXT("Ananse", "Off", "Off"); }
@@ -56,27 +63,160 @@ void UAnansePauseMenuWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 
-	UBorder* Root = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Root"));
-	Root->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.72f));
-	Root->SetHorizontalAlignment(HAlign_Center);
-	Root->SetVerticalAlignment(VAlign_Center);
-	Root->SetPadding(FMargin(40.f, 30.f));
+	// Backdrop (dusk haze over the live village, or the misty forest), the portrait, and the framed panel
+	UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("Root"));
 	WidgetTree->RootWidget = Root;
+	Backdrop = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Backdrop"));
+	if (UOverlaySlot* S = Root->AddChildToOverlay(Backdrop)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+	Portrait = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Portrait"));
+	if (const FSlateBrush* B = AnanseUIArt::Image(TEXT("T_UI_PortraitAnanse"))) { Portrait->SetBrush(*B); }
+	Portrait->SetDesiredSizeOverride(FVector2D(620.f, 505.f));
+	if (UOverlaySlot* S = Root->AddChildToOverlay(Portrait)) { S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 40.f, 0.f)); }
+
+	PanelSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PanelSize"));
+	PanelSize->SetWidthOverride(760.f);
+	PanelSize->SetMaxDesiredHeight(660.f);
+	if (UOverlaySlot* S = Root->AddChildToOverlay(PanelSize)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); }
+	PanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
+	if (const FSlateBrush* B = AnanseUIArt::Box(TEXT("T_UI_Panel"), 0.27f))
+	{
+		PanelBorder->SetBrush(*B);
+		PanelBorder->SetBrushColor(FLinearColor(1.f, 1.f, 1.f, 0.94f));
+	}
+	else
+	{
+		PanelBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.72f));
+	}
+	PanelBorder->SetPadding(FMargin(64.f, 44.f));
+	PanelSize->AddChild(PanelBorder);
 
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("Scroll"));
 	Scroll->SetScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll);
 	Scroll->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
-	Root->SetContent(Scroll);
+	Scroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
+	PanelBorder->SetContent(Scroll);
 	Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Box"));
 	Scroll->AddChild(Box);
 	SetIsFocusable(true);
 	Build();
 }
 
+void UAnansePauseMenuWidget::AddImage(const TCHAR* Texture, const FVector2D& Size)
+{
+	const FSlateBrush* B = AnanseUIArt::Image(Texture);
+	if (!B)
+	{
+		return;
+	}
+	UImage* Img = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	Img->SetBrush(*B);
+	Img->SetDesiredSizeOverride(Size);
+	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(Img))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetPadding(FMargin(0.f, 6.f));
+	}
+}
+
+void UAnansePauseMenuWidget::AddFooter()
+{
+	// PS4 prompts: Cross select, Circle back
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	auto Item = [this, Row](const TCHAR* Icon, const FText& Text)
+	{
+		if (const FSlateBrush* B = AnanseUIArt::Image(Icon))
+		{
+			UImage* Img = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+			Img->SetBrush(*B);
+			Img->SetDesiredSizeOverride(FVector2D(26.f));
+			if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Img)) { S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(14.f, 0.f, 6.f, 0.f)); }
+		}
+		UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		T->SetText(Text);
+		FSlateFontInfo Font = T->GetFont();
+		Font.Size = 13;
+		T->SetFont(Font);
+		T->SetColorAndOpacity(FSlateColor(Soft));
+		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(T)) { S->SetVerticalAlignment(VAlign_Center); }
+	};
+	Item(TEXT("T_UI_PadCross"), NSLOCTEXT("Ananse", "FooterSelect", "Select"));
+	if (Page != EAnanseMenuPage::Main)
+	{
+		Item(TEXT("T_UI_PadCircle"), NSLOCTEXT("Ananse", "FooterBack", "Back"));
+	}
+	if (Page == EAnanseMenuPage::Settings)
+	{
+		Item(TEXT("T_UI_PadOptions"), NSLOCTEXT("Ananse", "FooterChange", "D-pad left / right: change"));
+	}
+	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(Row))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
+	}
+}
+
+void UAnansePauseMenuWidget::StyleRows()
+{
+	// The focused row sits on the gold band, in gold; the rest in cream
+	const int32 Focus = GetFocusedRow();
+	if (Focus == StyledFocus)
+	{
+		return;
+	}
+	StyledFocus = Focus;
+	const FSlateBrush* Band = AnanseUIArt::Image(TEXT("T_UI_Highlight"));
+	for (int32 i = 0; i < Buttons.Num(); ++i)
+	{
+		UAnanseMenuButton* B = Buttons[i];
+		if (!B || !B->GetIsEnabled())
+		{
+			continue;
+		}
+		FButtonStyle Style = B->GetStyle();
+		FSlateBrush None;
+		None.DrawAs = ESlateBrushDrawType::NoDrawType;
+		Style.SetNormal(i == Focus && Band ? *Band : None);
+		Style.SetHovered(Band ? *Band : None);
+		Style.SetPressed(Band ? *Band : None);
+		Style.SetNormalPadding(FMargin(12.f, 4.f));
+		Style.SetPressedPadding(FMargin(12.f, 4.f));
+		B->SetStyle(Style);
+		if (B->Text)
+		{
+			B->Text->SetColorAndOpacity(FSlateColor(i == Focus ? Gold : AnanseUIArt::Cream));
+		}
+	}
+}
+
+void UAnansePauseMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	StyleRows();
+}
+
 void UAnansePauseMenuWidget::ShowPage(EAnanseMenuPage NewPage)
 {
 	Page = NewPage;
 	CaptureRow = INDEX_NONE;
+	StyledFocus = -2;
+	if (Backdrop)
+	{
+		// The start menu (and its pages) over the hazy dusk village; in play, the misty forest with Ananse
+		const bool bInPlay = !bMainMenu;
+		if (const FSlateBrush* B = AnanseUIArt::Image(bInPlay ? TEXT("T_UI_ForestMist") : TEXT("T_UI_DuskHaze")))
+		{
+			Backdrop->SetBrush(*B);
+			Backdrop->SetColorAndOpacity(bInPlay ? FLinearColor(1.f, 1.f, 1.f, 0.93f) : FLinearColor::White);
+		}
+		Portrait->SetVisibility(bInPlay && Page == EAnanseMenuPage::Pause ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (UOverlaySlot* S = Cast<UOverlaySlot>(PanelSize->Slot))
+		{
+			const bool bLeft = bInPlay && Page == EAnanseMenuPage::Pause;
+			S->SetHorizontalAlignment(bLeft ? HAlign_Left : HAlign_Center);
+			S->SetPadding(bLeft ? FMargin(110.f, 0.f, 0.f, 0.f) : FMargin(0.f));
+			PanelSize->SetWidthOverride(bLeft ? 560.f : 760.f);
+		}
+	}
 	if (Box)
 	{
 		Build();
@@ -84,7 +224,7 @@ void UAnansePauseMenuWidget::ShowPage(EAnanseMenuPage NewPage)
 	}
 }
 
-void UAnansePauseMenuWidget::AddHeading(const FText& Text, int32 Size, const FLinearColor& Color)
+void UAnansePauseMenuWidget::AddHeading(const FText& Text, int32 Size, const FLinearColor& Color, bool bCentre)
 {
 	UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	T->SetText(Text);
@@ -93,9 +233,12 @@ void UAnansePauseMenuWidget::AddHeading(const FText& Text, int32 Size, const FLi
 	T->SetFont(Font);
 	T->SetColorAndOpacity(FSlateColor(Color));
 	T->SetAutoWrapText(true);
+	T->SetShadowOffset(FVector2D(1.5f, 2.f));
+	T->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.7f));
+	T->SetJustification(bCentre ? ETextJustify::Center : ETextJustify::Left);
 	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(T))
 	{
-		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetHorizontalAlignment(bCentre ? HAlign_Center : HAlign_Left);
 		S->SetPadding(FMargin(0.f, 2.f, 0.f, 10.f));
 	}
 }
@@ -111,10 +254,22 @@ void UAnansePauseMenuWidget::AddRow(TFunction<FText()> Label, TFunction<void(int
 	UAnanseMenuButton* Button = WidgetTree->ConstructWidget<UAnanseMenuButton>(UAnanseMenuButton::StaticClass());
 	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	FSlateFontInfo Font = Text->GetFont();
-	Font.Size = 16;
+	Font.Size = Page == EAnanseMenuPage::Main || Page == EAnanseMenuPage::Pause ? 22 : 15;
 	Text->SetFont(Font);
-	Text->SetColorAndOpacity(FSlateColor(FLinearColor(0.08f, 0.06f, 0.04f)));
+	Text->SetColorAndOpacity(FSlateColor(AnanseUIArt::Cream));
+	Text->SetShadowOffset(FVector2D(1.f, 1.5f));
+	Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));
+	Text->SetJustification(Page == EAnanseMenuPage::Pause ? ETextJustify::Left : ETextJustify::Center);
 	Button->SetContent(Text);
+	{
+		FButtonStyle Style = Button->GetStyle();
+		FSlateBrush None;
+		None.DrawAs = ESlateBrushDrawType::NoDrawType;
+		Style.SetNormal(None);
+		Style.SetDisabled(None);
+		if (const FSlateBrush* Band = AnanseUIArt::Image(TEXT("T_UI_Highlight"))) { Style.SetHovered(*Band); Style.SetPressed(*Band); }
+		Button->SetStyle(Style);
+	}
 	Button->Text = Text;
 	Button->Row = Index;
 	Button->OnRowClicked = [this](int32 R)
@@ -127,10 +282,18 @@ void UAnansePauseMenuWidget::AddRow(TFunction<FText()> Label, TFunction<void(int
 	};
 	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(Button))
 	{
-		S->SetPadding(FMargin(0.f, 3.f));
+		S->SetPadding(FMargin(0.f, 2.f));
 		S->SetHorizontalAlignment(HAlign_Fill);
 	}
 	Buttons.Add(Button);
+}
+
+void UAnansePauseMenuWidget::AddDisabledRow(const FText& Label)
+{
+	AddRow([Label]() { return Label; }, [](int32) {});
+	UAnanseMenuButton* B = Buttons.Last();
+	B->SetIsEnabled(false);
+	if (B->Text) { B->Text->SetColorAndOpacity(FSlateColor(AnanseUIArt::Dim)); }
 }
 
 void UAnansePauseMenuWidget::Build()
@@ -140,44 +303,64 @@ void UAnansePauseMenuWidget::Build()
 	Buttons.Reset();
 	UAnanseSettingsSave& S = AnanseSettings::Get();
 	auto Changed = []() { AnanseSettings::Save(); AnanseSettings::ApplyGraphics(); };
-	const FText PadHelp = NSLOCTEXT("Ananse", "MenuHelp", "D-pad / stick: choose   Cross: select   D-pad left / right: change   Circle: back.  Mouse works too.");
 
 	switch (Page)
 	{
 	case EAnanseMenuPage::Main:
 	{
-		AddHeading(NSLOCTEXT("Ananse", "GameTitle", "Legend of Ananse"), 40, Gold);
-		AddHeading(NSLOCTEXT("Ananse", "GameSubtitle", "Kweku Ananse, the spider, and the price of all the stories"), 14, Soft);
-		if (const UAnanseProgressSave* Web = AnanseSettings::LoadProgress())
+		AddHeading(NSLOCTEXT("Ananse", "GameTitleTop", "THE LEGEND OF"), 26, Gold);
+		AddHeading(NSLOCTEXT("Ananse", "GameTitle", "ANANSE"), 64, Gold);
+		AddImage(TEXT("T_UI_TitleWeb"), FVector2D(110.f, 60.f));
+		const UAnanseProgressSave* Web = AnanseSettings::LoadProgress();
+		AddRow([]() { return NSLOCTEXT("Ananse", "NewJourney", "New Journey"); }, [this](int32) { NewGame(); });
+		if (Web)
 		{
-			const FText Where = FText::FromString(Web->PlaceName.IsEmpty() ? Web->MapName : Web->PlaceName);
-			AddHeading(FText::Format(NSLOCTEXT("Ananse", "NtontanSaved", "Ananse Ntontan - the spider's web holds your tale: {0}, {1}"), Where, FText::AsDateTime(Web->SavedAt)), 12, Gold);
 			AddRow([]() { return NSLOCTEXT("Ananse", "Continue", "Continue"); }, [this](int32) { Continue(); });
 		}
 		else
 		{
-			AddHeading(NSLOCTEXT("Ananse", "NtontanEmpty", "Ananse Ntontan - the web is empty: begin the tale"), 12, Soft);
+			AddDisabledRow(NSLOCTEXT("Ananse", "Continue", "Continue"));
 		}
-		AddRow([]() { return NSLOCTEXT("Ananse", "NewGame", "New Game"); }, [this](int32) { NewGame(); });
-		AddRow([]() { return NSLOCTEXT("Ananse", "Settings", "Settings"); }, [this](int32) { ShowPage(EAnanseMenuPage::Settings); });
+		AddRow([]() { return NSLOCTEXT("Ananse", "Options", "Options"); }, [this](int32) { ShowPage(EAnanseMenuPage::Settings); });
+		AddRow([]() { return NSLOCTEXT("Ananse", "Credits", "Credits"); }, [this](int32) { ShowPage(EAnanseMenuPage::Credits); });
 		AddRow([]() { return NSLOCTEXT("Ananse", "QuitGame", "Quit"); }, [this](int32) { Quit(); });
-		AddHeading(PadHelp, 11, Soft);
+		AddImage(TEXT("T_UI_Divider"), FVector2D(420.f, 40.f));
+		if (Web)
+		{
+			const FText Where = FText::FromString(Web->PlaceName.IsEmpty() ? Web->MapName : Web->PlaceName);
+			AddHeading(FText::Format(NSLOCTEXT("Ananse", "NtontanSaved", "Ananse Ntontan - the web holds your tale: {0}"), Where), 12, Soft);
+		}
+		AddFooter();
 		break;
 	}
 	case EAnanseMenuPage::Pause:
 	{
-		AddHeading(NSLOCTEXT("Ananse", "Paused", "Paused"), 32, Gold);
+		AddHeading(NSLOCTEXT("Ananse", "PauseTitle", "Paused"), 34, Gold, false);
+		AddImage(TEXT("T_UI_Divider"), FVector2D(300.f, 30.f));
+		// (Map, Skill Web, Inventory and Journal slot in here once the hub, skill web and charms exist)
 		AddRow([]() { return NSLOCTEXT("Ananse", "Resume", "Resume"); }, [this](int32) { Resume(); });
-		AddRow([]() { return NSLOCTEXT("Ananse", "RestartShrine", "Restart from shrine"); }, [this](int32) { RestartFromShrine(); });
 		AddRow([]() { return NSLOCTEXT("Ananse", "Settings", "Settings"); }, [this](int32) { ShowPage(EAnanseMenuPage::Settings); });
-		AddRow([]() { return NSLOCTEXT("Ananse", "MainMenu", "Main menu"); }, [this](int32) { ToMainMenu(); });
-		AddRow([]() { return NSLOCTEXT("Ananse", "Quit", "Quit to desktop"); }, [this](int32) { Quit(); });
-		AddHeading(PadHelp, 11, Soft);
+		AddRow([]() { return NSLOCTEXT("Ananse", "RestartShrine", "Restart from shrine"); }, [this](int32) { RestartFromShrine(); });
+		AddRow([]() { return NSLOCTEXT("Ananse", "QuitTitle", "Quit to title"); }, [this](int32) { ToMainMenu(); });
+		AddFooter();
+		break;
+	}
+	case EAnanseMenuPage::Credits:
+	{
+		AddHeading(NSLOCTEXT("Ananse", "CreditsTitle", "Credits"), 30, Gold);
+		AddImage(TEXT("T_UI_Divider"), FVector2D(360.f, 34.f));
+		AddHeading(NSLOCTEXT("Ananse", "CreditsBody",
+			"Legend of Ananse\nCreated by Jaymin\n\nAkan cultural advisers - credited here once the reviews are signed off\n\n"
+			"Built with Unreal Engine 5\nCode, grey box, UI art and story drafts: Jaymin with Claude\n\n"
+			"Told in the spirit of Anansesem, the spider stories of the Akan people"), 15, AnanseUIArt::Cream);
+		AddRow([]() { return NSLOCTEXT("Ananse", "Back", "Back"); }, [this](int32) { Back(); });
+		AddFooter();
 		break;
 	}
 	case EAnanseMenuPage::Settings:
 	{
 		AddHeading(NSLOCTEXT("Ananse", "SettingsTitle", "Settings"), 30, Gold);
+		AddImage(TEXT("T_UI_Divider"), FVector2D(360.f, 34.f));
 		AddRow([&S]() { return Fmt(TEXT("Difficulty: {0}"), AnanseSettings::DifficultyName(S.Difficulty)); },
 			[&S, Changed](int32 Dir) { Cycle(S.Difficulty, 4, Dir); Changed(); }, true);
 		AddRow([&S]()
@@ -220,12 +403,13 @@ void UAnansePauseMenuWidget::Build()
 		AddRow([]() { return NSLOCTEXT("Ananse", "ControlsPage", "Controls: PS4 button legend and remapping"); }, [this](int32) { ShowPage(EAnanseMenuPage::Controls); });
 		AddRow([]() { return NSLOCTEXT("Ananse", "GlossaryPage", "Twi glossary"); }, [this](int32) { ShowPage(EAnanseMenuPage::Glossary); });
 		AddRow([]() { return NSLOCTEXT("Ananse", "Back", "Back"); }, [this](int32) { Back(); });
-		AddHeading(PadHelp, 11, Soft);
+		AddFooter();
 		break;
 	}
 	case EAnanseMenuPage::Controls:
 	{
 		AddHeading(NSLOCTEXT("Ananse", "ControlsTitle", "Controls"), 30, Gold);
+		AddImage(TEXT("T_UI_Divider"), FVector2D(360.f, 34.f));
 		AddHeading(NSLOCTEXT("Ananse", "ControlsFixed", "Move: left stick / W A S D     Camera: right stick / mouse     Pause: Options / Esc"), 12, Soft);
 		for (const FAnanseControl& Control : AnanseSettings::Controls())
 		{
@@ -256,6 +440,7 @@ void UAnansePauseMenuWidget::Build()
 	case EAnanseMenuPage::Glossary:
 	{
 		AddHeading(NSLOCTEXT("Ananse", "GlossaryTitle", "Twi glossary"), 30, Gold);
+		AddImage(TEXT("T_UI_Divider"), FVector2D(360.f, 34.f));
 		AddHeading(NSLOCTEXT("Ananse", "GlossaryBody",
 			"Anansesem - spider stories: the tales of Kweku Ananse, told in the evening\n"
 			"Kweku Ananse - the spider, trickster and storyteller (Kweku: a boy born on Wednesday)\n"
@@ -271,8 +456,12 @@ void UAnansePauseMenuWidget::Build()
 			"Osebo - the leopard\n"
 			"Mmoboro - the hornets\n"
 			"Mmoatia - the little forest spirits\n"
-			"Tano - the river, and the god who lives in it"), 13, Soft);
+			"Tano - the river, and the god who lives in it\n"
+			"Sunsum - the spirit's strength (Ananse's Health bar)\n"
+			"Adwene - the mind (the teal orb: a calm mind, ready to Slip)\n"
+			"Honhom - the breath of spirit (the violet orb: Odomankoma's Wake)"), 13, AnanseUIArt::Cream, false);
 		AddRow([]() { return NSLOCTEXT("Ananse", "Back", "Back"); }, [this](int32) { Back(); });
+		AddFooter();
 		break;
 	}
 	}
@@ -403,6 +592,9 @@ void UAnansePauseMenuWidget::Back()
 	case EAnanseMenuPage::Controls:
 	case EAnanseMenuPage::Glossary:
 		ShowPage(EAnanseMenuPage::Settings);
+		break;
+	case EAnanseMenuPage::Credits:
+		ShowPage(EAnanseMenuPage::Main);
 		break;
 	case EAnanseMenuPage::Settings:
 		ShowPage(bMainMenu ? EAnanseMenuPage::Main : EAnanseMenuPage::Pause);

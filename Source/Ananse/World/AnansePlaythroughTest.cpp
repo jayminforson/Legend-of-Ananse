@@ -495,18 +495,18 @@ namespace AnansePlaythrough
 			switch (G->MenuStage)
 			{
 			case 0: // the main menu is up at launch
-				Report(Menu && Menu->GetPage() == EAnanseMenuPage::Main && Has(TEXT("New Game")) && Has(TEXT("Settings")) && Has(TEXT("Quit")) && UGameplayStatics::IsGamePaused(World),
+				Report(Menu && Menu->GetPage() == EAnanseMenuPage::Main && Has(TEXT("New Journey")) && Has(TEXT("Options")) && Has(TEXT("Continue")) && Has(TEXT("Quit")) && UGameplayStatics::IsGamePaused(World),
 					FString::Printf(TEXT("main menu at launch, game paused (%s)"), *FString::Join(Rows, TEXT(" | "))));
 				Report(Focus != INDEX_NONE, FString::Printf(TEXT("a menu row has pad focus (%s)"), *Focused));
 				G->MenuStage = 1;
 				break;
-			case 1: // D-pad down to Settings, Cross
-				if (Focused.Contains(TEXT("Settings"))) { SlatePress(EKeys::Gamepad_FaceButton_Bottom); G->MenuStage = 2; }
+			case 1: // D-pad down to Options, Cross (Continue, with no save, is skipped over)
+				if (Focused.Contains(TEXT("Options"))) { SlatePress(EKeys::Gamepad_FaceButton_Bottom); G->MenuStage = 2; }
 				else { SlatePress(EKeys::Gamepad_DPad_Down); }
 				break;
 			case 2: // Settings: D-pad right changes difficulty, left puts it back
 				Report(Menu && Menu->GetPage() == EAnanseMenuPage::Settings && Has(TEXT("Difficulty")) && Has(TEXT("Graphics quality")) && Has(TEXT("Invert camera Y")) && Has(TEXT("Subtitles")),
-					FString::Printf(TEXT("Cross opens Settings (%d rows)"), Rows.Num()));
+					FString::Printf(TEXT("Cross on Options opens Settings (%d rows)"), Rows.Num()));
 				G->MenuSeen = Focused;
 				SlatePress(EKeys::Gamepad_DPad_Right);
 				G->MenuStage = 3;
@@ -521,20 +521,20 @@ namespace AnansePlaythrough
 				SlatePress(EKeys::Gamepad_FaceButton_Right); // Circle: back
 				G->MenuStage = 5;
 				break;
-			case 5: // back on the main menu: find New Game
+			case 5: // back on the main menu: find New Journey
 				if (Menu && Menu->GetPage() == EAnanseMenuPage::Main)
 				{
-					if (Focused.Contains(TEXT("New Game"))) { SlatePress(EKeys::Gamepad_FaceButton_Bottom); G->MenuStage = 6; }
+					if (Focused.Contains(TEXT("New Journey"))) { SlatePress(EKeys::Gamepad_FaceButton_Bottom); G->MenuStage = 6; }
 					else { SlatePress(EKeys::Gamepad_DPad_Up); }
 				}
 				break;
 			case 6:
-				Report(!APC->IsPauseMenuOpen() && !UGameplayStatics::IsGamePaused(World), TEXT("New Game (Cross) starts the tale"));
+				Report(!APC->IsPauseMenuOpen() && !UGameplayStatics::IsGamePaused(World), TEXT("New Journey (Cross) starts the tale"));
 				Press(EKeys::Gamepad_Special_Right); // Options: pause
 				G->MenuStage = 7;
 				break;
 			case 7:
-				Report(APC->IsPauseMenuOpen() && Menu && Menu->GetPage() == EAnanseMenuPage::Pause && Has(TEXT("Restart from shrine")) && Has(TEXT("Settings")),
+				Report(APC->IsPauseMenuOpen() && Menu && Menu->GetPage() == EAnanseMenuPage::Pause && Has(TEXT("Restart from shrine")) && Has(TEXT("Settings")) && Has(TEXT("Quit to title")),
 					FString::Printf(TEXT("Options opens the pause menu (%s)"), *FString::Join(Rows, TEXT(" | "))));
 				SlatePress(EKeys::Gamepad_FaceButton_Right); // Circle: resume
 				G->MenuStage = 8;

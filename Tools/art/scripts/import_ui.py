@@ -18,12 +18,14 @@ for path in sorted(glob.glob(os.path.join(SRC, "T_UI_*.png"))):
     t.destination_path = DEST
     t.replace_existing = True
     t.automated = True
+    t.factory = unreal.TextureFactory()   # the classic importer (Interchange needs Slate, which -nullrhi has not)
     t.save = False
     tasks.append(t)
 unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
 
-for t in tasks:
-    for obj_path in t.imported_object_paths:
+for path in sorted(glob.glob(os.path.join(SRC, "T_UI_*.png"))):
+    obj_path = DEST + "/" + os.path.splitext(os.path.basename(path))[0]
+    if True:
         tex = unreal.load_asset(obj_path)
         if not isinstance(tex, unreal.Texture2D):
             continue
