@@ -143,7 +143,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class UBorder> PanelBorder;
 
+	UPROPERTY(Transient)
+	TObjectPtr<class USizeBox> PortraitBox;
+
 	int32 StyledFocus = -2;
+	int32 PendingFocus = 0;
 
 	/** Controls page: row being remapped, and whether it waits for a pad button (else a key) */
 	int32 CaptureRow = INDEX_NONE;

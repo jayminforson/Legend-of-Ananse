@@ -303,6 +303,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseUIShotsCommand(TEXT("Ananse.UI
 			case 5: Shot(TEXT("settings")); break;
 			case 6:
 				PC->SetPauseMenuOpen(false);
+				if (APawn* Pawn = PC->GetPawn()) { PC->SetControlRotation(FRotator(-12.f, Pawn->GetActorRotation().Yaw, 0.f)); }
 				if (AAnanseCharacter* A = Cast<AAnanseCharacter>(PC->GetPawn()))
 				{
 					UAbilitySystemComponent* ASC = A->GetAbilitySystemComponent();

@@ -12,6 +12,7 @@
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
+#include "Components/ButtonSlot.h"
 #include "Ananse.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -70,24 +71,27 @@ void UAnansePauseMenuWidget::NativeOnInitialized()
 	if (UOverlaySlot* S = Root->AddChildToOverlay(Backdrop)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
 	Portrait = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Portrait"));
 	if (const FSlateBrush* B = AnanseUIArt::Image(TEXT("T_UI_PortraitAnanse"))) { Portrait->SetBrush(*B); }
-	Portrait->SetDesiredSizeOverride(FVector2D(620.f, 505.f));
-	if (UOverlaySlot* S = Root->AddChildToOverlay(Portrait)) { S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 40.f, 0.f)); }
+	PortraitBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PortraitBox"));
+	PortraitBox->SetWidthOverride(640.f);
+	PortraitBox->SetHeightOverride(521.f);
+	PortraitBox->AddChild(Portrait);
+	if (UOverlaySlot* S = Root->AddChildToOverlay(PortraitBox)) { S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 40.f, 0.f)); }
 
 	PanelSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PanelSize"));
 	PanelSize->SetWidthOverride(760.f);
-	PanelSize->SetMaxDesiredHeight(660.f);
+	PanelSize->SetMaxDesiredHeight(780.f);
 	if (UOverlaySlot* S = Root->AddChildToOverlay(PanelSize)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); }
 	PanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
 	if (const FSlateBrush* B = AnanseUIArt::Box(TEXT("T_UI_Panel"), 0.27f))
 	{
 		PanelBorder->SetBrush(*B);
-		PanelBorder->SetBrushColor(FLinearColor(1.f, 1.f, 1.f, 0.94f));
+		PanelBorder->SetBrushColor(FLinearColor::White);
 	}
 	else
 	{
 		PanelBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.72f));
 	}
-	PanelBorder->SetPadding(FMargin(64.f, 44.f));
+	PanelBorder->SetPadding(FMargin(64.f, 36.f));
 	PanelSize->AddChild(PanelBorder);
 
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("Scroll"));
@@ -110,8 +114,11 @@ void UAnansePauseMenuWidget::AddImage(const TCHAR* Texture, const FVector2D& Siz
 	}
 	UImage* Img = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	Img->SetBrush(*B);
-	Img->SetDesiredSizeOverride(Size);
-	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(Img))
+	USizeBox* Sized = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	Sized->SetWidthOverride(Size.X);
+	Sized->SetHeightOverride(Size.Y);
+	Sized->AddChild(Img);
+	if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(Sized))
 	{
 		S->SetHorizontalAlignment(HAlign_Center);
 		S->SetPadding(FMargin(0.f, 6.f));
@@ -191,6 +198,11 @@ void UAnansePauseMenuWidget::StyleRows()
 void UAnansePauseMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (PendingFocus > 0 && --PendingFocus == 0 && GetFocusedRow() == INDEX_NONE && Buttons.Num() > 0 && Buttons[0])
+	{
+		if (APlayerController* PC = GetOwningPlayer()) { Buttons[0]->SetUserFocus(PC); }
+		Buttons[0]->SetKeyboardFocus();
+	}
 	StyleRows();
 }
 
@@ -206,9 +218,9 @@ void UAnansePauseMenuWidget::ShowPage(EAnanseMenuPage NewPage)
 		if (const FSlateBrush* B = AnanseUIArt::Image(bInPlay ? TEXT("T_UI_ForestMist") : TEXT("T_UI_DuskHaze")))
 		{
 			Backdrop->SetBrush(*B);
-			Backdrop->SetColorAndOpacity(bInPlay ? FLinearColor(1.f, 1.f, 1.f, 0.93f) : FLinearColor::White);
+			Backdrop->SetColorAndOpacity(FLinearColor::White);
 		}
-		Portrait->SetVisibility(bInPlay && Page == EAnanseMenuPage::Pause ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		PortraitBox->SetVisibility(bInPlay && Page == EAnanseMenuPage::Pause ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		if (UOverlaySlot* S = Cast<UOverlaySlot>(PanelSize->Slot))
 		{
 			const bool bLeft = bInPlay && Page == EAnanseMenuPage::Pause;
@@ -261,6 +273,11 @@ void UAnansePauseMenuWidget::AddRow(TFunction<FText()> Label, TFunction<void(int
 	Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 	Text->SetJustification(Page == EAnanseMenuPage::Pause ? ETextJustify::Left : ETextJustify::Center);
 	Button->SetContent(Text);
+	if (UButtonSlot* BS = Cast<UButtonSlot>(Button->GetContentSlot()))
+	{
+		BS->SetHorizontalAlignment(Page == EAnanseMenuPage::Pause ? HAlign_Left : HAlign_Center);
+		BS->SetPadding(FMargin(Page == EAnanseMenuPage::Pause ? 18.f : 0.f, 2.f));
+	}
 	{
 		FButtonStyle Style = Button->GetStyle();
 		FSlateBrush None;
@@ -513,6 +530,7 @@ int32 UAnansePauseMenuWidget::GetFocusedRow() const
 
 void UAnansePauseMenuWidget::FocusFirstButton(APlayerController* PC)
 {
+	PendingFocus = 2; // again on the next frames, once the new rows are in the window
 	if (Buttons.Num() > 0 && Buttons[0])
 	{
 		if (PC)
