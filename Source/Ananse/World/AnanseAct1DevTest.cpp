@@ -279,14 +279,15 @@ namespace AnanseAct1Test
 			G->Player->GetStaffComponent()->RecallStaff();
 			Check(BindOn(O) != EAnanseBindKind::None, TEXT("bind Onini"));
 		});
-		Step(7.0f, []() // the victory card stays 6 s before the end-of-slice card
+		Step(7.0f, []() // the victory card, then the cost of the trick, then "To be continued"
 		{
 			AAnanseOnini* O = Get<AAnanseOnini>(TEXT("Onini"));
 			Check(O->GetPhase() == EAnanseOniniPhase::Defeated && O->IsDefeated(), TEXT("Onini is bound to the palm branch - defeated"));
 			Check(PC()->GetCardTitle().ToString().Contains(TEXT("Onini is bound")), FString::Printf(TEXT("victory card (\"%s\")"), *PC()->GetCardTitle().ToString()));
 			Shot(TEXT("05 Onini is bound"));
 		});
-		Step(0.5f, []() { Check(PC()->GetCardTitle().ToString().Contains(TEXT("Act I")), FString::Printf(TEXT("end-of-slice card (\"%s\")"), *PC()->GetCardTitle().ToString())); });
+		Step(8.0f, []() { Check(PC()->GetCardTitle().ToString().Contains(TEXT("price of a trick")), FString::Printf(TEXT("the cost card: Ananse's good name (\"%s\")"), *PC()->GetCardTitle().ToString())); });
+		Step(0.5f, []() { Check(PC()->GetCardTitle().ToString().Contains(TEXT("To be continued")), FString::Printf(TEXT("end card (\"%s\")"), *PC()->GetCardTitle().ToString())); });
 
 		RunStep(0);
 	}

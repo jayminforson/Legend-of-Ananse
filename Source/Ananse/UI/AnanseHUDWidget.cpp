@@ -9,6 +9,8 @@
 #include "AnanseHungryGhost.h"
 #include "AnanseStoryFigure.h"
 #include "AnansePalmBranch.h"
+#include "AnanseSettings.h"
+#include "AnanseUIArt.h"
 #include "AnanseFeedback.h"
 #include "AnanseSilkAnchor.h"
 #include "AnanseSilkLever.h"
@@ -70,7 +72,7 @@ namespace AnanseHUD
 
 	static void Label(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Pos, const FString& Str, int32 Size, const FLinearColor& Color)
 	{
-		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", Size);
+		const FSlateFontInfo Font = AnanseUIArt::BodyFont(Size + 2);
 		FSlateDrawElement::MakeText(Out, Layer, Geo.ToPaintGeometry(FVector2f(600.f, Size * 2.f), FSlateLayoutTransform(FVector2f(Pos))), Str, Font, ESlateDrawEffect::None, Color);
 	}
 
@@ -88,11 +90,50 @@ namespace AnanseHUD
 		Box(Out, Layer, Geo, Center + FVector2D(Half - Thick, -Half), FVector2D(Thick, Half * 2.f), Color);
 	}
 
+	/** An arc round a centre, clockwise from the top, for a share 0..1 (orb meters) */
+	static void DrawArc(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Centre, float Radius, float Share, float Thickness, const FLinearColor& Color)
+	{
+		Share = FMath::Clamp(Share, 0.f, 1.f);
+		if (Share <= 0.001f)
+		{
+			return;
+		}
+		TArray<FVector2f> Points;
+		const int32 Steps = FMath::Max(2, FMath::CeilToInt(48 * Share));
+		for (int32 i = 0; i <= Steps; ++i)
+		{
+			const float A = -HALF_PI + TWO_PI * Share * i / Steps;
+			Points.Add(FVector2f(Centre + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Radius));
+		}
+		FSlateDrawElement::MakeLines(Out, Layer, Geo.ToPaintGeometry(), Points, ESlateDrawEffect::None, Color, true, Thickness);
+	}
+
+	/** The Sunsum bar: dark channel, fill up to Share (tinted), then the frame on top */
+	static void DrawSunsumBar(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Pos, const FVector2D& Size, float Share, const FLinearColor& FillTint)
+	{
+		const FSlateBrush* Back = AnanseUIArt::Image(TEXT("T_UI_SunsumBack"));
+		const FSlateBrush* Fill = AnanseUIArt::Image(TEXT("T_UI_SunsumFill"));
+		const FSlateBrush* Frame = AnanseUIArt::Image(TEXT("T_UI_SunsumFrame"));
+		auto Geom = [&Geo](const FVector2D& P, const FVector2D& S) { return Geo.ToPaintGeometry(FVector2f(S), FSlateLayoutTransform(FVector2f(P))); };
+		if (Back) { FSlateDrawElement::MakeBox(Out, Layer, Geom(Pos, Size), Back); }
+		if (Fill)
+		{
+			// The fill is cut at the share of the channel (the left part of the texture stays whole)
+			const float U = AnanseUIArt::SunsumChannelStart + (AnanseUIArt::SunsumChannelEnd - AnanseUIArt::SunsumChannelStart) * FMath::Clamp(Share, 0.f, 1.f);
+			FSlateBrush Part = *Fill;
+			Part.SetUVRegion(FBox2f(FVector2f(0.f, 0.f), FVector2f(U, 1.f)));
+			FSlateDrawElement::MakeBox(Out, Layer + 1, Geom(Pos, FVector2D(Size.X * U, Size.Y)), &Part, ESlateDrawEffect::None, FillTint);
+		}
+		if (Frame) { FSlateDrawElement::MakeBox(Out, Layer + 2, Geom(Pos, Size), Frame); }
+	}
+
 	static float Attr(const UAbilitySystemComponent* ASC, const FGameplayAttribute& A)
 	{
 		return ASC ? ASC->GetNumericAttribute(A) : 0.f;
 	}
 }
+
+double UAnanseHUDWidget::GLastTwistPromptTime = -1.0;
 
 AAnanseCharacter* UAnanseHUDWidget::GetAnanse() const
 {
@@ -126,42 +167,72 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 	const UAbilitySystemComponent* ASC = Ananse->GetAbilitySystemComponent();
 	const FVector2D ScreenSize = Geo.GetLocalSize();
 
-	// --- Status panel (top left) ---
-	const FVector2D P(24.f, 24.f);
-	Box(Out, Layer, Geo, P, FVector2D(300.f, 150.f), Panel);
-	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 8.f), TEXT("ANANSE"), 13, Accent);
-
+	// --- Vitals (top left), in the art direction's style: the Sunsum (Health) bar, then the Adwene
+	//     orb (a calm mind: Slip readiness) and the Honhom orb (spirit: Odomankoma's Wake) ---
 	const float Health = Attr(ASC, UAnanseAttributeSet::GetHealthAttribute());
 	const float MaxHealth = FMath::Max(1.f, Attr(ASC, UAnanseAttributeSet::GetMaxHealthAttribute()));
-	Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 34.f), FVector2D(200.f, 12.f), Health / MaxHealth, HealthColor);
-	Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 30.f), FString::Printf(TEXT("%.0f"), Health), 10, Text);
-
 	const float Wake = Attr(ASC, UAnanseAttributeSet::GetWakeAttribute());
 	const float MaxWake = FMath::Max(1.f, Attr(ASC, UAnanseAttributeSet::GetMaxWakeAttribute()));
-	Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 58.f), FVector2D(200.f, 8.f), Wake / MaxWake, WakeColor);
-	Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 52.f), TEXT("Wake"), 9, Text);
-
-	// Slip cooldown
-	FString SlipText = TEXT("Slip: ready");
+	float SlipLeft = 0.f;
 	if (ASC)
 	{
 		const TArray<float> Remaining = ASC->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(AnanseGameplayTags::Cooldown_Slip)));
-		float Left = 0.f;
-		for (float R : Remaining) { Left = FMath::Max(Left, R); }
-		if (Left > 0.f)
-		{
-			SlipText = FString::Printf(TEXT("Slip: %.1fs"), Left);
-		}
+		for (float R : Remaining) { SlipLeft = FMath::Max(SlipLeft, R); }
 	}
-	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 80.f), SlipText, 11, Text);
-
 	const UAnanseStaffComponent* Staff = Ananse->GetStaffComponent();
 	const bool bStaffIn = !Staff || Staff->HasStaffInHand();
-	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 102.f), bStaffIn ? TEXT("Staff: in hand") : TEXT("Staff: thrown  [R] recall"), 11, bStaffIn ? Text : Accent);
-
-	if (Ananse->IsGodMode())
+	const FVector2D P(24.f, 24.f);
+	if (AnanseUIArt::Image(TEXT("T_UI_SunsumFrame")))
 	{
-		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 124.f), TEXT("GOD MODE"), 10, Accent);
+		const FVector2D BarSize(400.f, 400.f / AnanseUIArt::SunsumAspect);
+		const FVector2D BarPos(10.f, 6.f);
+		auto Paint = [&](int32 L, const FSlateBrush* B, const FVector2D& Pos, const FVector2D& Size, const FLinearColor& Tint = FLinearColor::White)
+		{
+			if (B) { FSlateDrawElement::MakeBox(Out, L, Geo.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(Pos))), B, ESlateDrawEffect::None, Tint); }
+		};
+		DrawSunsumBar(Out, Layer, Geo, BarPos, BarSize, Health / MaxHealth, FLinearColor::White);
+		Label(Out, Layer + 4, Geo, BarPos + FVector2D(BarSize.X * 0.5f + 34.f, BarSize.Y * 0.16f), FString::Printf(TEXT("%.0f"), Health), 10, AnanseUIArt::Gold);
+
+		// The two orbs side by side under the bar (stacked they would cover the path ahead)
+		const float Orb = 74.f;
+		const FVector2D AdwenePos(BarPos.X + 64.f, BarPos.Y + BarSize.Y - 18.f);
+		const FVector2D HonhomPos(AdwenePos.X + Orb + 26.f, AdwenePos.Y);
+		const bool bSlipReady = SlipLeft <= 0.f;
+		Paint(Layer + 1, AnanseUIArt::Image(TEXT("T_UI_OrbAdwene")), AdwenePos, FVector2D(Orb), bSlipReady ? FLinearColor::White : FLinearColor(0.45f, 0.5f, 0.5f));
+		Paint(Layer + 1, AnanseUIArt::Image(TEXT("T_UI_OrbHonhom")), HonhomPos, FVector2D(Orb), FLinearColor(0.55f + 0.45f * Wake / MaxWake, 0.55f + 0.45f * Wake / MaxWake, 0.55f + 0.45f * Wake / MaxWake));
+		const float SlipShare = bSlipReady ? 1.f : FMath::Clamp(1.f - SlipLeft / 1.2f, 0.f, 1.f);
+		DrawArc(Out, Layer + 2, Geo, AdwenePos + FVector2D(Orb * 0.5f), Orb * 0.36f, SlipShare, 3.f, FLinearColor(0.45f, 0.95f, 0.85f, bSlipReady ? 0.55f : 0.9f));
+		DrawArc(Out, Layer + 2, Geo, HonhomPos + FVector2D(Orb * 0.5f), Orb * 0.35f, Wake / MaxWake, 4.f, FLinearColor(0.78f, 0.42f, 1.f));
+		Paint(Layer + 3, AnanseUIArt::Image(TEXT("T_UI_OrbFrame")), AdwenePos, FVector2D(Orb));
+		Paint(Layer + 3, AnanseUIArt::Image(TEXT("T_UI_OrbFrame")), HonhomPos, FVector2D(Orb));
+		Paint(Layer + 4, AnanseUIArt::Image(TEXT("T_UI_BadgeDrum")), AdwenePos + FVector2D(Orb * 0.66f), FVector2D(26.f));
+		Paint(Layer + 4, AnanseUIArt::Image(TEXT("T_UI_BadgeSpider")), HonhomPos + FVector2D(Orb * 0.66f), FVector2D(26.f));
+		Label(Out, Layer + 4, Geo, AdwenePos + FVector2D(10.f, Orb + 4.f), bSlipReady ? TEXT("Adwene") : FString::Printf(TEXT("Slip %.1fs"), SlipLeft), 9, bSlipReady ? AnanseUIArt::Teal : Text);
+		Label(Out, Layer + 4, Geo, HonhomPos + FVector2D(10.f, Orb + 4.f), TEXT("Honhom"), 9, AnanseUIArt::Violet);
+		if (!bStaffIn)
+		{
+			Label(Out, Layer + 4, Geo, AdwenePos + FVector2D(0.f, Orb + 22.f), TEXT("Staff thrown - R1 / R to recall"), 10, Accent);
+		}
+		if (Ananse->IsGodMode())
+		{
+			Label(Out, Layer + 4, Geo, AdwenePos + FVector2D(0.f, Orb + 40.f), TEXT("GOD MODE"), 10, Accent);
+		}
+	}
+	else
+	{
+		// No UI art (textures missing): the plain panel
+		Box(Out, Layer, Geo, P, FVector2D(300.f, 150.f), Panel);
+		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 8.f), TEXT("ANANSE"), 13, Accent);
+		Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 34.f), FVector2D(200.f, 12.f), Health / MaxHealth, HealthColor);
+		Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 30.f), FString::Printf(TEXT("%.0f"), Health), 10, Text);
+		Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 58.f), FVector2D(200.f, 8.f), Wake / MaxWake, WakeColor);
+		Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 52.f), TEXT("Wake"), 9, Text);
+		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 80.f), SlipLeft > 0.f ? FString::Printf(TEXT("Slip: %.1fs"), SlipLeft) : FString(TEXT("Slip: ready")), 11, Text);
+		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 102.f), bStaffIn ? TEXT("Staff: in hand") : TEXT("Staff: thrown  [R] recall"), 11, bStaffIn ? Text : Accent);
+		if (Ananse->IsGodMode())
+		{
+			Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 124.f), TEXT("GOD MODE"), 10, Accent);
+		}
 	}
 
 	// --- Enemy Composure bars (debug) ---
@@ -188,14 +259,69 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
-	// --- "BROKEN" over every broken enemy ---
-	for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
+	// --- Over every broken enemy: a pulsing gold "(Triangle) TWIST" (a boss that can't be Twisted
+	//     says what to do instead); over a held shield, a ring with the time it has left ---
 	{
-		FVector2D Pos;
-		if (It->IsOpenToTwist() && !It->IsDefeated() && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 150.f), Pos, false))
+		const float Now = (float)Ananse->GetWorld()->GetRealTimeSeconds();
+		const float Pulse = 0.65f + 0.35f * FMath::Sin(Now * 7.f);
+		const bool bPad = Cast<AAnansePlayerController>(PC) && Cast<AAnansePlayerController>(PC)->WasLastInputGamepad();
+		for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
 		{
-			// A boss that can't be Twisted shows what to do instead
-			Label(Out, Layer + 4, Geo, Pos - FVector2D(It->bTwistable ? 34.f : 90.f, 30.f), It->bTwistable ? TEXT("BROKEN") : TEXT("REELING - SILK BIND (L2)"), 12, BrokenColor);
+			FVector2D Pos;
+			if (It->IsDefeated() || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 150.f), Pos, false))
+			{
+				continue;
+			}
+			if (It->IsHeldAsShield())
+			{
+				const float Share = It->GetShieldTimeLeft() / FMath::Max(0.1f, It->GetShieldDuration());
+				DrawArc(Out, Layer + 4, Geo, Pos, 24.f, Share, 4.f, FLinearColor(0.95f, 0.95f, 1.f, 0.9f));
+				Label(Out, Layer + 4, Geo, Pos + FVector2D(-28.f, -50.f), TEXT("SHIELD"), 12, FLinearColor(0.9f, 0.95f, 1.f));
+				continue;
+			}
+			if (!It->IsOpenToTwist())
+			{
+				continue;
+			}
+			if (!It->bTwistable)
+			{
+				Label(Out, Layer + 4, Geo, Pos - FVector2D(90.f, 30.f), TEXT("REELING - SILK BIND (L2)"), 12, BrokenColor);
+				continue;
+			}
+			FLinearColor C = BrokenColor;
+			C.A = Pulse;
+			const float Size = 26.f + 6.f * Pulse;
+			if (const FSlateBrush* Tri = bPad ? AnanseUIArt::Image(TEXT("T_UI_PadTriangle")) : nullptr)
+			{
+				FSlateDrawElement::MakeBox(Out, Layer + 5, Geo.ToPaintGeometry(FVector2f(Size, Size), FSlateLayoutTransform(FVector2f(Pos + FVector2D(-48.f - Size * 0.5f, -36.f - Size * 0.5f)))), Tri, ESlateDrawEffect::None, FLinearColor(1.f, 1.f, 1.f, Pulse));
+			}
+			FSlateDrawElement::MakeText(Out, Layer + 5, Geo.ToPaintGeometry(FVector2f(200.f, 40.f), FSlateLayoutTransform(FVector2f(Pos + FVector2D(bPad ? -30.f : -50.f, -50.f)))),
+				bPad ? FString(TEXT("TWIST")) : FString(TEXT("[V] TWIST")), AnanseUIArt::TitleFont(FMath::RoundToInt(18.f + 3.f * Pulse)), ESlateDrawEffect::None, C);
+			GLastTwistPromptTime = Now;
+		}
+	}
+
+	// --- Danger markers (Settings > Colour-blind-safe markers): a shape, not just a colour ---
+	if (AnanseSettings::Get().bColourBlindMarkers)
+	{
+		for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
+		{
+			FVector2D Pos;
+			if (!It->IsDefeated() && It->GetAttackPhase() != EAnanseEnemyAttackPhase::Idle
+				&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 200.f), Pos, false))
+			{
+				Frame(Out, Layer + 4, Geo, Pos, 16.f, 4.f, FLinearColor(0.1f, 0.6f, 1.f));
+				Label(Out, Layer + 5, Geo, Pos - FVector2D(5.f, 12.f), TEXT("!"), 18, FLinearColor::White);
+			}
+		}
+		for (TActorIterator<AAnanseExplosivePot> It(Ananse->GetWorld()); It; ++It)
+		{
+			FVector2D Pos;
+			if (!It->HasExploded() && FVector::Dist(It->GetActorLocation(), Ananse->GetActorLocation()) < 1800.f
+				&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 90.f), Pos, false))
+			{
+				Label(Out, Layer + 4, Geo, Pos - FVector2D(22.f, 10.f), TEXT("[ POT ]"), 10, FLinearColor(0.1f, 0.6f, 1.f));
+			}
 		}
 	}
 
@@ -278,7 +404,9 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
-	// --- Boss bar (any boss while it is fighting) ---
+	// --- Boss bar (any boss while it is fighting). The Sunsum frame is Ananse's alone: bosses keep the
+	//     plain bar until Jaymin's art for major and minor bosses arrives ---
+	bool bBossBarShown = false;
 	for (TActorIterator<AAnanseHungryGhost> It(Ananse->GetWorld()); It; ++It)
 	{
 		if (It->bIsBoss && It->bAware && !It->IsDefeated())
@@ -288,10 +416,23 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			const float BMax = FMath::Max(1.f, Attr(BASC, UAnanseAttributeSet::GetMaxHealthAttribute()));
 			const float BC = Attr(BASC, UAnanseAttributeSet::GetComposureAttribute());
 			const float BCMax = FMath::Max(1.f, Attr(BASC, UAnanseAttributeSet::GetMaxComposureAttribute()));
-			const FVector2D BossPos(ScreenSize.X * 0.5f - 260.f, 28.f);
-			Label(Out, Layer + 2, Geo, BossPos + FVector2D(0.f, -4.f), It->DisplayName.ToString(), 13, Accent);
-			Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 22.f), FVector2D(520.f, 12.f), BH / BMax, HealthColor);
-			Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 40.f), FVector2D(520.f, 6.f), BC / BCMax, It->IsOpenToTwist() ? BrokenColor : ComposureColor);
+			if (false) // (kept for when the boss art lands: a framed bar in the same place)
+			{
+				const FVector2D BossSize(440.f, 440.f / AnanseUIArt::SunsumAspect);
+				const FVector2D BossPos(ScreenSize.X * 0.5f - BossSize.X * 0.5f, -6.f);
+				bBossBarShown = true;
+				DrawSunsumBar(Out, Layer + 1, Geo, BossPos, BossSize, BH / BMax, FLinearColor(1.f, 0.35f, 0.28f));
+				const FString Name = It->DisplayName.ToString();
+				Label(Out, Layer + 5, Geo, FVector2D(ScreenSize.X * 0.5f - Name.Len() * 4.6f, BossPos.Y + BossSize.Y * 0.62f), Name, 13, AnanseUIArt::Gold);
+				Bar(Out, Layer + 5, Geo, FVector2D(ScreenSize.X * 0.5f - 130.f, BossPos.Y + BossSize.Y * 0.62f + 26.f), FVector2D(260.f, 5.f), BC / BCMax, It->IsOpenToTwist() ? BrokenColor : ComposureColor);
+			}
+			else
+			{
+				const FVector2D BossPos(ScreenSize.X * 0.5f - 260.f, 28.f);
+				Label(Out, Layer + 2, Geo, BossPos + FVector2D(0.f, -4.f), It->DisplayName.ToString(), 13, Accent);
+				Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 22.f), FVector2D(520.f, 12.f), BH / BMax, HealthColor);
+				Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 40.f), FVector2D(520.f, 6.f), BC / BCMax, It->IsOpenToTwist() ? BrokenColor : ComposureColor);
+			}
 			break;
 		}
 	}
@@ -303,7 +444,7 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		if (!Objective.IsEmpty())
 		{
 			const FVector2D ObjSize(640.f, 34.f);
-			const FVector2D ObjPos(ScreenSize.X * 0.5f - ObjSize.X * 0.5f, 84.f);
+			const FVector2D ObjPos(ScreenSize.X * 0.5f - ObjSize.X * 0.5f, bBossBarShown ? 160.f : 84.f);
 			Box(Out, Layer + 1, Geo, ObjPos, ObjSize, Panel);
 			Label(Out, Layer + 2, Geo, ObjPos + FVector2D(16.f, 7.f), FString::Printf(TEXT("OBJECTIVE:  %s"), *Objective), 12, Accent);
 		}
@@ -311,19 +452,29 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		const FString Body = APC->GetCardBody().ToString();
 		if (!Title.IsEmpty() || !Body.IsEmpty())
 		{
-			const FVector2D CardSize(720.f, 170.f);
+			const FVector2D CardSize(780.f, 190.f);
 			const FVector2D CardPos = (ScreenSize - CardSize) * 0.5f - FVector2D(0.f, 80.f);
 			Box(Out, Layer + 6, Geo, CardPos, CardSize, FLinearColor(0.f, 0.f, 0.f, 0.75f));
-			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 22.f), Title, 22, Accent);
-			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 74.f), Body, 13, Text);
+			FSlateDrawElement::MakeText(Out, Layer + 7, Geo.ToPaintGeometry(FVector2f(740.f, 50.f), FSlateLayoutTransform(FVector2f(CardPos + FVector2D(28.f, 18.f)))), Title, AnanseUIArt::TitleFont(24), ESlateDrawEffect::None, Accent);
+			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 72.f), Body, 15, Text);
 		}
 		const FString Prompt = APC->GetPromptText().ToString();
 		if (!Prompt.IsEmpty())
 		{
-			const FVector2D PromptSize(760.f, 44.f);
+			const FVector2D PromptSize(860.f, 48.f);
 			const FVector2D PromptPos(ScreenSize.X * 0.5f - PromptSize.X * 0.5f, ScreenSize.Y - 180.f);
 			Box(Out, Layer + 6, Geo, PromptPos, PromptSize, Panel);
-			Label(Out, Layer + 7, Geo, PromptPos + FVector2D(20.f, 10.f), Prompt, 14, Text);
+			Label(Out, Layer + 7, Geo, PromptPos + FVector2D(20.f, 11.f), Prompt, 15, Text);
+		}
+		// Subtitles with the speaker's name (Settings > Subtitles)
+		const FString Line = APC->GetSubtitleLine().ToString();
+		if (!Line.IsEmpty() && AnanseSettings::Get().bSubtitles)
+		{
+			const FString Speaker = APC->GetSubtitleSpeaker().ToString();
+			const FVector2D SubSize(860.f, 50.f);
+			const FVector2D SubPos(ScreenSize.X * 0.5f - SubSize.X * 0.5f, ScreenSize.Y - 124.f);
+			Box(Out, Layer + 6, Geo, SubPos, SubSize, FLinearColor(0.f, 0.f, 0.f, 0.7f));
+			Label(Out, Layer + 7, Geo, SubPos + FVector2D(18.f, 14.f), Speaker.IsEmpty() ? Line : FString::Printf(TEXT("%s:  %s"), *Speaker, *Line), 14, Speaker.IsEmpty() ? Text : FLinearColor(1.f, 0.9f, 0.6f));
 		}
 	}
 
@@ -333,11 +484,24 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		const bool bPad = HintPC->WasLastInputGamepad();
 		if (HintPC->IsControlsHintShown())
 		{
-			const TArray<FString> Lines = bPad
-				? TArray<FString>{ TEXT("Square  attack"), TEXT("R2 throw staff   R1 recall"), TEXT("L1 Silk Pull   L2 Silk Bind"), TEXT("Circle  slip"), TEXT("Triangle  Twist"),
-					TEXT("R3 lock on   D-pad switch"), TEXT("Cross  jump"), TEXT("Options  pause   Share  hide this") }
-				: TArray<FString>{ TEXT("Left click / J  attack"), TEXT("Right click / K  throw staff   R  recall"), TEXT("F  Silk Pull   G  Silk Bind"), TEXT("Option / Shift  slip"), TEXT("V  Twist"),
-					TEXT("Tab / middle click  lock on   Q E  switch"), TEXT("Space  jump"), TEXT("Esc / P  pause   H  hide this") };
+			// From the player's own button map (Settings > Controls)
+			auto K = [bPad](const TCHAR* Id)
+			{
+				for (const FAnanseControl& C : AnanseSettings::Controls())
+				{
+					if (C.Id == Id) { return AnanseSettings::KeyName(bPad ? AnanseSettings::PadKey(C) : AnanseSettings::KeyboardKey(C)).ToString(); }
+				}
+				return FString();
+			};
+			const TArray<FString> Lines = {
+				FString::Printf(TEXT("%s%s  attack"), *K(TEXT("LightAttack")), bPad ? TEXT("") : TEXT(" / left click")),
+				FString::Printf(TEXT("%s throw staff   %s recall"), *K(TEXT("ThrowStaff")), *K(TEXT("RecallStaff"))),
+				FString::Printf(TEXT("%s Silk Pull   %s Silk Bind"), *K(TEXT("SilkPull")), *K(TEXT("SilkBind"))),
+				FString::Printf(TEXT("%s  slip"), *K(TEXT("Slip"))),
+				FString::Printf(TEXT("%s  Twist"), *K(TEXT("Twist"))),
+				FString::Printf(TEXT("%s lock on   %s %s switch"), *K(TEXT("LockOn")), *K(TEXT("SwitchTargetLeft")), *K(TEXT("SwitchTargetRight"))),
+				FString::Printf(TEXT("%s  jump"), *K(TEXT("Jump"))),
+				FString::Printf(TEXT("%s  pause   %s  hide this"), bPad ? TEXT("Options") : TEXT("Esc / P"), *K(TEXT("ToggleHint"))) };
 			const FVector2D HintPos(24.f, ScreenSize.Y - 40.f - Lines.Num() * 20.f);
 			Box(Out, Layer, Geo, HintPos - FVector2D(10.f, 10.f), FVector2D(380.f, Lines.Num() * 20.f + 20.f), Panel);
 			for (int32 i = 0; i < Lines.Num(); ++i)

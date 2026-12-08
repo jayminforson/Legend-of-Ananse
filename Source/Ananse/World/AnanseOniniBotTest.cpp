@@ -12,6 +12,7 @@
 // three phases and is finally tied to the palm branch (victory and end-of-slice cards).
 //   (default) phase 3 is won with a Silk Bind on Onini, which draws him along the branch
 //   taunt     phase 3 is won the folk-tale way: staff pinned in the branch, then the bind
+//   wait      leaves him reeling first: he must thrash, then calm back into phase 2
 // Works in the editor (-game) and in a packaged Development build (it finds actors by class).
 // Results: ONINIBOT PASS/FAIL lines and a DONE summary.
 
@@ -56,12 +57,14 @@ namespace AnanseOniniBot
 		TWeakObjectPtr<AAnansePalmBranch> Branch;
 		TWeakObjectPtr<AAnanseStoryTrigger> GroveTrigger;
 		bool bTaunt = false;
+		bool bWait = false;
 		bool bQuit = false;
 		int32 Passed = 0, Failed = 0;
 		float Clock = 0.f;
 		float LastPress = -10.f, LastAttack = -10.f, LastThrow = -10.f, LastBind = -10.f;
 		int32 SwitchTries = 0;
 		bool bVictoryChecked = false;
+		bool bCostChecked = false;
 		bool bThrown = false;
 		TArray<FKey> ToRelease;
 		TMap<TWeakObjectPtr<AAnanseEnemyBase>, float> OtherTelegraph;
@@ -84,6 +87,8 @@ namespace AnanseOniniBot
 		bool bWasTelegraph = false;
 		float TelegraphStart = 0.f;
 		bool bSlipped = false;
+		bool bWasAttacking = false;
+		int32 OniniSlipped = 0;
 		int32 Slips = 0, Hits = 0, Deaths = 0;
 		bool bWasDead = false;
 		float LastHealth = -1.f, LastComposure = -1.f;
@@ -302,6 +307,12 @@ namespace AnanseOniniBot
 			else if (G->Clock - G->LastAttack > 0.32f && Staff->HasStaffInHand()) { G->Stick = FVector2D::ZeroVector; Press(EKeys::Gamepad_FaceButton_Left); G->LastAttack = G->Clock; }
 			break;
 		case EAnanseOniniPhase::Trick:
+			if (G->bWait && O->GetCalmCount() == 0)
+			{
+				// Leave him reeling: he should thrash (slipped above) and in time calm back into phase 2
+				G->Stick = FVector2D::ZeroVector;
+				break;
+			}
 			// He is reeling: Silk Bind him to the fallen palm branch
 			if (!Staff->HasStaffInHand() && G->Clock - G->LastThrow > 0.7f && !(Staff->GetActiveStaff() && Staff->GetActiveStaff()->GetPinnedActor() == G->Branch.Get()))
 			{
@@ -358,6 +369,14 @@ namespace AnanseOniniBot
 		const bool bTele = O->GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph;
 		if (bTele && !G->bWasTelegraph) { G->Telegraphs++; G->TelegraphStart = G->Clock; G->bSlipped = false; }
 		G->bWasTelegraph = bTele;
+		// The game's own verdict on each of Onini's blows: slipped or not
+		const bool bAttacking = O->IsAttacking();
+		if (G->bWasAttacking && !bAttacking)
+		{
+			const EAnanseAttackOutcome Res = O->GetLastAttackOutcome();
+			if (Res == EAnanseAttackOutcome::Slipped || Res == EAnanseAttackOutcome::PerfectSlip) { G->OniniSlipped++; }
+		}
+		G->bWasAttacking = bAttacking;
 		const float Health = Attr(O, UAnanseAttributeSet::GetHealthAttribute());
 		const float Composure = Attr(O, UAnanseAttributeSet::GetComposureAttribute());
 		if (G->LastHealth >= 0.f)
@@ -416,6 +435,7 @@ namespace AnanseOniniBot
 				const float DMe = FVector::Dist2D(It->GetActorLocation(), P->GetActorLocation());
 				if (D < 2000.f && It->GetActorLocation().X < 7100.f && DMe < Best) { Best = DMe; Nearest = *It; }
 			}
+			if (SlipIfNeeded(O)) { break; } // Onini may already be on Ananse while the brood is fought
 			if (Nearest) { G->ClearFor = 0.f; FightOther(Nearest); }
 			else if ((G->ClearFor += Dt) > 1.5f || G->StageTime > 150.f)
 			{
@@ -435,6 +455,7 @@ namespace AnanseOniniBot
 			StickToward(Into);
 			if (P->GetVelocity().Size2D() > 150.f) { G->bStickMoved = true; }
 			const bool bIn = P->GetActorLocation().X > 7400.f;
+			if (SlipIfNeeded(O)) { break; }
 			if ((bIn && O->bAware) || G->StageTime > 40.f)
 			{
 				Check(G->bStickMoved, TEXT("the left stick walks Ananse (Gamepad_LeftX / LeftY through the controller)"));
@@ -452,15 +473,20 @@ namespace AnanseOniniBot
 		{
 			if (O->GetPhase() == EAnanseOniniPhase::Composure && !G->bShotP2) { G->bShotP2 = true; Shot(TEXT("onini-bot 2 phase 2")); }
 			if (O->GetPhase() == EAnanseOniniPhase::Trick && !G->bShotP3) { G->bShotP3 = true; Shot(TEXT("onini-bot 3 reeling")); }
-			if (O->GetPhase() == EAnanseOniniPhase::Defeated || O->IsDefeated() || G->StageTime > 240.f)
+			if (O->GetPhase() == EAnanseOniniPhase::Defeated || O->IsDefeated() || G->StageTime > 300.f)
 			{
 				Check(G->bChased, TEXT("Onini chases Ananse"));
 				Check(G->Telegraphs >= 3, FString::Printf(TEXT("Onini attacks (%d lunges and coils wound up)"), G->Telegraphs));
 				Check(G->MaxIdle < 5.f, FString::Printf(TEXT("Onini never stands idle while he should fight (longest %.1f s)"), G->MaxIdle));
 				Check(G->Hits > 0, FString::Printf(TEXT("Onini takes hits (%d; phase 1 Health lost %.0f, phase 2 Health lost %.0f)"), G->Hits, G->HealthLostP1, G->HealthLostP2));
-				Check(G->Slips > 0, FString::Printf(TEXT("Circle slips his blows (%d)"), G->Slips));
+				Check(G->OniniSlipped > 0, FString::Printf(TEXT("Circle slips Onini's blows (the game counted %d slipped of %d; the bot pressed Circle %d times for him)"), G->OniniSlipped, G->Telegraphs, G->Slips));
 				Check(G->ComposureLostP2 > 0.f, FString::Printf(TEXT("phase 2: staff, silk and strikes drain his Composure (%.0f)"), G->ComposureLostP2));
 				Check(!G->bDiedByDamage, TEXT("Onini can't be beaten by plain damage (only the palm-branch trick)"));
+				if (G->bWait)
+				{
+					Check(O->GetThrashCount() >= 2, FString::Printf(TEXT("left reeling, Onini thrashes (%d thrashes)"), O->GetThrashCount()));
+					Check(O->GetCalmCount() >= 1, FString::Printf(TEXT("left too long, he calms back into phase 2 (%d), then breaks again"), O->GetCalmCount()));
+				}
 				if (G->bTaunt) { Check(G->bSawStretched, TEXT("staff pinned in the branch: Onini stretches along it")); }
 				Check(O->GetPhase() == EAnanseOniniPhase::Defeated && O->IsDefeated(), FString::Printf(TEXT("Onini is bound to the palm branch (phase %s, %.1f s of fight)"), *UEnum::GetValueAsString(O->GetPhase()), G->StageTime));
 				G->Stage = FState::EStage::Won;
@@ -482,9 +508,14 @@ namespace AnanseOniniBot
 				Check(PC()->GetCardTitle().ToString().Contains(TEXT("Onini is bound")), FString::Printf(TEXT("victory card (\"%s\")"), *PC()->GetCardTitle().ToString()));
 				Shot(TEXT("onini-bot 4 Onini is bound"));
 			}
-			if (G->StageTime > 7.f)
+			if (G->StageTime > 9.f && !G->bCostChecked)
 			{
-				Check(PC()->GetCardTitle().ToString().Contains(TEXT("Act I")), FString::Printf(TEXT("end-of-slice card (\"%s\")"), *PC()->GetCardTitle().ToString()));
+				G->bCostChecked = true;
+				Check(PC()->GetCardTitle().ToString().Contains(TEXT("price of a trick")), FString::Printf(TEXT("the cost card: Ananse's good name (\"%s\")"), *PC()->GetCardTitle().ToString()));
+			}
+			if (G->StageTime > 17.f)
+			{
+				Check(PC()->GetCardTitle().ToString().Contains(TEXT("To be continued")), FString::Printf(TEXT("end card (\"%s\")"), *PC()->GetCardTitle().ToString()));
 				Finish();
 			}
 			break;
@@ -493,12 +524,13 @@ namespace AnanseOniniBot
 		}
 	}
 
-	static void Run(UWorld* World, bool bTaunt, bool bQuit)
+	static void Run(UWorld* World, bool bTaunt, bool bQuit, bool bWait)
 	{
 		if (G.IsValid()) { FWorldDelegates::OnWorldPreActorTick.Remove(G->PreTick); }
 		G = MakeShared<FState>();
 		G->World = World;
 		G->bTaunt = bTaunt;
+		G->bWait = bWait;
 		G->bQuit = bQuit;
 		G->Player = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0));
 		for (TActorIterator<AAnanseOnini> It(World); It; ++It) { G->Onini = *It; }
@@ -544,15 +576,16 @@ namespace AnanseOniniBot
 }
 
 static FAutoConsoleCommandWithWorldAndArgs GAnanseOniniBotCommand(TEXT("Ananse.OniniBotTest"),
-	TEXT("Ananse.OniniBotTest [taunt] [quit]: fights Onini in Lvl_Act1_Tano with simulated PS4 input only (left stick, R3, Circle, Square, R2/R1, L2, D-pad). Results: ONINIBOT lines."),
+	TEXT("Ananse.OniniBotTest [taunt] [wait] [quit]: fights Onini in Lvl_Act1_Tano with simulated PS4 input only (left stick, R3, Circle, Square, R2/R1, L2, D-pad). Results: ONINIBOT lines."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		const bool bTaunt = Args.ContainsByPredicate([](const FString& A) { return A.Equals(TEXT("taunt"), ESearchCase::IgnoreCase); });
 		const bool bQuit = Args.ContainsByPredicate([](const FString& A) { return A.Equals(TEXT("quit"), ESearchCase::IgnoreCase); });
+		const bool bWait = Args.ContainsByPredicate([](const FString& A) { return A.Equals(TEXT("wait"), ESearchCase::IgnoreCase); });
 		FTimerHandle Handle;
-		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World), bTaunt, bQuit]()
+		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World), bTaunt, bQuit, bWait]()
 		{
-			if (UWorld* W = WeakWorld.Get()) { AnanseOniniBot::Run(W, bTaunt, bQuit); }
+			if (UWorld* W = WeakWorld.Get()) { AnanseOniniBot::Run(W, bTaunt, bQuit, bWait); }
 		}), 3.0f, false);
 	}));
 

@@ -139,6 +139,7 @@ protected:
 	UStaticMeshComponent* AttachHandProp(const TCHAR* PropName, FName Socket, const FVector& Offset, const FRotator& Rotation);
 
 	bool bUsingArtMesh = false;
+	bool bSagging = false;
 	int32 SwingCount = 0;
 
 private:

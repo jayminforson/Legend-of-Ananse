@@ -41,6 +41,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="Twist", meta=(Units="s"))
 	float CooldownTime = 1.f;
 
+	/** How many Twists ended in each outcome this run (tests) */
+	static int32 GetOutcomeCount(EAnanseTwistOutcome Outcome);
+
 	/** The broken enemy a Twist would take now, if any */
 	static AAnanseEnemyBase* FindTwistTarget(const AAnanseCharacter* Ananse);
 

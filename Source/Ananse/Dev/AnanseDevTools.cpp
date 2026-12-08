@@ -271,3 +271,52 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseInputSelfTestCommand(TEXT("Ana
 	}));
 
 #endif // !UE_BUILD_SHIPPING
+
+#if !UE_BUILD_SHIPPING
+#include "AnansePlayerController.h"
+#include "AnansePauseMenuWidget.h"
+
+// Ananse.UIShots [quit]: screenshots of the start menu, the pause menu, Settings and the HUD
+// (Ananse a little hurt, some Wake) for before / after comparisons. Saved/Screenshots, with the UI.
+static FAutoConsoleCommandWithWorldAndArgs GAnanseUIShotsCommand(TEXT("Ananse.UIShots"),
+	TEXT("Ananse.UIShots [quit]: screenshots of the start menu, pause menu, Settings and HUD (UISHOT lines)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const bool bQuit = Args.Contains(TEXT("quit"));
+		TWeakObjectPtr<UWorld> WeakWorld(World);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, bQuit, T = 0.f, Stage = 0](float Dt) mutable
+		{
+			UWorld* W = WeakWorld.Get();
+			AAnansePlayerController* PC = W ? Cast<AAnansePlayerController>(W->GetFirstPlayerController()) : nullptr;
+			T += Dt;
+			if (!PC) { return T < 30.f; } // the player isn't in yet
+			auto Shot = [PC](const TCHAR* Name) { UE_LOG(LogAnanse, Display, TEXT("UISHOT %s"), Name); PC->ConsoleCommand(TEXT("shot showui"), true); };
+			const float Times[] = { 2.f, 3.5f, 4.5f, 6.f, 7.f, 8.5f, 9.5f, 11.f, 12.5f };
+			if (Stage >= UE_ARRAY_COUNT(Times) || T < Times[Stage]) { return true; }
+			switch (Stage++)
+			{
+			case 0: PC->OpenMainMenu(true); break;
+			case 1: Shot(TEXT("start-menu")); break;
+			case 2: PC->SetPauseMenuOpen(false); PC->SetPauseMenuOpen(true); break;
+			case 3: Shot(TEXT("pause-menu")); break;
+			case 4: if (UAnansePauseMenuWidget* M = PC->GetMenu()) { M->ShowPage(EAnanseMenuPage::Settings); } break;
+			case 5: Shot(TEXT("settings")); break;
+			case 6:
+				PC->SetPauseMenuOpen(false);
+				if (APawn* Pawn = PC->GetPawn()) { PC->SetControlRotation(FRotator(-12.f, Pawn->GetActorRotation().Yaw, 0.f)); }
+				if (AAnanseCharacter* A = Cast<AAnanseCharacter>(PC->GetPawn()))
+				{
+					UAbilitySystemComponent* ASC = A->GetAbilitySystemComponent();
+					ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), ASC->GetNumericAttribute(UAnanseAttributeSet::GetMaxHealthAttribute()) * 0.62f);
+					ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetWakeAttribute(), ASC->GetNumericAttribute(UAnanseAttributeSet::GetMaxWakeAttribute()) * 0.7f);
+				}
+				break;
+			case 7: Shot(TEXT("hud")); break;
+			default:
+				if (bQuit) { FPlatformMisc::RequestExit(false); }
+				return false;
+			}
+			return true;
+		}));
+	}));
+#endif

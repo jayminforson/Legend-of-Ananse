@@ -20,7 +20,7 @@ SHOTS_PLAIN="$HOME/Library/Application Support/Epic/Ananse/Saved/Screenshots"
 MARK=$(mktemp)
 sleep 1
 
-"$APP/Contents/MacOS/Ananse" $MAP -windowed -resx=1280 -resy=720 -nosplash \
+"$APP/Contents/MacOS/Ananse" $MAP -windowed -resx=1280 -resy=720 -nosplash -nosave \
 	-ExecCmds="Ananse.PauseAI,Ananse.SmokeShot 6" -log=smoke-test.log >/dev/null 2>&1 &
 PID=$!
 # Give up after 3 minutes
@@ -70,7 +70,7 @@ PY
 LOGDIR="$HOME/Library/Containers/com.YourCompany.Ananse/Data/Library/Logs/Ananse"
 [ -d "$LOGDIR" ] || LOGDIR="$HOME/Library/Logs/Ananse"
 rm -f "$LOGDIR/smoke-input.log"
-"$APP/Contents/MacOS/Ananse" $MAP -windowed -resx=1280 -resy=720 -nosplash \
+"$APP/Contents/MacOS/Ananse" $MAP -windowed -resx=1280 -resy=720 -nosplash -nosave \
 	-ExecCmds="Ananse.PauseAI,Ananse.InputSelfTest quit" -log=smoke-input.log >/dev/null 2>&1 &
 PID=$!
 ( sleep 180; kill $PID 2>/dev/null ) &
@@ -88,7 +88,7 @@ esac
 
 # ---- 3. Onini, with pad input only
 rm -f "$LOGDIR/smoke-onini.log"
-"$APP/Contents/MacOS/Ananse" /Game/Ananse/Maps/Lvl_Act1_Tano -windowed -resx=1280 -resy=720 -nosplash \
+"$APP/Contents/MacOS/Ananse" /Game/Ananse/Maps/Lvl_Act1_Tano -windowed -resx=1280 -resy=720 -nosplash -nosave \
 	-ExecCmds="Ananse.OniniBotTest quit" -log=smoke-onini.log >/dev/null 2>&1 &
 PID=$!
 ( sleep 420; kill $PID 2>/dev/null ) &

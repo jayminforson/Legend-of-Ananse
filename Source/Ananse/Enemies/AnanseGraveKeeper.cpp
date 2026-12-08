@@ -114,7 +114,7 @@ bool AAnanseGraveKeeper::PerformAttack()
 		TelegraphTime = 1.0f;
 		AttackReach = 600.f;
 		AttackHalfAngle = 180.f;
-		AttackDamage = 28.f;
+		AttackDamage = 24.f;
 	}
 	else
 	{

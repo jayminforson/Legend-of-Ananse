@@ -139,6 +139,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
 	TObjectPtr<UInputMappingContext> LockOnMappingContext;
 
+	/** Jump lives in our own mapping context (no Blueprint gave one) */
+	bool bOwnJumpMapping = false;
+	float HoldRepeatTime = 0.f;
+
 	/** Priority the lock-on mapping context is added with */
 	UPROPERTY(EditAnywhere, Category="Input|Lock-On")
 	int32 LockOnMappingPriority = 1;
@@ -322,6 +326,9 @@ public:
 
 	/** Every button control in the default mapping context as (action name, key), for input self-tests */
 	TArray<TPair<FString, FKey>> GetButtonBindingsForTest() const;
+
+	/** (Re)map every rebindable button from the player's settings (Settings > Controls) */
+	void ApplyButtonBindings(bool bIncludeJump = false);
 
 	/** Where the most recent slip started (used to judge perfect slips) */
 	UFUNCTION(BlueprintPure, Category="Slip")
