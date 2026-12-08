@@ -418,19 +418,19 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		const FString Body = APC->GetCardBody().ToString();
 		if (!Title.IsEmpty() || !Body.IsEmpty())
 		{
-			const FVector2D CardSize(720.f, 170.f);
+			const FVector2D CardSize(780.f, 190.f);
 			const FVector2D CardPos = (ScreenSize - CardSize) * 0.5f - FVector2D(0.f, 80.f);
 			Box(Out, Layer + 6, Geo, CardPos, CardSize, FLinearColor(0.f, 0.f, 0.f, 0.75f));
 			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 22.f), Title, 22, Accent);
-			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 74.f), Body, 13, Text);
+			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 72.f), Body, 15, Text);
 		}
 		const FString Prompt = APC->GetPromptText().ToString();
 		if (!Prompt.IsEmpty())
 		{
-			const FVector2D PromptSize(760.f, 44.f);
+			const FVector2D PromptSize(860.f, 48.f);
 			const FVector2D PromptPos(ScreenSize.X * 0.5f - PromptSize.X * 0.5f, ScreenSize.Y - 180.f);
 			Box(Out, Layer + 6, Geo, PromptPos, PromptSize, Panel);
-			Label(Out, Layer + 7, Geo, PromptPos + FVector2D(20.f, 10.f), Prompt, 14, Text);
+			Label(Out, Layer + 7, Geo, PromptPos + FVector2D(20.f, 11.f), Prompt, 15, Text);
 		}
 		// Subtitles with the speaker's name (Settings > Subtitles)
 		const FString Line = APC->GetSubtitleLine().ToString();

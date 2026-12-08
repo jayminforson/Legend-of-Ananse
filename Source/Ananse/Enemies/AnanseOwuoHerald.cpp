@@ -153,7 +153,7 @@ bool AAnanseOwuoHerald::PerformAttack()
 		TelegraphTime = 1.1f;
 		AttackReach = 560.f;
 		AttackHalfAngle = 180.f;
-		Damage = 16.f;
+		Damage = 12.f;
 	}
 	else
 	{
@@ -161,7 +161,7 @@ bool AAnanseOwuoHerald::PerformAttack()
 		TelegraphTime = 0.7f;
 		AttackReach = 320.f;
 		AttackHalfAngle = 75.f;
-		Damage = 12.f;
+		Damage = 8.f;
 	}
 	// His blows never take the last of Ananse's Health: the Prologue ends with a loss, not a death
 	if (const AAnanseCharacter* Ananse = Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
@@ -248,7 +248,7 @@ void AAnanseOwuoHerald::FightTick()
 	{
 		TakeNtikuma(TEXT("hits"));
 	}
-	else if (FightTime >= 8.f && Health <= EndAtPlayerHealth)
+	else if (FightTime >= MinFightTime && Health <= EndAtPlayerHealth)
 	{
 		TakeNtikuma(TEXT("Ananse worn down"));
 	}

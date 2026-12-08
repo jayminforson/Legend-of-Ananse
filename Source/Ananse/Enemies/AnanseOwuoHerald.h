@@ -32,14 +32,14 @@ public:
 
 	/** The fight always ends this long after it starts */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Herald", meta=(Units="s"))
-	float FightLength = 70.f;
+	float FightLength = 75.f;
 
 	/** ...or this early, once Ananse has landed HitsToEnd blows */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Herald", meta=(Units="s"))
-	float MinFightTime = 30.f;
+	float MinFightTime = 45.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Herald")
-	int32 HitsToEnd = 14;
+	int32 HitsToEnd = 18;
 
 	/** ...or straight away when Ananse is down to this much Health */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Herald")

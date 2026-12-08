@@ -169,15 +169,15 @@ bool AAnanseOnini::PerformAttack()
 		TelegraphTime = 1.1f;
 		AttackReach = 400.f;
 		AttackHalfAngle = 180.f;
-		AttackDamage = 22.f;
+		AttackDamage = 18.f;
 	}
 	else
 	{
 		// Lunge: long, narrow strike - sidestep or slip
-		TelegraphTime = 0.8f;
+		TelegraphTime = 0.9f;
 		AttackReach = 680.f;
 		AttackHalfAngle = 22.f;
-		AttackDamage = 18.f;
+		AttackDamage = 15.f;
 	}
 	if (!Super::PerformAttack())
 	{
