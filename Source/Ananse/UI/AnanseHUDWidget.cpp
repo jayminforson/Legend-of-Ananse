@@ -10,6 +10,7 @@
 #include "AnanseStoryFigure.h"
 #include "AnansePalmBranch.h"
 #include "AnanseSettings.h"
+#include "AnanseUIArt.h"
 #include "AnanseFeedback.h"
 #include "AnanseSilkAnchor.h"
 #include "AnanseSilkLever.h"
@@ -89,6 +90,43 @@ namespace AnanseHUD
 		Box(Out, Layer, Geo, Center + FVector2D(Half - Thick, -Half), FVector2D(Thick, Half * 2.f), Color);
 	}
 
+	/** An arc round a centre, clockwise from the top, for a share 0..1 (orb meters) */
+	static void DrawArc(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Centre, float Radius, float Share, float Thickness, const FLinearColor& Color)
+	{
+		Share = FMath::Clamp(Share, 0.f, 1.f);
+		if (Share <= 0.001f)
+		{
+			return;
+		}
+		TArray<FVector2f> Points;
+		const int32 Steps = FMath::Max(2, FMath::CeilToInt(48 * Share));
+		for (int32 i = 0; i <= Steps; ++i)
+		{
+			const float A = -HALF_PI + TWO_PI * Share * i / Steps;
+			Points.Add(FVector2f(Centre + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Radius));
+		}
+		FSlateDrawElement::MakeLines(Out, Layer, Geo.ToPaintGeometry(), Points, ESlateDrawEffect::None, Color, true, Thickness);
+	}
+
+	/** The Sunsum bar: dark channel, fill up to Share (tinted), then the frame on top */
+	static void DrawSunsumBar(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Pos, const FVector2D& Size, float Share, const FLinearColor& FillTint)
+	{
+		const FSlateBrush* Back = AnanseUIArt::Image(TEXT("T_UI_SunsumBack"));
+		const FSlateBrush* Fill = AnanseUIArt::Image(TEXT("T_UI_SunsumFill"));
+		const FSlateBrush* Frame = AnanseUIArt::Image(TEXT("T_UI_SunsumFrame"));
+		auto Geom = [&Geo](const FVector2D& P, const FVector2D& S) { return Geo.ToPaintGeometry(FVector2f(S), FSlateLayoutTransform(FVector2f(P))); };
+		if (Back) { FSlateDrawElement::MakeBox(Out, Layer, Geom(Pos, Size), Back); }
+		if (Fill)
+		{
+			// The fill is cut at the share of the channel (the left part of the texture stays whole)
+			const float U = AnanseUIArt::SunsumChannelStart + (AnanseUIArt::SunsumChannelEnd - AnanseUIArt::SunsumChannelStart) * FMath::Clamp(Share, 0.f, 1.f);
+			FSlateBrush Part = *Fill;
+			Part.SetUVRegion(FBox2f(FVector2f(0.f, 0.f), FVector2f(U, 1.f)));
+			FSlateDrawElement::MakeBox(Out, Layer + 1, Geom(Pos, FVector2D(Size.X * U, Size.Y)), &Part, ESlateDrawEffect::None, FillTint);
+		}
+		if (Frame) { FSlateDrawElement::MakeBox(Out, Layer + 2, Geom(Pos, Size), Frame); }
+	}
+
 	static float Attr(const UAbilitySystemComponent* ASC, const FGameplayAttribute& A)
 	{
 		return ASC ? ASC->GetNumericAttribute(A) : 0.f;
@@ -127,42 +165,72 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 	const UAbilitySystemComponent* ASC = Ananse->GetAbilitySystemComponent();
 	const FVector2D ScreenSize = Geo.GetLocalSize();
 
-	// --- Status panel (top left) ---
-	const FVector2D P(24.f, 24.f);
-	Box(Out, Layer, Geo, P, FVector2D(300.f, 150.f), Panel);
-	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 8.f), TEXT("ANANSE"), 13, Accent);
-
+	// --- Vitals (top left), in the art direction's style: the Sunsum (Health) bar, then the Adwene
+	//     orb (a calm mind: Slip readiness) and the Honhom orb (spirit: Odomankoma's Wake) ---
 	const float Health = Attr(ASC, UAnanseAttributeSet::GetHealthAttribute());
 	const float MaxHealth = FMath::Max(1.f, Attr(ASC, UAnanseAttributeSet::GetMaxHealthAttribute()));
-	Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 34.f), FVector2D(200.f, 12.f), Health / MaxHealth, HealthColor);
-	Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 30.f), FString::Printf(TEXT("%.0f"), Health), 10, Text);
-
 	const float Wake = Attr(ASC, UAnanseAttributeSet::GetWakeAttribute());
 	const float MaxWake = FMath::Max(1.f, Attr(ASC, UAnanseAttributeSet::GetMaxWakeAttribute()));
-	Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 58.f), FVector2D(200.f, 8.f), Wake / MaxWake, WakeColor);
-	Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 52.f), TEXT("Wake"), 9, Text);
-
-	// Slip cooldown
-	FString SlipText = TEXT("Slip: ready");
+	float SlipLeft = 0.f;
 	if (ASC)
 	{
 		const TArray<float> Remaining = ASC->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(AnanseGameplayTags::Cooldown_Slip)));
-		float Left = 0.f;
-		for (float R : Remaining) { Left = FMath::Max(Left, R); }
-		if (Left > 0.f)
-		{
-			SlipText = FString::Printf(TEXT("Slip: %.1fs"), Left);
-		}
+		for (float R : Remaining) { SlipLeft = FMath::Max(SlipLeft, R); }
 	}
-	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 80.f), SlipText, 11, Text);
-
 	const UAnanseStaffComponent* Staff = Ananse->GetStaffComponent();
 	const bool bStaffIn = !Staff || Staff->HasStaffInHand();
-	Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 102.f), bStaffIn ? TEXT("Staff: in hand") : TEXT("Staff: thrown  [R] recall"), 11, bStaffIn ? Text : Accent);
-
-	if (Ananse->IsGodMode())
+	const FVector2D P(24.f, 24.f);
+	if (AnanseUIArt::Image(TEXT("T_UI_SunsumFrame")))
 	{
-		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 124.f), TEXT("GOD MODE"), 10, Accent);
+		const FVector2D BarSize(400.f, 400.f / AnanseUIArt::SunsumAspect);
+		const FVector2D BarPos(10.f, 6.f);
+		auto Paint = [&](int32 L, const FSlateBrush* B, const FVector2D& Pos, const FVector2D& Size, const FLinearColor& Tint = FLinearColor::White)
+		{
+			if (B) { FSlateDrawElement::MakeBox(Out, L, Geo.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(Pos))), B, ESlateDrawEffect::None, Tint); }
+		};
+		DrawSunsumBar(Out, Layer, Geo, BarPos, BarSize, Health / MaxHealth, FLinearColor::White);
+		Label(Out, Layer + 4, Geo, BarPos + FVector2D(BarSize.X * 0.5f + 34.f, BarSize.Y * 0.16f), FString::Printf(TEXT("%.0f"), Health), 10, AnanseUIArt::Gold);
+
+		// The two orbs side by side under the bar (stacked they would cover the path ahead)
+		const float Orb = 74.f;
+		const FVector2D AdwenePos(BarPos.X + 64.f, BarPos.Y + BarSize.Y - 18.f);
+		const FVector2D HonhomPos(AdwenePos.X + Orb + 26.f, AdwenePos.Y);
+		const bool bSlipReady = SlipLeft <= 0.f;
+		Paint(Layer + 1, AnanseUIArt::Image(TEXT("T_UI_OrbAdwene")), AdwenePos, FVector2D(Orb), bSlipReady ? FLinearColor::White : FLinearColor(0.45f, 0.5f, 0.5f));
+		Paint(Layer + 1, AnanseUIArt::Image(TEXT("T_UI_OrbHonhom")), HonhomPos, FVector2D(Orb), FLinearColor(0.55f + 0.45f * Wake / MaxWake, 0.55f + 0.45f * Wake / MaxWake, 0.55f + 0.45f * Wake / MaxWake));
+		const float SlipShare = bSlipReady ? 1.f : FMath::Clamp(1.f - SlipLeft / 1.2f, 0.f, 1.f);
+		DrawArc(Out, Layer + 2, Geo, AdwenePos + FVector2D(Orb * 0.5f), Orb * 0.36f, SlipShare, 3.f, FLinearColor(0.45f, 0.95f, 0.85f, bSlipReady ? 0.55f : 0.9f));
+		DrawArc(Out, Layer + 2, Geo, HonhomPos + FVector2D(Orb * 0.5f), Orb * 0.35f, Wake / MaxWake, 4.f, FLinearColor(0.78f, 0.42f, 1.f));
+		Paint(Layer + 3, AnanseUIArt::Image(TEXT("T_UI_OrbFrame")), AdwenePos, FVector2D(Orb));
+		Paint(Layer + 3, AnanseUIArt::Image(TEXT("T_UI_OrbFrame")), HonhomPos, FVector2D(Orb));
+		Paint(Layer + 4, AnanseUIArt::Image(TEXT("T_UI_BadgeDrum")), AdwenePos + FVector2D(Orb * 0.66f), FVector2D(26.f));
+		Paint(Layer + 4, AnanseUIArt::Image(TEXT("T_UI_BadgeSpider")), HonhomPos + FVector2D(Orb * 0.66f), FVector2D(26.f));
+		Label(Out, Layer + 4, Geo, AdwenePos + FVector2D(10.f, Orb + 4.f), bSlipReady ? TEXT("Adwene") : FString::Printf(TEXT("Slip %.1fs"), SlipLeft), 9, bSlipReady ? AnanseUIArt::Teal : Text);
+		Label(Out, Layer + 4, Geo, HonhomPos + FVector2D(10.f, Orb + 4.f), TEXT("Honhom"), 9, AnanseUIArt::Violet);
+		if (!bStaffIn)
+		{
+			Label(Out, Layer + 4, Geo, AdwenePos + FVector2D(0.f, Orb + 22.f), TEXT("Staff thrown - R1 / R to recall"), 10, Accent);
+		}
+		if (Ananse->IsGodMode())
+		{
+			Label(Out, Layer + 4, Geo, AdwenePos + FVector2D(0.f, Orb + 40.f), TEXT("GOD MODE"), 10, Accent);
+		}
+	}
+	else
+	{
+		// No UI art (textures missing): the plain panel
+		Box(Out, Layer, Geo, P, FVector2D(300.f, 150.f), Panel);
+		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 8.f), TEXT("ANANSE"), 13, Accent);
+		Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 34.f), FVector2D(200.f, 12.f), Health / MaxHealth, HealthColor);
+		Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 30.f), FString::Printf(TEXT("%.0f"), Health), 10, Text);
+		Bar(Out, Layer + 1, Geo, P + FVector2D(12.f, 58.f), FVector2D(200.f, 8.f), Wake / MaxWake, WakeColor);
+		Label(Out, Layer + 2, Geo, P + FVector2D(220.f, 52.f), TEXT("Wake"), 9, Text);
+		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 80.f), SlipLeft > 0.f ? FString::Printf(TEXT("Slip: %.1fs"), SlipLeft) : FString(TEXT("Slip: ready")), 11, Text);
+		Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 102.f), bStaffIn ? TEXT("Staff: in hand") : TEXT("Staff: thrown  [R] recall"), 11, bStaffIn ? Text : Accent);
+		if (Ananse->IsGodMode())
+		{
+			Label(Out, Layer + 2, Geo, P + FVector2D(12.f, 124.f), TEXT("GOD MODE"), 10, Accent);
+		}
 	}
 
 	// --- Enemy Composure bars (debug) ---
@@ -303,7 +371,8 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
-	// --- Boss bar (any boss while it is fighting) ---
+	// --- Boss bar (any boss while it is fighting): the Sunsum frame, a blood-red fill, top centre ---
+	bool bBossBarShown = false;
 	for (TActorIterator<AAnanseHungryGhost> It(Ananse->GetWorld()); It; ++It)
 	{
 		if (It->bIsBoss && It->bAware && !It->IsDefeated())
@@ -313,10 +382,23 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			const float BMax = FMath::Max(1.f, Attr(BASC, UAnanseAttributeSet::GetMaxHealthAttribute()));
 			const float BC = Attr(BASC, UAnanseAttributeSet::GetComposureAttribute());
 			const float BCMax = FMath::Max(1.f, Attr(BASC, UAnanseAttributeSet::GetMaxComposureAttribute()));
-			const FVector2D BossPos(ScreenSize.X * 0.5f - 260.f, 28.f);
-			Label(Out, Layer + 2, Geo, BossPos + FVector2D(0.f, -4.f), It->DisplayName.ToString(), 13, Accent);
-			Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 22.f), FVector2D(520.f, 12.f), BH / BMax, HealthColor);
-			Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 40.f), FVector2D(520.f, 6.f), BC / BCMax, It->IsOpenToTwist() ? BrokenColor : ComposureColor);
+			if (AnanseUIArt::Image(TEXT("T_UI_SunsumFrame")))
+			{
+				const FVector2D BossSize(440.f, 440.f / AnanseUIArt::SunsumAspect);
+				const FVector2D BossPos(ScreenSize.X * 0.5f - BossSize.X * 0.5f, -6.f);
+				bBossBarShown = true;
+				DrawSunsumBar(Out, Layer + 1, Geo, BossPos, BossSize, BH / BMax, FLinearColor(1.f, 0.35f, 0.28f));
+				const FString Name = It->DisplayName.ToString();
+				Label(Out, Layer + 5, Geo, FVector2D(ScreenSize.X * 0.5f - Name.Len() * 4.6f, BossPos.Y + BossSize.Y * 0.62f), Name, 13, AnanseUIArt::Gold);
+				Bar(Out, Layer + 5, Geo, FVector2D(ScreenSize.X * 0.5f - 130.f, BossPos.Y + BossSize.Y * 0.62f + 26.f), FVector2D(260.f, 5.f), BC / BCMax, It->IsOpenToTwist() ? BrokenColor : ComposureColor);
+			}
+			else
+			{
+				const FVector2D BossPos(ScreenSize.X * 0.5f - 260.f, 28.f);
+				Label(Out, Layer + 2, Geo, BossPos + FVector2D(0.f, -4.f), It->DisplayName.ToString(), 13, Accent);
+				Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 22.f), FVector2D(520.f, 12.f), BH / BMax, HealthColor);
+				Bar(Out, Layer + 1, Geo, BossPos + FVector2D(0.f, 40.f), FVector2D(520.f, 6.f), BC / BCMax, It->IsOpenToTwist() ? BrokenColor : ComposureColor);
+			}
 			break;
 		}
 	}
@@ -328,7 +410,7 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		if (!Objective.IsEmpty())
 		{
 			const FVector2D ObjSize(640.f, 34.f);
-			const FVector2D ObjPos(ScreenSize.X * 0.5f - ObjSize.X * 0.5f, 84.f);
+			const FVector2D ObjPos(ScreenSize.X * 0.5f - ObjSize.X * 0.5f, bBossBarShown ? 160.f : 84.f);
 			Box(Out, Layer + 1, Geo, ObjPos, ObjSize, Panel);
 			Label(Out, Layer + 2, Geo, ObjPos + FVector2D(16.f, 7.f), FString::Printf(TEXT("OBJECTIVE:  %s"), *Objective), 12, Accent);
 		}

@@ -39,7 +39,8 @@ enum class EAnanseMenuPage : uint8
 	Pause,
 	Settings,
 	Controls,
-	Glossary
+	Glossary,
+	Credits
 };
 
 /**
@@ -91,6 +92,7 @@ protected:
 	virtual void NativeOnInitialized() override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 private:
 
@@ -103,7 +105,12 @@ private:
 
 	void Build();
 	void AddRow(TFunction<FText()> Label, TFunction<void(int32)> Change, bool bOption = false);
-	void AddHeading(const FText& Text, int32 Size, const FLinearColor& Color);
+	void AddHeading(const FText& Text, int32 Size, const FLinearColor& Color, bool bCentre = true);
+	void AddImage(const TCHAR* Texture, const FVector2D& Size);
+	void AddFooter();
+	void StyleRows();
+	/** A row shown but not selectable (Continue with no save) */
+	void AddDisabledRow(const FText& Label);
 	void RefreshLabels();
 	void Back();
 
@@ -123,6 +130,20 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> Box;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UImage> Backdrop;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UImage> Portrait;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class USizeBox> PanelSize;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UBorder> PanelBorder;
+
+	int32 StyledFocus = -2;
 
 	/** Controls page: row being remapped, and whether it waits for a pad button (else a key) */
 	int32 CaptureRow = INDEX_NONE;
