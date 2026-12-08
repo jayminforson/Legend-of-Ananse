@@ -21,6 +21,10 @@ class ANANSE_API UAnanseHUDWidget : public UUserWidget
 
 public:
 
+	/** When the HUD last showed a TWIST prompt (real time; tests) */
+	static double GLastTwistPromptTime;
+
+
 	/** Show Composure bars over all enemies (Ananse.ShowComposure) */
 	static bool bShowAllComposure;
 

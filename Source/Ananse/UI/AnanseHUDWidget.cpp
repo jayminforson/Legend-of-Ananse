@@ -72,7 +72,7 @@ namespace AnanseHUD
 
 	static void Label(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2D& Pos, const FString& Str, int32 Size, const FLinearColor& Color)
 	{
-		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", Size);
+		const FSlateFontInfo Font = AnanseUIArt::BodyFont(Size + 2);
 		FSlateDrawElement::MakeText(Out, Layer, Geo.ToPaintGeometry(FVector2f(600.f, Size * 2.f), FSlateLayoutTransform(FVector2f(Pos))), Str, Font, ESlateDrawEffect::None, Color);
 	}
 
@@ -132,6 +132,8 @@ namespace AnanseHUD
 		return ASC ? ASC->GetNumericAttribute(A) : 0.f;
 	}
 }
+
+double UAnanseHUDWidget::GLastTwistPromptTime = -1.0;
 
 AAnanseCharacter* UAnanseHUDWidget::GetAnanse() const
 {
@@ -257,14 +259,45 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
-	// --- "BROKEN" over every broken enemy ---
-	for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
+	// --- Over every broken enemy: a pulsing gold "(Triangle) TWIST" (a boss that can't be Twisted
+	//     says what to do instead); over a held shield, a ring with the time it has left ---
 	{
-		FVector2D Pos;
-		if (It->IsOpenToTwist() && !It->IsDefeated() && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 150.f), Pos, false))
+		const float Now = (float)Ananse->GetWorld()->GetRealTimeSeconds();
+		const float Pulse = 0.65f + 0.35f * FMath::Sin(Now * 7.f);
+		const bool bPad = Cast<AAnansePlayerController>(PC) && Cast<AAnansePlayerController>(PC)->WasLastInputGamepad();
+		for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
 		{
-			// A boss that can't be Twisted shows what to do instead
-			Label(Out, Layer + 4, Geo, Pos - FVector2D(It->bTwistable ? 34.f : 90.f, 30.f), It->bTwistable ? TEXT("BROKEN") : TEXT("REELING - SILK BIND (L2)"), 12, BrokenColor);
+			FVector2D Pos;
+			if (It->IsDefeated() || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 150.f), Pos, false))
+			{
+				continue;
+			}
+			if (It->IsHeldAsShield())
+			{
+				const float Share = It->GetShieldTimeLeft() / FMath::Max(0.1f, It->GetShieldDuration());
+				DrawArc(Out, Layer + 4, Geo, Pos, 24.f, Share, 4.f, FLinearColor(0.95f, 0.95f, 1.f, 0.9f));
+				Label(Out, Layer + 4, Geo, Pos + FVector2D(-28.f, -50.f), TEXT("SHIELD"), 12, FLinearColor(0.9f, 0.95f, 1.f));
+				continue;
+			}
+			if (!It->IsOpenToTwist())
+			{
+				continue;
+			}
+			if (!It->bTwistable)
+			{
+				Label(Out, Layer + 4, Geo, Pos - FVector2D(90.f, 30.f), TEXT("REELING - SILK BIND (L2)"), 12, BrokenColor);
+				continue;
+			}
+			FLinearColor C = BrokenColor;
+			C.A = Pulse;
+			const float Size = 26.f + 6.f * Pulse;
+			if (const FSlateBrush* Tri = bPad ? AnanseUIArt::Image(TEXT("T_UI_PadTriangle")) : nullptr)
+			{
+				FSlateDrawElement::MakeBox(Out, Layer + 5, Geo.ToPaintGeometry(FVector2f(Size, Size), FSlateLayoutTransform(FVector2f(Pos + FVector2D(-48.f - Size * 0.5f, -36.f - Size * 0.5f)))), Tri, ESlateDrawEffect::None, FLinearColor(1.f, 1.f, 1.f, Pulse));
+			}
+			FSlateDrawElement::MakeText(Out, Layer + 5, Geo.ToPaintGeometry(FVector2f(200.f, 40.f), FSlateLayoutTransform(FVector2f(Pos + FVector2D(bPad ? -30.f : -50.f, -50.f)))),
+				bPad ? FString(TEXT("TWIST")) : FString(TEXT("[V] TWIST")), AnanseUIArt::TitleFont(FMath::RoundToInt(18.f + 3.f * Pulse)), ESlateDrawEffect::None, C);
+			GLastTwistPromptTime = Now;
 		}
 	}
 
@@ -371,7 +404,8 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
-	// --- Boss bar (any boss while it is fighting): the Sunsum frame, a blood-red fill, top centre ---
+	// --- Boss bar (any boss while it is fighting). The Sunsum frame is Ananse's alone: bosses keep the
+	//     plain bar until Jaymin's art for major and minor bosses arrives ---
 	bool bBossBarShown = false;
 	for (TActorIterator<AAnanseHungryGhost> It(Ananse->GetWorld()); It; ++It)
 	{
@@ -382,7 +416,7 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			const float BMax = FMath::Max(1.f, Attr(BASC, UAnanseAttributeSet::GetMaxHealthAttribute()));
 			const float BC = Attr(BASC, UAnanseAttributeSet::GetComposureAttribute());
 			const float BCMax = FMath::Max(1.f, Attr(BASC, UAnanseAttributeSet::GetMaxComposureAttribute()));
-			if (AnanseUIArt::Image(TEXT("T_UI_SunsumFrame")))
+			if (false) // (kept for when the boss art lands: a framed bar in the same place)
 			{
 				const FVector2D BossSize(440.f, 440.f / AnanseUIArt::SunsumAspect);
 				const FVector2D BossPos(ScreenSize.X * 0.5f - BossSize.X * 0.5f, -6.f);
@@ -421,7 +455,7 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			const FVector2D CardSize(780.f, 190.f);
 			const FVector2D CardPos = (ScreenSize - CardSize) * 0.5f - FVector2D(0.f, 80.f);
 			Box(Out, Layer + 6, Geo, CardPos, CardSize, FLinearColor(0.f, 0.f, 0.f, 0.75f));
-			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 22.f), Title, 22, Accent);
+			FSlateDrawElement::MakeText(Out, Layer + 7, Geo.ToPaintGeometry(FVector2f(740.f, 50.f), FSlateLayoutTransform(FVector2f(CardPos + FVector2D(28.f, 18.f)))), Title, AnanseUIArt::TitleFont(24), ESlateDrawEffect::None, Accent);
 			Label(Out, Layer + 7, Geo, CardPos + FVector2D(28.f, 72.f), Body, 15, Text);
 		}
 		const FString Prompt = APC->GetPromptText().ToString();

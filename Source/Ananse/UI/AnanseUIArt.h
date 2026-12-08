@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Styling/SlateBrush.h"
+#include "Fonts/SlateFontInfo.h"
 
 class UTexture2D;
 
@@ -21,6 +22,12 @@ namespace AnanseUIArt
 
 	/** A 9-slice brush (Margin is the share of the texture that doesn't stretch) */
 	ANANSE_API const FSlateBrush* Box(const TCHAR* Name, float Margin);
+
+	/** Cinzel (SIL OFL): titles and story card titles. Falls back to the engine font if the file is missing */
+	ANANSE_API FSlateFontInfo TitleFont(int32 Size);
+
+	/** Alegreya Sans (SIL OFL): menu items, prompts and labels */
+	ANANSE_API FSlateFontInfo BodyFont(int32 Size, bool bBold = true);
 
 	/** The Sunsum bar's channel, in the texture's width (0..1): where the fill starts and ends */
 	constexpr float SunsumChannelStart = 170.f / 1024.f;

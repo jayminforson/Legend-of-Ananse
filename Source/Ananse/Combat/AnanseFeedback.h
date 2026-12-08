@@ -27,6 +27,7 @@ namespace AnanseFeedback
 		Twist,
 		Broken,     // an enemy's Composure breaks
 		LockOn,
+		Denied,     // a dull thud: nothing to do that to
 	};
 
 	ANANSE_API void PlaySfx(const UObject* WorldContext, ESfx Sound, float Volume = 1.f);

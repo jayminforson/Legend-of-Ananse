@@ -3,6 +3,10 @@
 #include "AnanseUIArt.h"
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
+#include "Fonts/CompositeFont.h"
+#include "HAL/FileManager.h"
+#include "Misc/Paths.h"
+#include "Styling/CoreStyle.h"
 
 namespace
 {
@@ -40,8 +44,36 @@ namespace
 	}
 }
 
+namespace
+{
+	/** A font from a TTF staged with the game (Content/Ananse/UI/Fonts, see DirectoriesToAlwaysStageAsUFS) */
+	TSharedPtr<const FCompositeFont> LoadFontFile(const TCHAR* File)
+	{
+		const FString Path = FPaths::ProjectContentDir() / TEXT("Ananse/UI/Fonts") / File;
+		if (!IFileManager::Get().FileExists(*Path))
+		{
+			return nullptr;
+		}
+		return MakeShared<FStandaloneCompositeFont>(FName(File), Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+	}
+}
+
 namespace AnanseUIArt
 {
+	FSlateFontInfo TitleFont(int32 Size)
+	{
+		static TSharedPtr<const FCompositeFont> Font = LoadFontFile(TEXT("Cinzel-Variable.ttf"));
+		return Font.IsValid() ? FSlateFontInfo(Font, Size) : FCoreStyle::GetDefaultFontStyle("Bold", Size);
+	}
+
+	FSlateFontInfo BodyFont(int32 Size, bool bBold)
+	{
+		static TSharedPtr<const FCompositeFont> Regular = LoadFontFile(TEXT("AlegreyaSans-Regular.ttf"));
+		static TSharedPtr<const FCompositeFont> Bold = LoadFontFile(TEXT("AlegreyaSans-Bold.ttf"));
+		const TSharedPtr<const FCompositeFont>& Font = bBold ? Bold : Regular;
+		return Font.IsValid() ? FSlateFontInfo(Font, Size) : FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
+	}
+
 	UTexture2D* Texture(const TCHAR* Name)
 	{
 		FEntry* E = Find(Name, Name, [](FSlateBrush&) {});
