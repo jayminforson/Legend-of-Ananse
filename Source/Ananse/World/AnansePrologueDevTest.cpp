@@ -263,6 +263,10 @@ namespace AnansePrologueTest
 			});
 			Step(1.4f, [i]()
 			{
+				// Aim again right before pulling (landing can turn the camera)
+				AActor* Anchor = Get<AActor>(*FString::Printf(TEXT("Climb_Anchor_%d"), i));
+				G->Player->GetLockOnComponent()->ClearLockOn();
+				PC()->SetControlRotation((IAnanseLockOnTarget::Execute_GetLockOnLocation(Anchor) - G->Player->GetActorLocation()).Rotation());
 				Check(G->Player->GetSilkPullComponent()->SilkPull() == EAnanseSilkPullResult::Zip, FString::Printf(TEXT("climb: zip to anchor %d"), i + 1));
 			});
 			Step(0.1f, [i]()
