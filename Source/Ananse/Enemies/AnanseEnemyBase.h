@@ -104,7 +104,7 @@ public:
 
 	/** Not defeated, held, pinned, staggered or broken */
 	UFUNCTION(BlueprintPure, Category="Attack")
-	bool CanAttack() const;
+	virtual bool CanAttack() const;
 
 	UFUNCTION(BlueprintPure, Category="Attack")
 	bool IsAttacking() const { return AttackPhase != EAnanseEnemyAttackPhase::Idle; }
@@ -181,6 +181,10 @@ public:
 
 	/** Tied to Holder's front as a shield for Duration, absorbing one enemy attack */
 	void TwistHoldAsShield(AAnanseCharacter* Holder, float Duration);
+
+	/** Seconds left as Ananse's shield (0 when not held) */
+	float GetShieldTimeLeft() const;
+	float GetShieldDuration() const { return ShieldDuration; }
 
 	/** Let go of a held shield. bAbsorbedHit = it took an attack for Ananse */
 	void ReleaseFromShield(bool bAbsorbedHit);
@@ -271,6 +275,7 @@ private:
 	FTimerHandle RecoveryTimer;
 	FTimerHandle FlingTimer;
 	FTimerHandle ShieldTimer;
+	float ShieldDuration = 1.f;
 	double LastComposureLossTime = -1000.0;
 	double BrokenSinceTime = 0.0;
 	TWeakObjectPtr<AAnanseEnemyBase> FlingTarget;

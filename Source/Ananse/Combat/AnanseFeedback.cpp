@@ -30,6 +30,7 @@ namespace AnanseFeedback
 		case ESfx::PerfectSlip: Duration = 0.35f; break;
 		case ESfx::Slip: Duration = 0.2f; break;
 		case ESfx::Hurt: Duration = 0.2f; break;
+		case ESfx::Denied: Duration = 0.18f; break;
 		default: break;
 		}
 		const int32 Samples = FMath::CeilToInt(Duration * SampleRate);
@@ -80,6 +81,9 @@ namespace AnanseFeedback
 				break;
 			case ESfx::LockOn:      // short click
 				V = Sine(1800.f) * FMath::Exp(-U * 25.f) * 0.5f;
+				break;
+			case ESfx::Denied:      // dull, muffled double thud
+				V = Sine(110.f - 30.f * U) * FMath::Exp(-U * 7.f) * (U < 0.45f || U > 0.55f ? 0.7f : 0.f);
 				break;
 			}
 			Out[i] = (int16)FMath::Clamp(V * Attack * 26000.f, -32767.f, 32767.f);

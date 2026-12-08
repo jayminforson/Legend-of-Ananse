@@ -39,7 +39,13 @@ void AAnanseRiverCurrent::Tick(float DeltaSeconds)
 		const float FeetZ = Character->GetActorLocation().Z - Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		if (Move && Move->MovementMode != MOVE_None && FeetZ < GetActorLocation().Z + SurfaceOffset)
 		{
-			Actor->AddActorWorldOffset(Drift, true);
+			FHitResult Hit;
+			Actor->AddActorWorldOffset(Drift, true, &Hit);
+			if (Hit.bBlockingHit && Hit.ImpactNormal.Z < 0.7f)
+			{
+				// Wedged against the bank or under the bridge: the water still carries you on (never stuck)
+				Actor->AddActorWorldOffset(Drift * (1.f - Hit.Time), false, nullptr, ETeleportType::TeleportPhysics);
+			}
 		}
 	}
 }

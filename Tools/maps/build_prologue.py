@@ -7,7 +7,7 @@ Builds /Game/Ananse/Maps/Lvl_Prologue: the Prologue in grey box (engine shapes o
   D  Funeral-ground gauntlet: two waves of ghosts, explosive pots, a ledge over a pit.
   E  Story beat (Owuo's herald takes Ntikuma), silk-thread climb up an anchor chain, end card.
 
-Story text is placeholder, marked [TODO story] for Jaymin.
+Story text is a draft for Jaymin to approve: Docs/story/act1_cards.md.
 
 Run headless from the repo root (delete the old .umap first if rebuilding):
   "<UE_5.7>/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/Ananse.uproject" \\
@@ -250,7 +250,7 @@ ntikuma.set_editor_property("figure", unreal.AnanseFigureKind.NTIKUMA)
 
 spawn(unreal.PlayerStart, (0, 0, 100), (0, 0, 0), "PlayerStart")
 story((80, 0, 150), (120, 1400, 300), CARD, "The compound of Kweku Ananse",
-      "[TODO story] Dusk settles over the village. Something is wrong at the funeral ground beyond the path.", 6.0, "Story_Intro",
+      "Dusk settles over the village. From the funeral ground beyond the path comes the sound of a drum no living hand is beating.", 6.0, "Story_Intro",
       objective="Leave the compound - follow the silk lights east to the gap in the wall", area="Ananse's Compound")
 story((450, 0, 150), (100, 1400, 300), PROMPT, "",
       "Move: left stick / WASD.  Camera: right stick / mouse.  Jump: Cross / Space.", 6.0, "Tutorial_Move")
@@ -327,7 +327,7 @@ piece(VIL + "SM_VIL_BrokenPotSet", (7300, 900, 0), 0, "Prop_WraithPots_0")
 piece(VIL + "SM_VIL_BrokenPotSet", (9000, -900, 0), 120, "Prop_WraithPots_1")
 wraith = spawn(cls("AnanseGraveKeeper"), (8400, 0, 150), (0, 180, 0), "GraveKeeper")
 story((7250, 0, 150), (100, 600, 300), CARD, "The Grave-Keeper",
-      "[TODO story] A keeper of the dead bars the way to the funeral ground.\nWhen it rears up for its Grave Slam, slip it (Circle / Option).", 6.0, "Story_GraveKeeper",
+      "A keeper of the dead bars the way: the graves have woken, and it wants no spider among them.\nWhen it rears up for its Grave Slam, slip it (Circle / Option).", 6.0, "Story_GraveKeeper",
       objective="Defeat the Grave-Keeper - slip its Grave Slam (Circle / Option)", area="The Village Shrine")
 # Landmark: a tall grave obelisk
 paint(box((8100, -880, 750), (180, 180, 1500), "Landmark_Obelisk"), LATERITE)
@@ -347,7 +347,7 @@ spawner.set_extent(unreal.Vector(150, 1100, 300))
 spawner.add_wave([unreal.Vector(1100, 0, 0), unreal.Vector(1400, -600, 0), unreal.Vector(1400, 700, 0)])
 spawner.add_wave([unreal.Vector(1900, 300, 0), unreal.Vector(2100, -500, 0), unreal.Vector(2300, 900, 0)])
 story((9700, 400, 150), (100, 1100, 300), CARD, "The funeral ground",
-      "[TODO story] The restless dead gather. The pots of palm oil and the edge of the pit are your friends.", 6.0, "Story_Gauntlet",
+      "Owuo's wraiths pour into the funeral ground. Hold it - the pots of palm oil and the edge of the pit are your friends.", 6.0, "Story_Gauntlet",
       objective="Survive both waves of ghosts - pots and the pit edge help", area="The Funeral Ground")
 earth(9200, 12600, -700, 1500, "Gauntlet")
 piece(VIL + "SM_VIL_FuneralCanopy_6m", (10600, 1100, 0), 0, "Prop_FuneralCanopy", collide=False)
@@ -367,15 +367,15 @@ spawner.set_editor_property("linked_gate", gauntlet_gate)
 # ---------------------------------------------------------------- E: the herald, the climb, the end
 floor(12600, 13700, -300, 1100, "End_Floor")
 earth(12600, 13700, -300, 1100, "End")
-story((12800, 400, 150), (120, 700, 300), CARD, "Owuo's herald takes Ntikuma",
-      "[TODO story] Placeholder: Death's herald seizes Ananse's son Ntikuma and carries him up into the sky.\nFollow the thread.", 7.0, "Story_Herald",
-      objective="Climb the silk thread: L1 / F by each glowing white anchor", area="The Sky Road")
-herald = spawn(cls("AnanseStoryFigure"), (13250, 750, 0), (0, 200, 0), "OwuoHerald")
-herald.set_editor_property("figure", unreal.AnanseFigureKind.OWUO_HERALD)
-taken = spawn(cls("AnanseStoryFigure"), (13100, 850, 0), (0, 200, 0), "Ntikuma_Taken")
+# A shrine (full heal) before the herald's arena, as before every boss
+shrine(12750, -150, "Shrine_Herald", (120, 700, 300))
+story((12950, 400, 150), (100, 700, 300), CARD, "Owuo's herald",
+      "Drums sound from the sky road. Owuo, Death himself, has sent his herald for Ntikuma.\nStand your ground.", 6.0, "Story_Herald",
+      objective="Stand against Owuo's herald", area="The Sky Road")
+# The Prologue boss: a short fight Ananse can't win - the herald takes Ntikuma (AAnanseOwuoHerald)
+spawn(cls("AnanseOwuoHerald"), (13350, 500, 130), (0, 200, 0), "OwuoHerald")
+taken = spawn(cls("AnanseStoryFigure"), (13450, 900, 0), (0, 200, 0), "Ntikuma_Taken")
 taken.set_editor_property("figure", unreal.AnanseFigureKind.NTIKUMA)
-story((13050, 400, 150), (100, 700, 300), PROMPT, "",
-      "Climb the silk thread: by each glowing white anchor, press L1 / F to zip up.", 8.0, "Tutorial_Climb")
 climb = [(13450, 400, 500), (13950, 800, 1000), (14450, 400, 1500), (14950, 0, 2000)]
 for i, (x, y, top) in enumerate(climb):
     tower(x, y, top, "Climb_Tower_%d" % i)
@@ -384,7 +384,7 @@ for i, (x, y, top) in enumerate(climb):
     anchor.set_landing_offset(unreal.Vector(170, 0, -500))
     hook_post(x - 170, y, top, top + 500, "Climb_AnchorPost_%d" % i)
 end = story((14950, 0, top + 150), (180, 180, 200), CARD, "Gate of the Sky Court",
-      "[TODO story] Ananse climbs after his son, into the realm of the Sky God.", 5.0, "Story_End")
+      "At the top of the thread waits Nyame, the Sky God, keeper of every story. Ananse has come to bargain for his son.", 5.0, "Story_End")
 end.set_editor_property("next_level", "Lvl_Act1_Tano")   # on to Act I
 
 # ---------------------------------------------------------------- safety net

@@ -121,6 +121,8 @@ void AAnanseOnini::EnterPhase(EAnanseOniniPhase NewPhase)
 		Say(TEXT(""), TEXT("Onini grows careless in his anger. Tricks will shake him: pins, pulls, binds, pots."), 7.f);
 		break;
 	case EAnanseOniniPhase::Trick:
+		TrickTime = 0.f;
+		ThrashLeft = 2.5f;
 		Say(TEXT(""), TEXT("Onini is reeling! Silk Bind him (L2 / G) to the fallen palm branch - he will stretch along it to prove his length, and the silk ties him there."), 12.f);
 		if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 		{
@@ -129,13 +131,19 @@ void AAnanseOnini::EnterPhase(EAnanseOniniPhase NewPhase)
 		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("SILK BIND HIM! (L2 / G)"), FLinearColor(1.f, 0.85f, 0.2f), 2.f);
 		break;
 	case EAnanseOniniPhase::Defeated:
-		Say(TEXT("Onini is bound"), TEXT("[TODO story] Stretched along the palm branch to prove his length, Onini is tied fast.\nAnanse has the python for Nyame."), 6.f);
+		// [DRAFT story] see Docs/story/act1_cards.md
+		Say(TEXT("Onini is bound"), TEXT("\"Are you longer than this palm branch?\" Ananse asked. Onini stretched out along it to prove it, and Ananse tied him fast - only to measure him, of course.\nThe first of Nyame's prices is paid."), 8.f);
 		{
+			FTimerHandle CostHandle;
+			GetWorldTimerManager().SetTimer(CostHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				Say(TEXT("The price of a trick"), TEXT("The river people saw the python tied by a lie. \"Ananse the cheat,\" they call him now, and the Tano will remember it.\nAnanse has Onini for Nyame. His good name stays behind on the riverbank."), 8.f);
+			}), 8.f, false);
 			FTimerHandle EndHandle;
 			GetWorldTimerManager().SetTimer(EndHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
 			{
-				Say(TEXT("End of the Act I slice"), TEXT("Thank you for playing. More of Ananse's tale is coming.\nPress Esc for the menu."), 0.f);
-			}), 6.f, false);
+				Say(TEXT("To be continued"), TEXT("Three prices remain: the Mmoboro hornets, Osebo the leopard and Mmoatia - and the one Ananse added himself.\nThank you for playing. Press Options / Esc for the menu."), 0.f);
+			}), 16.f, false);
 		}
 		break;
 	default:
@@ -161,15 +169,15 @@ bool AAnanseOnini::PerformAttack()
 		TelegraphTime = 1.1f;
 		AttackReach = 400.f;
 		AttackHalfAngle = 180.f;
-		AttackDamage = 22.f;
+		AttackDamage = 18.f;
 	}
 	else
 	{
 		// Lunge: long, narrow strike - sidestep or slip
-		TelegraphTime = 0.8f;
+		TelegraphTime = 0.9f;
 		AttackReach = 680.f;
 		AttackHalfAngle = 22.f;
-		AttackDamage = 18.f;
+		AttackDamage = 15.f;
 	}
 	if (!Super::PerformAttack())
 	{
@@ -213,6 +221,16 @@ void AAnanseOnini::OnComposureLost(float Amount)
 		UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
 		ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetComposureAttribute(), ASC->GetNumericAttribute(UAnanseAttributeSet::GetComposureAttribute()) + Amount);
 	}
+}
+
+bool AAnanseOnini::CanAttack() const
+{
+	if (Phase == EAnanseOniniPhase::Trick)
+	{
+		// Reeling but still dangerous: he thrashes (only when the thrash timer lets him)
+		return (bThrashing || IsAttacking()) && !bStretched && MoveAlpha < 0.f && !IsDefeated() && !IsImmobilised() && !IsHeldAsShield();
+	}
+	return Super::CanAttack();
 }
 
 void AAnanseOnini::HandleOniniBroken(AAnanseEnemyBase* Enemy, bool bBroken)
@@ -266,6 +284,42 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 			{
 				Segments[i]->SetRelativeLocation(FVector(500.f - i * 90.f, 0.f, -40.f));
 			}
+		}
+	}
+	else if (!bStretched && !bTieOnArrival && Phase == EAnanseOniniPhase::Trick && !IsDefeated())
+	{
+		TrickTime += DeltaSeconds;
+		ThrashLeft -= DeltaSeconds;
+		if (TrickTime >= CalmAfter && !IsAttacking() && !IsImmobilised())
+		{
+			// Nobody bound him: he gathers himself and fights on (phase 2 again)
+			Calms++;
+			UE_LOG(LogAnanse, Log, TEXT("Onini calms down (%d) - back to phase 2"), Calms);
+			EnterPhase(EAnanseOniniPhase::Composure);
+			UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+			ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetComposureAttribute(), MaxComposureValue * CalmComposure);
+			AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("ONINI GATHERS HIMSELF"), FLinearColor(1.f, 0.4f, 0.1f), 1.6f);
+			Say(TEXT(""), TEXT("Onini gathers himself - break his Composure again, then Silk Bind him (L2 / G) to the palm branch before he recovers."), 7.f);
+			if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+			{
+				PC->SetObjective(NSLOCTEXT("Ananse", "OniniAgainObjective", "Break Onini's Composure again, then Silk Bind him to the palm branch"));
+			}
+		}
+		else if (ThrashLeft <= 0.f && !IsAttacking() && !IsImmobilised())
+		{
+			// A wide, slow thrash: slip it
+			ThrashLeft = ThrashEvery;
+			TelegraphTime = 1.1f;
+			AttackReach = 380.f;
+			AttackHalfAngle = 180.f;
+			AttackDamage = 12.f;
+			bThrashing = true;
+			if (AAnanseHungryGhost::PerformAttack())
+			{
+				Thrashes++;
+				UE_LOG(LogAnanse, Log, TEXT("Onini thrashes (%d)"), Thrashes);
+			}
+			bThrashing = false;
 		}
 	}
 	else if (bStretched && Phase == EAnanseOniniPhase::Trick)

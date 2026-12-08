@@ -45,6 +45,15 @@ public:
 	UFUNCTION(BlueprintPure, Category="UI")
 	bool IsPauseMenuOpen() const;
 
+	/** The start-of-game menu (Continue, New Game, Settings, Quit) */
+	void OpenMainMenu(bool bFreshStart);
+
+	/** The open menu, if any (tests and the bot read it) */
+	UAnansePauseMenuWidget* GetMenu() const;
+
+	/** Has the start-of-game menu been shown in this run of the game */
+	static bool bMainMenuShownThisRun;
+
 	/** Show a story text card (centre screen) for Duration seconds. 0 = until replaced */
 	UFUNCTION(BlueprintCallable, Category="UI")
 	void ShowTextCard(const FText& Title, const FText& Body, float Duration);
@@ -52,6 +61,12 @@ public:
 	/** Show a tutorial prompt (lower screen) for Duration seconds */
 	UFUNCTION(BlueprintCallable, Category="UI")
 	void ShowPrompt(const FText& Text, float Duration);
+
+	/** A spoken line, shown as a subtitle with the speaker's name when subtitles are on */
+	UFUNCTION(BlueprintCallable, Category="UI")
+	void ShowSubtitle(const FText& Speaker, const FText& Line, float Duration);
+	FText GetSubtitleSpeaker() const { return SubtitleSpeaker; }
+	FText GetSubtitleLine() const { return SubtitleLine; }
 
 	/** Big area name across the screen for a few seconds ("The Village") */
 	UFUNCTION(BlueprintCallable, Category="UI")
@@ -92,6 +107,9 @@ private:
 	FText AreaBanner;
 	double AreaBannerTime = -100.0;
 	float PromptTimeLeft = 0.f;
+	FText SubtitleSpeaker;
+	FText SubtitleLine;
+	float SubtitleTimeLeft = 0.f;
 
 protected:
 

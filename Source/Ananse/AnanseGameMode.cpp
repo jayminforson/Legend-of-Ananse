@@ -1,6 +1,9 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AnanseGameMode.h"
+#include "AnanseSettings.h"
+#include "AnanseShrine.h"
+#include "Kismet/GameplayStatics.h"
 
 #include "AnansePlayerCharacter.h"
 #include "AnansePlayerController.h"
@@ -20,6 +23,39 @@ AAnanseGameMode::AAnanseGameMode()
 	// Pure C++ defaults so maps work without the (gitignored) template Blueprints
 	DefaultPawnClass = AAnansePlayerCharacter::StaticClass();
 	PlayerControllerClass = AAnansePlayerController::StaticClass();
+}
+
+void AAnanseGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	ContinueShrine = UGameplayStatics::ParseOption(Options, TEXT("shrine"));
+}
+
+void AAnanseGameMode::StartPlay()
+{
+	Super::StartPlay();
+	AnanseSettings::ApplyGraphics();
+	if (ContinueShrine.IsEmpty())
+	{
+		return;
+	}
+	// Continue from Ananse Ntontan: light the saved shrine and come back there
+	FTimerHandle H;
+	GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		AAnanseCharacter* Ananse = PC ? Cast<AAnanseCharacter>(PC->GetPawn()) : nullptr;
+		for (TActorIterator<AAnanseShrine> It(GetWorld()); It && Ananse; ++It)
+		{
+			if (It->GetName() == ContinueShrine)
+			{
+				It->Activate(Ananse);
+				RespawnAtCheckpoint(PC);
+				UE_LOG(LogAnanse, Log, TEXT("Continue: back at %s"), *ContinueShrine);
+				break;
+			}
+		}
+	}), 0.2f, false);
 }
 
 void AAnanseGameMode::SetCheckpoint(AActor* Checkpoint, const FTransform& RespawnTransform)

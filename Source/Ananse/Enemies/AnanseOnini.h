@@ -54,6 +54,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini", meta=(Units="s"))
 	float StretchTime = 7.f;
 
+	/** While reeling, he thrashes this often (a wide coil to slip) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini", meta=(Units="s"))
+	float ThrashEvery = 4.5f;
+
+	/** Left reeling this long without being bound or taunted, he calms back into phase 2 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini", meta=(Units="s"))
+	float CalmAfter = 25.f;
+
+	/** Share of his Composure he has back when he calms down */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini", meta=(ClampMin="0", ClampMax="1"))
+	float CalmComposure = 0.4f;
+
 	/** The palm branch of the trick (found nearby if not set) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini")
 	TObjectPtr<AAnansePalmBranch> PalmBranch;
@@ -65,6 +77,10 @@ public:
 	bool IsStretched() const { return bStretched; }
 
 	int32 GetAvoidedAttacks() const { return Avoided; }
+	int32 GetThrashCount() const { return Thrashes; }
+	int32 GetCalmCount() const { return Calms; }
+
+	virtual bool CanAttack() const override;
 
 	/** Jump straight to a phase (debug / tests) */
 	void ForcePhase(EAnanseOniniPhase NewPhase);
@@ -106,6 +122,11 @@ private:
 	int32 Avoided = 0;
 	int32 AttackCount = 0;
 	bool bStretched = false;
+	bool bThrashing = false;
+	float TrickTime = 0.f;
+	float ThrashLeft = 0.f;
+	int32 Thrashes = 0;
+	int32 Calms = 0;
 	/** Bound towards the branch before he stretched: tie him as soon as he lies along it */
 	bool bTieOnArrival = false;
 	float StretchLeft = 0.f;
