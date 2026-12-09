@@ -19,15 +19,32 @@ SHOTS_SANDBOX="$HOME/Library/Containers/com.YourCompany.Ananse/Data/Library/Appl
 SHOTS_PLAIN="$HOME/Library/Application Support/Epic/Ananse/Saved/Screenshots"
 MARK=$(mktemp)
 sleep 1
+LOGDIR_ANY="$HOME/Library/Containers/com.YourCompany.Ananse/Data/Library/Logs/Ananse"
+[ -d "$LOGDIR_ANY" ] || LOGDIR_ANY="$HOME/Library/Logs/Ananse"
 
-"$APP/Contents/MacOS/Ananse" $MAP -windowed -resx=1280 -resy=720 -nosplash -nosave \
-	-ExecCmds="Ananse.PauseAI,Ananse.SmokeShot 6" -log=smoke-test.log >/dev/null 2>&1 &
-PID=$!
-# Give up after 3 minutes
-( sleep 180; kill $PID 2>/dev/null ) &
-WATCHDOG=$!
-wait $PID || true
-kill $WATCHDOG 2>/dev/null || true
+# Run the app with a watchdog: kill it (SIGKILL if it ignores SIGTERM) after MAXSECS, or sooner
+# when its log stops growing for 180 s (e.g. stuck on the first frame); then show the log's tail.
+# Usage: watch_run <logname> <maxsecs> <app args...>
+watch_run() {
+	WLOG="$LOGDIR_ANY/$1"; MAXS=$2; shift 2
+	"$APP/Contents/MacOS/Ananse" "$@" -log="$(basename "$WLOG")" >/dev/null 2>&1 &
+	WPID=$!
+	T=0; LAST=-1; STILL=0
+	while kill -0 $WPID 2>/dev/null; do
+		sleep 5; T=$((T + 5))
+		SIZE=$(stat -f %z "$WLOG" 2>/dev/null || echo 0)
+		if [ "$SIZE" = "$LAST" ]; then STILL=$((STILL + 5)); else STILL=0; LAST=$SIZE; fi
+		if [ $T -ge $MAXS ] || [ $STILL -ge 180 ]; then
+			echo "WATCHDOG: $1 stopped after ${T}s (log still for ${STILL}s) - last lines:" >&2
+			tail -5 "$WLOG" >&2
+			kill $WPID 2>/dev/null; sleep 5; kill -9 $WPID 2>/dev/null
+			break
+		fi
+	done
+	wait $WPID 2>/dev/null || true
+}
+
+watch_run smoke-test.log 180 $MAP -windowed -resx=1280 -resy=720 -nosplash -nosave -ExecCmds="Ananse.PauseAI,Ananse.SmokeShot 6"
 
 SHOT=$(find "$SHOTS_SANDBOX" "$SHOTS_PLAIN" -name "*.png" -newer "$MARK" 2>/dev/null | head -1)
 rm -f "$MARK"
@@ -70,13 +87,7 @@ PY
 LOGDIR="$HOME/Library/Containers/com.YourCompany.Ananse/Data/Library/Logs/Ananse"
 [ -d "$LOGDIR" ] || LOGDIR="$HOME/Library/Logs/Ananse"
 rm -f "$LOGDIR/smoke-input.log"
-"$APP/Contents/MacOS/Ananse" $MAP -windowed -resx=1280 -resy=720 -nosplash -nosave \
-	-ExecCmds="Ananse.PauseAI,Ananse.InputSelfTest quit" -log=smoke-input.log >/dev/null 2>&1 &
-PID=$!
-( sleep 180; kill $PID 2>/dev/null ) &
-WATCHDOG=$!
-wait $PID || true
-kill $WATCHDOG 2>/dev/null || true
+watch_run smoke-input.log 180 $MAP -windowed -resx=1280 -resy=720 -nosplash -nosave -ExecCmds="Ananse.PauseAI,Ananse.InputSelfTest quit"
 
 RESULT=$(grep -h "INPUTTEST DONE" "$LOGDIR/smoke-input.log" 2>/dev/null | tail -1)
 grep -h "INPUTTEST FAIL" "$LOGDIR/smoke-input.log" 2>/dev/null | sed 's/.*INPUTTEST/INPUTTEST/' >&2 || true
@@ -88,13 +99,7 @@ esac
 
 # ---- 3. Onini, with pad input only
 rm -f "$LOGDIR/smoke-onini.log"
-"$APP/Contents/MacOS/Ananse" /Game/Ananse/Maps/Lvl_Act1_Tano -windowed -resx=1280 -resy=720 -nosplash -nosave \
-	-ExecCmds="Ananse.OniniBotTest quit" -log=smoke-onini.log >/dev/null 2>&1 &
-PID=$!
-( sleep 420; kill $PID 2>/dev/null ) &
-WATCHDOG=$!
-wait $PID || true
-kill $WATCHDOG 2>/dev/null || true
+watch_run smoke-onini.log 420 /Game/Ananse/Maps/Lvl_Act1_Tano -windowed -resx=1280 -resy=720 -nosplash -nosave -ExecCmds="Ananse.OniniBotTest quit"
 
 RESULT=$(grep -h "ONINIBOT DONE" "$LOGDIR/smoke-onini.log" 2>/dev/null | tail -1)
 grep -h "ONINIBOT FAIL" "$LOGDIR/smoke-onini.log" 2>/dev/null | sed 's/.*ONINIBOT/ONINIBOT/' >&2 || true
