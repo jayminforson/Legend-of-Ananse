@@ -301,6 +301,19 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		}
 	}
 
+	// --- Signature (heavy) wind-ups: always marked, red with a double bar, so the big one is readable ---
+	for (TActorIterator<AAnanseEnemyBase> It(Ananse->GetWorld()); It; ++It)
+	{
+		FVector2D Pos;
+		if (!It->IsDefeated() && It->bSignatureAttack && It->GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph
+			&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, It->GetActorLocation() + FVector(0.f, 0.f, 240.f), Pos, false))
+		{
+			const float P = 0.6f + 0.4f * FMath::Sin((float)Ananse->GetWorld()->GetRealTimeSeconds() * 14.f);
+			Frame(Out, Layer + 5, Geo, Pos, 22.f + 6.f * P, 5.f, FLinearColor(1.f, 0.1f, 0.05f, P));
+			Label(Out, Layer + 6, Geo, Pos - FVector2D(9.f, 16.f), TEXT("!!"), 22, FLinearColor(1.f, 0.9f, 0.85f));
+		}
+	}
+
 	// --- Danger markers (Settings > Colour-blind-safe markers): a shape, not just a colour ---
 	if (AnanseSettings::Get().bColourBlindMarkers)
 	{

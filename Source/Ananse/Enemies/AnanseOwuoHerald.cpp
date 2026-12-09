@@ -150,15 +150,34 @@ bool AAnanseOwuoHerald::PerformAttack()
 	{
 		return false;
 	}
-	const bool bNextIsCall = ((AttackCount + 1) % 3) == 0;
+	const int32 Move = AttackCount % 5;
+	const bool bNextIsCall = Move == 2;
+	bSignatureAttack = Move == 4;
 	float Damage;
-	if (bNextIsCall)
+	if (bSignatureAttack)
+	{
+		// Owuo's Toll: the signature - a long roll on the death drum, then a crushing blow (about 40%)
+		TelegraphTime = 1.6f;
+		AttackReach = 600.f;
+		AttackHalfAngle = 180.f;
+		Damage = ShareOfAnanseHealth(0.4f);
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 280.f), TEXT("OWUO'S TOLL - SLIP IT!"), FLinearColor(1.f, 0.15f, 0.1f), 1.6f);
+	}
+	else if (bNextIsCall)
 	{
 		// Owuo's call: a slow, wide blast of the death drum - slip it
 		TelegraphTime = 1.1f;
 		AttackReach = 560.f;
 		AttackHalfAngle = 180.f;
 		Damage = 12.f;
+	}
+	else if (Move == 1)
+	{
+		// Rattle sweep: quick, sideways
+		TelegraphTime = 0.55f;
+		AttackReach = 360.f;
+		AttackHalfAngle = 100.f;
+		Damage = 9.f;
 	}
 	else
 	{
@@ -182,7 +201,7 @@ bool AAnanseOwuoHerald::PerformAttack()
 	}
 	bCall = bNextIsCall;
 	AttackCount++;
-	UE_LOG(LogAnanse, Log, TEXT("Herald winds up %s"), bCall ? TEXT("OWUO'S CALL") : TEXT("a drum strike"));
+	UE_LOG(LogAnanse, Log, TEXT("Herald winds up %s"), bSignatureAttack ? TEXT("OWUO'S TOLL") : (bCall ? TEXT("OWUO'S CALL") : TEXT("a drum strike")));
 	return true;
 }
 

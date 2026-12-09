@@ -569,3 +569,11 @@ float AAnanseEnemyBase::GetShieldTimeLeft() const
 {
 	return IsHeldAsShield() ? FMath::Max(0.f, GetWorldTimerManager().GetTimerRemaining(ShieldTimer)) : 0.f;
 }
+
+float AAnanseEnemyBase::ShareOfAnanseHealth(float Share) const
+{
+	const IAbilitySystemInterface* ASI = Cast<IAbilitySystemInterface>(UGameplayStatics::GetPlayerPawn(this, 0));
+	const UAbilitySystemComponent* PASC = ASI ? ASI->GetAbilitySystemComponent() : nullptr;
+	const float Max = PASC ? PASC->GetNumericAttribute(UAnanseAttributeSet::GetMaxHealthAttribute()) : 100.f;
+	return Max * Share;
+}
