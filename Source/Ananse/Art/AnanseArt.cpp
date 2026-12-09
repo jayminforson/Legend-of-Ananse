@@ -23,6 +23,9 @@ namespace AnanseArt
 	const TCHAR* const OwuoHerald = TEXT("/Game/Ananse/Art/Characters/OwuoHerald/SKM_OwuoHerald.SKM_OwuoHerald");
 	const TCHAR* const OwuoHunter = TEXT("/Game/Ananse/Art/Characters/OwuoHunter/SKM_OwuoHunter.SKM_OwuoHunter");
 	const TCHAR* const Ntikuma = TEXT("/Game/Ananse/Art/Characters/Ntikuma/SKM_Ntikuma.SKM_Ntikuma");
+	const TCHAR* const Onini = TEXT("/Game/Ananse/Art/Characters/Onini/SKM_Onini.SKM_Onini");
+	const TCHAR* const OniniBrood = TEXT("/Game/Ananse/Art/Characters/OniniBrood/SKM_OniniBrood.SKM_OniniBrood");
+	const TCHAR* const RiverSpirit = TEXT("/Game/Ananse/Art/Characters/RiverSpirit/SKM_RiverSpirit.SKM_RiverSpirit");
 
 	static const TCHAR* const AnimClassPath = TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C");
 	static const TCHAR* const RimPath = TEXT("/Game/Ananse/Materials/M_AnanseRim.M_AnanseRim");

@@ -7,6 +7,8 @@
 #include "AnanseOnini.generated.h"
 
 class AAnansePalmBranch;
+class UAnimSequence;
+class USplineMeshComponent;
 class UStaticMeshComponent;
 
 UENUM(BlueprintType)
@@ -117,6 +119,19 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Components")
 	TArray<TObjectPtr<UStaticMeshComponent>> Segments;
+
+	/** The art body (SKM_Onini) and its clips: Idle, Lunge, Bite, Rear, Hit */
+	bool bArtBody = false;
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UAnimSequence>> Clips;
+	FName CurrentClip;
+	float ClipLeft = 0.f;
+	void PlayClip(FName Clip, bool bLoop);
+
+	/** Lying along the palm branch: SM_Onini_BodySegment tiled on spline meshes */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USplineMeshComponent>> BranchBody;
+	void ShowBranchBody(bool bShow);
 
 	EAnanseOniniPhase Phase = EAnanseOniniPhase::Patterns;
 	int32 Avoided = 0;
