@@ -39,6 +39,7 @@
 #include "AnanseTrainingDummy.h"
 #include "AnanseHungryGhost.h"
 #include "AnanseOwuoHerald.h"
+#include "AnanseExplosivePot.h"
 #include "AnanseHUDWidget.h"
 #include "Engine/Engine.h"
 #include "Framework/Application/SlateApplication.h"
@@ -99,6 +100,7 @@ namespace AnansePlaythrough
 		FString MenuSeen;
 		FVector2D SentStick = FVector2D::ZeroVector;
 		float LastBind = -10.f;
+		float LastPotBind = -10.f;
 		// The bot thinks at 30 Hz but holds the stick every frame (input is consumed per frame)
 		FVector MoveDir = FVector::ZeroVector;
 		bool bMove = false;
@@ -191,7 +193,8 @@ namespace AnansePlaythrough
 			const AAnanseHungryGhost* Ghost = Cast<AAnanseHungryGhost>(*It);
 			const bool bHunting = (Ghost && Ghost->bAware) || It->IsAttacking();
 			const bool bInArea = FVector::Dist2D(It->GetActorLocation(), Centre) <= Radius;
-			const bool bOnMe = bHunting && FVector::Dist2D(It->GetActorLocation(), Here) <= 900.f;
+			// After Ananse, or simply standing in his way (a ghost come to investigate a sound)
+			const bool bOnMe = (bHunting && FVector::Dist2D(It->GetActorLocation(), Here) <= 900.f) || FVector::Dist2D(It->GetActorLocation(), Here) <= 260.f;
 			if ((bInArea && (!bOnlyHunting || bHunting)) || bOnMe)
 			{
 				Out.Add(*It);
@@ -247,9 +250,43 @@ namespace AnansePlaythrough
 			Press(EKeys::Gamepad_RightThumbstick);
 			G->LastPress = G->Clock;
 		}
-		// Twist anything broken in reach
+		// Twist anything broken in reach. Until one has gone into a hazard: if the broken one stands alone and a
+		// live pot is near Ananse, first Silk Bind the pot (L2, locked on it) - it reels in beside the enemy -
+		// then Twist sends the enemy into it (enemies keep away from pots on their own)
 		if (AAnanseEnemyBase* Broken = UAnanseGA_Twist::FindTwistTarget(P))
 		{
+			if (UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Hazard) == 0 && G->Clock - G->LastPotBind > 2.5f)
+			{
+				bool bAlone = true;
+				for (TActorIterator<AAnanseEnemyBase> It(G->World.Get()); It; ++It)
+				{
+					if (*It != Broken && !It->IsDefeated() && FVector::Dist(It->GetActorLocation(), Broken->GetActorLocation()) < 900.f) { bAlone = false; break; }
+				}
+				AAnanseExplosivePot* Pot = nullptr;
+				for (TActorIterator<AAnanseExplosivePot> It(G->World.Get()); It; ++It)
+				{
+					const float D = FVector::Dist(It->GetActorLocation(), Broken->GetActorLocation());
+					if (!It->HasExploded() && D > 250.f && D < 1200.f) { Pot = *It; break; }
+				}
+				if (bAlone && Pot)
+				{
+					if (P->GetLockOnComponent()->GetLockedTarget() != Pot)
+					{
+						if (G->Clock - G->LastPress > 0.4f)
+						{
+							Face(Pot->GetActorLocation());
+							Press(P->GetLockOnComponent()->IsLockedOn() ? EKeys::Gamepad_DPad_Right : EKeys::Gamepad_RightThumbstick);
+							G->LastPress = G->Clock;
+						}
+						return;
+					}
+					Press(EKeys::Gamepad_LeftTrigger); // L2: the pot reels in beside the broken enemy
+					G->LastPotBind = G->Clock;
+					UE_LOG(LogAnanse, Display, TEXT("PLAYTEST INFO: binding %s beside broken %s for a hazard Twist"), *Pot->GetName(), *Broken->GetName());
+					return;
+				}
+			}
+			if (G->Clock - G->LastPotBind < 0.7f) { return; } // let the pot land
 			Face(Broken->GetActorLocation());
 			Press(EKeys::Gamepad_FaceButton_Top); // Triangle
 			G->Twists++;
@@ -353,9 +390,9 @@ namespace AnansePlaythrough
 			// Twist, made readable: the prompt showed, and each outcome happened at least once
 			Report(UAnanseHUDWidget::GLastTwistPromptTime > 0.0, TEXT("the HUD showed a TWIST prompt over a broken enemy"));
 			const int32 Fl = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Fling), Hz = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Hazard), Sh = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Shield);
-			// Enemies now keep away from live pots, so a Twist into a hazard needs luring and isn't certain in a
-			// bot's run; Ananse.TwistTest checks all three outcomes deterministically. Here: fling and shield.
-			Report(Fl > 0 && Sh > 0, FString::Printf(TEXT("Twist outcomes in the run: %d FLUNG, %d into a hazard, %d SHIELD"), Fl, Hz, Sh));
+			// Healthy enemies keep away from live pots, so the bot sets a hazard Twist up as a player would:
+			// a pot bound beside a broken enemy (see FightTick)
+			Report(Fl > 0 && Hz > 0 && Sh > 0, FString::Printf(TEXT("all three Twist outcomes in real play: %d FLUNG, %d into a hazard (a pot bound beside a broken enemy), %d SHIELD"), Fl, Hz, Sh));
 			G->bDone = true;
 			FWorldDelegates::OnWorldPreActorTick.Remove(G->PreTick);
 			G->bMove = false;
