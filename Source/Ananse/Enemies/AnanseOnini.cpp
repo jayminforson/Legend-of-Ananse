@@ -1,6 +1,10 @@
 // Legend of Ananse
 
 #include "AnanseOnini.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SplineMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "AnanseArt.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseFeedback.h"
@@ -58,11 +62,46 @@ void AAnanseOnini::BeginPlay()
 	{
 		Part->SetVisibility(false);
 	}
-	for (UStaticMeshComponent* Seg : Segments)
+	// The art body when it is in this copy of the project (else the sphere segments)
+	if (USkeletalMesh* Body = Cast<USkeletalMesh>(AnanseArt::LoadIfPresent(AnanseArt::Onini)))
 	{
-		if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Seg))
+		USkeletalMeshComponent* MeshComp = GetMesh();
+		MeshComp->SetSkeletalMeshAsset(Body);
+		MeshComp->EmptyOverrideMaterials();
+		MeshComp->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()), FRotator(0.f, -90.f, 0.f));
+		MeshComp->SetRelativeScale3D(FVector(1.f));
+		MeshComp->SetVisibility(true);
+		MeshComp->SetHiddenInGame(false);
+		MeshComp->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		MeshComp->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
+		for (const TCHAR* Name : { TEXT("Idle"), TEXT("Lunge"), TEXT("Bite"), TEXT("Rear"), TEXT("Hit") })
 		{
-			Materials.Add(MID);
+			const FString Path = FString::Printf(TEXT("/Game/Ananse/Art/Characters/Onini/SKM_OniniSK_Onini_Onini_%s.SKM_OniniSK_Onini_Onini_%s"), Name, Name);
+			if (UAnimSequence* Seq = Cast<UAnimSequence>(AnanseArt::LoadIfPresent(*Path)))
+			{
+				Clips.Add(FName(Name), Seq);
+			}
+		}
+		for (UStaticMeshComponent* Seg : Segments)
+		{
+			Seg->SetVisibility(false);
+		}
+		if (UMaterialInstanceDynamic* Rim = AnanseArt::AddRimOverlay(this, FLinearColor(0.9f, 0.7f, 0.2f), 1.5f))
+		{
+			Materials.Add(Rim);
+		}
+		bArtBody = true;
+		PlayClip(TEXT("Idle"), true);
+		UE_LOG(LogAnanse, Log, TEXT("Onini: art body with %d clips"), Clips.Num());
+	}
+	else
+	{
+		for (UStaticMeshComponent* Seg : Segments)
+		{
+			if (UMaterialInstanceDynamic* MID = AnanseArt::FlatMID(Seg))
+			{
+				Materials.Add(MID);
+			}
 		}
 	}
 	RefreshColor();
@@ -192,6 +231,18 @@ void AAnanseOnini::OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase)
 {
 	Super::OnAttackPhaseChanged(NewPhase);
 	SetActorTickEnabled(true); // the base class turns tick off between attacks; Onini needs it for the trick
+	if (bArtBody)
+	{
+		if (NewPhase == EAnanseEnemyAttackPhase::Telegraph)
+		{
+			// Rear up for the coil and the thrash, draw back for the lunge
+			PlayClip(AttackHalfAngle > 90.f ? TEXT("Rear") : TEXT("Lunge"), false);
+		}
+		else if (NewPhase == EAnanseEnemyAttackPhase::Window && AttackHalfAngle > 90.f)
+		{
+			PlayClip(TEXT("Bite"), false);
+		}
+	}
 	if (NewPhase == EAnanseEnemyAttackPhase::Idle && Phase == EAnanseOniniPhase::Patterns && GetLastAttackOutcome() != EAnanseAttackOutcome::Hit && AttackCount > 0)
 	{
 		Avoided++;
@@ -205,6 +256,10 @@ void AAnanseOnini::OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase)
 
 void AAnanseOnini::OnHealthLost(float Amount)
 {
+	if (bArtBody && !IsAttacking() && Amount > 0.f)
+	{
+		PlayClip(TEXT("Hit"), false);
+	}
 	if (Phase == EAnanseOniniPhase::Patterns && Amount > 0.f)
 	{
 		// Blows barely mark his scales
@@ -259,9 +314,65 @@ void AAnanseOnini::HandleProvoked(AAnansePalmBranch* Branch)
 	UE_LOG(LogAnanse, Log, TEXT("Onini takes the bait and stretches along the palm branch"));
 }
 
+void AAnanseOnini::PlayClip(FName Clip, bool bLoop)
+{
+	UAnimSequence* Seq = Clips.FindRef(Clip);
+	if (!Seq || (Clip == CurrentClip && bLoop))
+	{
+		return;
+	}
+	CurrentClip = Clip;
+	GetMesh()->PlayAnimation(Seq, bLoop);
+	ClipLeft = bLoop ? -1.f : Seq->GetPlayLength();
+}
+
+void AAnanseOnini::ShowBranchBody(bool bShow)
+{
+	if (!bArtBody)
+	{
+		return;
+	}
+	UStaticMesh* SegMesh = Cast<UStaticMesh>(AnanseArt::LoadIfPresent(TEXT("/Game/Ananse/Art/Characters/Onini/SM_Onini_BodySegment.SM_Onini_BodySegment")));
+	if (bShow && SegMesh && PalmBranch && BranchBody.Num() == 0)
+	{
+		// Lay the body along the branch, 1 m pieces from end to end, in world space
+		const FVector A = PalmBranch->GetStart() + FVector(0.f, 0.f, 30.f);
+		const FVector B = PalmBranch->GetEnd() + FVector(0.f, 0.f, 30.f);
+		const int32 N = FMath::Max(1, FMath::RoundToInt(FVector::Dist(A, B) / 100.f));
+		const FVector Step = (B - A) / N;
+		for (int32 i = 0; i < N; ++i)
+		{
+			USplineMeshComponent* Part = NewObject<USplineMeshComponent>(this);
+			Part->SetMobility(EComponentMobility::Movable);
+			Part->SetStaticMesh(SegMesh);
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->RegisterComponent();
+			Part->SetWorldTransform(FTransform::Identity);
+			const float Taper = FMath::Lerp(1.f, 0.55f, (float)i / N);
+			Part->SetStartAndEnd(A + Step * i, Step, A + Step * (i + 1), Step, false);
+			Part->SetStartScale(FVector2D(Taper), false);
+			Part->SetEndScale(FVector2D(FMath::Lerp(1.f, 0.55f, (float)(i + 1) / N)), true);
+			BranchBody.Add(Part);
+		}
+	}
+	for (USplineMeshComponent* Part : BranchBody)
+	{
+		Part->SetVisibility(bShow);
+	}
+	// The head stays: the skeletal body's coils hide while he lies stretched out
+}
+
 void AAnanseOnini::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bArtBody && ClipLeft >= 0.f)
+	{
+		ClipLeft -= DeltaSeconds;
+		if (ClipLeft <= 0.f && !IsAttacking())
+		{
+			PlayClip(TEXT("Idle"), true);
+		}
+	}
 	if (MoveAlpha >= 0.f)
 	{
 		MoveAlpha = FMath::Min(1.f, MoveAlpha + DeltaSeconds / 1.0f);
@@ -277,6 +388,7 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 				return;
 			}
 			UE_LOG(LogAnanse, Log, TEXT("Onini lies stretched along the branch"));
+			ShowBranchBody(true);
 			StretchLeft = StretchTime;
 			SetActorEnableCollision(true);
 			// Lie straight along the branch
@@ -328,6 +440,7 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 		if (StretchLeft <= 0.f)
 		{
 			bStretched = false;
+			ShowBranchBody(false);
 			Say(TEXT(""), TEXT("Onini coils up again. Taunt him once more."), 4.f);
 		}
 	}
@@ -361,6 +474,7 @@ void AAnanseOnini::OnSilkBound(AActor* Partner, AActor* Binder)
 		EnterPhase(EAnanseOniniPhase::Defeated);
 		Defeat();
 		SetActorHiddenInGame(false); // stays visible, tied along the branch
+		ShowBranchBody(true);
 		UE_LOG(LogAnanse, Log, TEXT("Onini is bound to the palm branch"));
 	}
 }
