@@ -237,11 +237,12 @@ safety.set_editor_property("twist_hazard", False)
 
 # ---------------------------------------------------------------- post-process: fixed exposure, soft bloom
 # Auto exposure lifted dark skin and cloth against the bright ground; the models have baked shading, so a
-# fixed exposure keeps them solid. Bloom low, local exposure off (contrast scales 1).
+# fixed exposure keeps them solid. EV100 picked from Ananse.ExposureSweep screenshots (these maps are lit low:
+# sun intensity 7, so the values are near 0, not the 10-11 of physically lit scenes). Bloom low, local exposure off (contrast scales 1).
 ppv = spawn(unreal.PostProcessVolume, (0, 0, 0), label="PostProcess_Look")
 ppv.set_editor_property("unbound", True)
 pps = ppv.get_editor_property("settings")
-for prop, val in (("auto_exposure_min_brightness", 11.0), ("auto_exposure_max_brightness", 11.0),
+for prop, val in (("auto_exposure_min_brightness", 0.5), ("auto_exposure_max_brightness", 0.5),
                   ("auto_exposure_bias", 0.0), ("bloom_intensity", 0.35),
                   ("local_exposure_highlight_contrast_scale", 1.0), ("local_exposure_shadow_contrast_scale", 1.0)):
     pps.set_editor_property("override_" + prop, True)

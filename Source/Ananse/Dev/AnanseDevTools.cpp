@@ -323,6 +323,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseUIShotsCommand(TEXT("Ananse.UI
 
 #if !UE_BUILD_SHIPPING
 #include "AnanseStoryFigure.h"
+#include "Engine/DirectionalLight.h"
 #include "AnanseHungryGhost.h"
 #include "AnanseGraveKeeper.h"
 #include "AnanseOwuoHerald.h"
@@ -377,19 +378,23 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseCastShotsCommand(TEXT("Ananse.
 				return false;
 			}
 			FShot& S = (*Shots)[Index];
-			const FRotator Yaw(0.f, Me->GetActorRotation().Yaw, 0.f);
+			// Shoot with the sun behind the camera, so the characters are lit from the front
+			float SunYaw = Me->GetActorRotation().Yaw;
+			for (TActorIterator<ADirectionalLight> L(W); L; ++L) { SunYaw = L->GetActorForwardVector().Rotation().Yaw; }
+			const FRotator Yaw(0.f, SunYaw, 0.f);
 			if (Phase == 0)
 			{
 				Me->SetActorHiddenInGame(S.Make != nullptr); // out of the way for the others
 				if (S.Make)
 				{
 					PC->SetControlRotation(FRotator(-6.f, Yaw.Yaw, 0.f));
-					const FVector Front = Me->GetActorLocation() + Yaw.Vector() * 380.f;
+					const FVector Front = Me->GetActorLocation() + Yaw.Vector() * 260.f;
 					Current = S.Make(W, Front, FRotator(0.f, Yaw.Yaw + 180.f, 0.f));
 				}
 				else
 				{
-					PC->SetControlRotation(FRotator(-6.f, Yaw.Yaw + 180.f, 0.f)); // look back at Ananse
+					Me->SetActorRotation(FRotator(0.f, Yaw.Yaw + 180.f, 0.f)); // Ananse faces the light, the camera behind it
+					PC->SetControlRotation(FRotator(-6.f, Yaw.Yaw, 0.f));
 				}
 				Phase = 1; T = 3.f;
 			}
@@ -405,6 +410,43 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseCastShotsCommand(TEXT("Ananse.
 				Current = nullptr;
 				Phase = 0; ++Index; T = 3.f;
 			}
+			return true;
+		}));
+	}));
+#endif
+
+#if !UE_BUILD_SHIPPING
+#include "Engine/PostProcessVolume.h"
+// Ananse.ExposureSweep [quit]: screenshots at fixed exposures EV100 0..7 through the map's PostProcess_Look volume (EXPOSURE lines)
+static FAutoConsoleCommandWithWorldAndArgs GAnanseExposureSweepCommand(TEXT("Ananse.ExposureSweep"),
+	TEXT("Ananse.ExposureSweep [quit]: screenshots at fixed exposure EV100 0..7, to tune the PostProcessVolume."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const bool bQuit = Args.Contains(TEXT("quit"));
+		TWeakObjectPtr<UWorld> WeakWorld(World);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, bQuit, T = 0.f, Step = 0](float Dt) mutable
+		{
+			UWorld* W = WeakWorld.Get();
+			APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+			T += Dt;
+			if (!PC || !PC->GetPawn()) { return T < 30.f; }
+			if (T < 3.f + Step * 1.5f) { return true; }
+			if (Step >= 16) { if (bQuit) { FPlatformMisc::RequestExit(false); } return false; }
+			const float EV = (Step / 2) * 1.f;
+			if (Step % 2 == 0)
+			{
+				for (TActorIterator<APostProcessVolume> It(W); It; ++It)
+				{
+					It->Settings.bOverride_AutoExposureMinBrightness = It->Settings.bOverride_AutoExposureMaxBrightness = true;
+					It->Settings.AutoExposureMinBrightness = It->Settings.AutoExposureMaxBrightness = EV;
+				}
+			}
+			else
+			{
+				UE_LOG(LogAnanse, Display, TEXT("EXPOSURE shot at EV %.0f"), EV);
+				PC->ConsoleCommand(TEXT("shot"), true);
+			}
+			++Step;
 			return true;
 		}));
 	}));
