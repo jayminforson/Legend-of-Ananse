@@ -101,6 +101,8 @@ namespace AnansePlaythrough
 		FVector2D SentStick = FVector2D::ZeroVector;
 		float LastBind = -10.f;
 		float LastPotBind = -10.f;
+		/** Time a walk step has spent fighting something in the way (doesn't count against its timeout, up to 60 s) */
+		float WalkFight = 0.f;
 		// The bot thinks at 30 Hz but holds the stick every frame (input is consumed per frame)
 		FVector MoveDir = FVector::ZeroVector;
 		bool bMove = false;
@@ -324,6 +326,7 @@ namespace AnansePlaythrough
 		Report(bOk, FString::Printf(TEXT("%s (%.1f s) %s"), *G->Steps[G->Index].Name, G->StepTime, *Result));
 		G->Index++;
 		G->StepTime = 0.f;
+		G->WalkFight = 0.f;
 		G->ClearFor = 0.f;
 	}
 
@@ -426,7 +429,12 @@ namespace AnansePlaythrough
 		{
 			// Fight anything that gets in the way
 			const TArray<AAnanseEnemyBase*> Threats = EnemiesNear(P->GetActorLocation(), 500.f, true);
-			if (Threats.Num() > 0) { FightTick(Threats); break; }
+			if (Threats.Num() > 0)
+			{
+				if (G->WalkFight < 60.f) { G->WalkFight += Dt; G->StepTime -= Dt; }
+				FightTick(Threats);
+				break;
+			}
 			if (P->GetLockOnComponent()->IsLockedOn() && G->Clock - G->LastPress > 1.0f) { Press(EKeys::Gamepad_RightThumbstick); G->LastPress = G->Clock; } // R3 again: release
 			Face(S.Target + FVector(0.f, 0.f, 50.f));
 			MoveToward(S.Target);
