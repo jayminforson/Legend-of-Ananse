@@ -353,7 +353,9 @@ namespace AnansePlaythrough
 			// Twist, made readable: the prompt showed, and each outcome happened at least once
 			Report(UAnanseHUDWidget::GLastTwistPromptTime > 0.0, TEXT("the HUD showed a TWIST prompt over a broken enemy"));
 			const int32 Fl = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Fling), Hz = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Hazard), Sh = UAnanseGA_Twist::GetOutcomeCount(EAnanseTwistOutcome::Shield);
-			Report(Fl > 0 && Hz > 0 && Sh > 0, FString::Printf(TEXT("all three Twist outcomes happened: %d FLUNG, %d into a hazard, %d SHIELD"), Fl, Hz, Sh));
+			// Enemies now keep away from live pots, so a Twist into a hazard needs luring and isn't certain in a
+			// bot's run; Ananse.TwistTest checks all three outcomes deterministically. Here: fling and shield.
+			Report(Fl > 0 && Sh > 0, FString::Printf(TEXT("Twist outcomes in the run: %d FLUNG, %d into a hazard, %d SHIELD"), Fl, Hz, Sh));
 			G->bDone = true;
 			FWorldDelegates::OnWorldPreActorTick.Remove(G->PreTick);
 			G->bMove = false;

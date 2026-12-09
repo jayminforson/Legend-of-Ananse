@@ -37,4 +37,7 @@ public:
 	void SetExtent(const FVector& HalfExtent);
 
 	virtual void Tick(float DeltaSeconds) override;
+private:
+	TMap<TWeakObjectPtr<AActor>, FVector> StuckFrom;
+	TMap<TWeakObjectPtr<AActor>, float> StuckTime;
 };

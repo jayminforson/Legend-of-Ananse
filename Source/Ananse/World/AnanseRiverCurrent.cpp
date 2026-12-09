@@ -1,6 +1,9 @@
 // Legend of Ananse
 
 #include "AnanseRiverCurrent.h"
+#include "AnanseCharacter.h"
+#include "AnanseGameMode.h"
+#include "Ananse.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
@@ -39,6 +42,25 @@ void AAnanseRiverCurrent::Tick(float DeltaSeconds)
 		const float FeetZ = Character->GetActorLocation().Z - Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		if (Move && Move->MovementMode != MOVE_None && FeetZ < GetActorLocation().Z + SurfaceOffset)
 		{
+			// Never stuck in the water: Ananse wedged somewhere (under the bridge, against a bank) for 4 s
+			// is taken by the river, like going over the falls, and comes back at the last shrine
+			if (AAnanseCharacter* Ananse = Cast<AAnanseCharacter>(Actor))
+			{
+				FVector& Last = StuckFrom.FindOrAdd(Ananse);
+				float& Still = StuckTime.FindOrAdd(Ananse);
+				if (FVector::Dist2D(Last, Ananse->GetActorLocation()) < 30.f) { Still += DeltaSeconds; }
+				else { Still = 0.f; Last = Ananse->GetActorLocation(); }
+				if (Still > 4.f)
+				{
+					Still = 0.f;
+					if (AAnanseGameMode* GM = GetWorld()->GetAuthGameMode<AAnanseGameMode>())
+					{
+						UE_LOG(LogAnanse, Log, TEXT("The river takes Ananse (stuck in the water)"));
+						GM->HandleAnanseDeath(Ananse, true);
+					}
+					continue;
+				}
+			}
 			FHitResult Hit;
 			Actor->AddActorWorldOffset(Drift, true, &Hit);
 			if (Hit.bBlockingHit && Hit.ImpactNormal.Z < 0.7f)
