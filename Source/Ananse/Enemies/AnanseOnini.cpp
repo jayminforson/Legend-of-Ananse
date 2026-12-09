@@ -74,7 +74,7 @@ void AAnanseOnini::BeginPlay()
 		MeshComp->SetHiddenInGame(false);
 		MeshComp->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 		MeshComp->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
-		for (const TCHAR* Name : { TEXT("Idle"), TEXT("Lunge"), TEXT("Bite"), TEXT("Rear"), TEXT("Hit") })
+		for (const TCHAR* Name : { TEXT("Idle"), TEXT("Lunge"), TEXT("Bite"), TEXT("Rear"), TEXT("Hit"), TEXT("Stretch"), TEXT("StretchHold") })
 		{
 			const FString Path = FString::Printf(TEXT("/Game/Ananse/Art/Characters/Onini/SKM_OniniSK_Onini_Onini_%s.SKM_OniniSK_Onini_Onini_%s"), Name, Name);
 			if (UAnimSequence* Seq = Cast<UAnimSequence>(AnanseArt::LoadIfPresent(*Path)))
@@ -256,7 +256,7 @@ void AAnanseOnini::OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase)
 
 void AAnanseOnini::OnHealthLost(float Amount)
 {
-	if (bArtBody && !IsAttacking() && Amount > 0.f)
+	if (bArtBody && !IsAttacking() && Amount > 0.f && !bStretched && Phase != EAnanseOniniPhase::Defeated)
 	{
 		PlayClip(TEXT("Hit"), false);
 	}
@@ -322,6 +322,7 @@ void AAnanseOnini::PlayClip(FName Clip, bool bLoop)
 		return;
 	}
 	CurrentClip = Clip;
+	NextClip = NAME_None;
 	GetMesh()->PlayAnimation(Seq, bLoop);
 	ClipLeft = bLoop ? -1.f : Seq->GetPlayLength();
 }
@@ -330,6 +331,23 @@ void AAnanseOnini::ShowBranchBody(bool bShow)
 {
 	if (!bArtBody)
 	{
+		return;
+	}
+	// The art body's own Stretch clip lies him along the branch: then the clip does it, not the segments
+	if (Clips.Contains(TEXT("Stretch")) && Clips.Contains(TEXT("StretchHold")))
+	{
+		if (bShow)
+		{
+			if (CurrentClip != TEXT("Stretch") && CurrentClip != TEXT("StretchHold"))
+			{
+				PlayClip(TEXT("Stretch"), false);
+				NextClip = TEXT("StretchHold");
+			}
+		}
+		else
+		{
+			PlayClip(TEXT("Idle"), true);
+		}
 		return;
 	}
 	UStaticMesh* SegMesh = Cast<UStaticMesh>(AnanseArt::LoadIfPresent(TEXT("/Game/Ananse/Art/Characters/Onini/SM_Onini_BodySegment.SM_Onini_BodySegment")));
@@ -370,7 +388,8 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 		ClipLeft -= DeltaSeconds;
 		if (ClipLeft <= 0.f && !IsAttacking())
 		{
-			PlayClip(TEXT("Idle"), true);
+			const FName Next = NextClip;
+			PlayClip(Next.IsNone() ? FName(TEXT("Idle")) : Next, true);
 		}
 	}
 	if (MoveAlpha >= 0.f)
