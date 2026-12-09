@@ -61,7 +61,10 @@ namespace AnanseSettings
 		{
 			switch (S.Quality)
 			{
-			case EAnanseQuality::Low: User->SetOverallScalabilityLevel(0); break;
+			case EAnanseQuality::Low:
+				User->SetOverallScalabilityLevel(0);
+				User->SetShadowQuality(1); // characters keep their shadows on Low (they looked flat and floating without)
+				break;
 			case EAnanseQuality::Medium: User->SetOverallScalabilityLevel(1); break;
 			case EAnanseQuality::Custom:
 				// Medium detail where it is cheap (textures, view distance, shading), Low where it costs most

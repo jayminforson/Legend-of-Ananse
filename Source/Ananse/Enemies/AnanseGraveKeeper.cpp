@@ -34,7 +34,7 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	LanternMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	LanternLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("LanternLight"));
 	LanternLight->SetupAttachment(LanternMesh);
-	LanternLight->SetIntensity(8000.f);
+	LanternLight->SetIntensity(2500.f); // softer: at 8000 it bathed him and the ground in green
 	LanternLight->SetAttenuationRadius(900.f);
 	LanternLight->SetLightColor(FLinearColor(0.5f, 1.f, 0.4f));
 	TelegraphColor = FLinearColor(0.45f, 0.05f, 0.6f);
@@ -43,7 +43,7 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	bIsBoss = true;
 
 	ArtMesh = FSoftObjectPath(AnanseArt::GraveKeeper);
-	ArtMeshScale = 1.214f;
+	ArtMeshScale = 1.21f;
 	ArtRimColor = FLinearColor(0.25f, 1.f, 0.4f); // grave-light green
 	KnockbackScale = 0.f; // too big to shove
 	bTwistDefeats = false; // a Twist hurts it badly instead

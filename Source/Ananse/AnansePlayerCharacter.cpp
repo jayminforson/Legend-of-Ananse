@@ -55,7 +55,7 @@ void AAnansePlayerCharacter::ResolveAppearance()
 	}
 
 	// Blender-made Ananse (Content/Ananse/Art), 1.68 m; falls back to the template mannequin, then the post
-	bUsingArtMesh = AnanseArt::ApplyCharacterMesh(this, AnanseArt::Ananse, 0.943f);
+	bUsingArtMesh = AnanseArt::ApplyCharacterMesh(this, *AnanseArt::AnanseMeshPath(), 0.94f);
 	if (bUsingArtMesh)
 	{
 		PlaceholderBody->SetHiddenInGame(true);
