@@ -156,6 +156,7 @@ void AAnanseOnini::EnterPhase(EAnanseOniniPhase NewPhase)
 	switch (NewPhase)
 	{
 	case EAnanseOniniPhase::Composure:
+		RecoverTime = 0.7f; // angry: no breathing space
 		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("ONINI IS ANGRY"), FLinearColor(1.f, 0.4f, 0.1f), 1.4f);
 		Say(TEXT(""), TEXT("Onini is angry - tricks shake him now"), 4.f);
 		break;
@@ -201,29 +202,35 @@ void AAnanseOnini::ForcePhase(EAnanseOniniPhase NewPhase)
 
 bool AAnanseOnini::PerformAttack()
 {
-	const bool bCoil = ((AttackCount + 1) % 3) == 0;
-	if (bCoil)
+	// His set: lunge, bite, coil, tail sweep - and every sixth blow the Constriction, a long, crushing
+	// squeeze that takes almost half of Ananse's Health if it lands (slip it!)
+	static const TCHAR* const Names[] = { TEXT("LUNGE"), TEXT("BITE"), TEXT("COIL"), TEXT("LUNGE"), TEXT("TAIL SWEEP"), TEXT("CONSTRICTION") };
+	const int32 Move = AttackCount % 6;
+	bSignatureAttack = false;
+	switch (Move)
 	{
-		// Coil: wraps around - too wide to walk out of, slip it
-		TelegraphTime = 1.1f;
-		AttackReach = 400.f;
-		AttackHalfAngle = 180.f;
-		AttackDamage = 18.f;
-	}
-	else
-	{
-		// Lunge: long, narrow strike - sidestep or slip
-		TelegraphTime = 0.9f;
-		AttackReach = 680.f;
-		AttackHalfAngle = 22.f;
-		AttackDamage = 15.f;
+	case 1: // Bite: quick and short
+		TelegraphTime = 0.5f; AttackReach = 320.f; AttackHalfAngle = 45.f; AttackDamage = 12.f; break;
+	case 2: // Coil: wraps around - too wide to walk out of, slip it
+		TelegraphTime = 1.1f; AttackReach = 400.f; AttackHalfAngle = 180.f; AttackDamage = 18.f; break;
+	case 4: // Tail sweep: wide arc round his sides
+		TelegraphTime = 0.8f; AttackReach = 480.f; AttackHalfAngle = 120.f; AttackDamage = 16.f; break;
+	case 5: // Constriction: the signature
+		TelegraphTime = 1.7f; AttackReach = 430.f; AttackHalfAngle = 180.f; AttackDamage = ShareOfAnanseHealth(0.45f); bSignatureAttack = true; break;
+	default: // Lunge: long, narrow strike - sidestep or slip
+		TelegraphTime = 0.9f; AttackReach = 680.f; AttackHalfAngle = 22.f; AttackDamage = 15.f; break;
 	}
 	if (!Super::PerformAttack())
 	{
+		bSignatureAttack = false;
 		return false;
 	}
 	AttackCount++;
-	UE_LOG(LogAnanse, Log, TEXT("Onini winds up a %s"), bCoil ? TEXT("COIL") : TEXT("LUNGE"));
+	if (bSignatureAttack)
+	{
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 260.f), TEXT("CONSTRICTION - SLIP IT!"), FLinearColor(1.f, 0.15f, 0.1f), 1.7f);
+	}
+	UE_LOG(LogAnanse, Log, TEXT("Onini winds up a %s"), Names[Move]);
 	return true;
 }
 

@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseOdenkyem.h"
+#include "AnanseFeedback.h"
 #include "AnanseArt.h"
 #include "AnanseAttributeSet.h"
 #include "Ananse.h"
@@ -90,8 +91,18 @@ void AAnanseOdenkyem::ResetEnemy()
 
 bool AAnanseOdenkyem::PerformAttack()
 {
-	const bool bNextLunge = (AttackCount % 2) == 0;
-	if (bNextLunge)
+	bSignatureAttack = (AttackCount % 4) == 3;
+	const bool bNextLunge = !bSignatureAttack && (AttackCount % 2) == 0;
+	if (bSignatureAttack)
+	{
+		// Death roll: the signature - a slow, wide thrash that takes a quarter of Ananse's Health
+		TelegraphTime = 1.3f;
+		AttackReach = 380.f;
+		AttackHalfAngle = 180.f;
+		AttackDamage = ShareOfAnanseHealth(0.25f);
+		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 160.f), TEXT("DEATH ROLL - SLIP IT!"), FLinearColor(1.f, 0.15f, 0.1f), 1.3f);
+	}
+	else if (bNextLunge)
 	{
 		// The lunge Onini will use: long and narrow - sidestep or slip
 		TelegraphTime = 0.85f;
@@ -113,6 +124,6 @@ bool AAnanseOdenkyem::PerformAttack()
 	}
 	bLunge = bNextLunge;
 	AttackCount++;
-	UE_LOG(LogAnanse, Log, TEXT("Odenkyem winds up a %s"), bLunge ? TEXT("LUNGE") : TEXT("bite"));
+	UE_LOG(LogAnanse, Log, TEXT("Odenkyem winds up a %s"), bSignatureAttack ? TEXT("DEATH ROLL") : (bLunge ? TEXT("LUNGE") : TEXT("bite")));
 	return true;
 }
