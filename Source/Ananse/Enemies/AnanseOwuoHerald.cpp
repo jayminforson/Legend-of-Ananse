@@ -38,7 +38,7 @@ AAnanseOwuoHerald::AAnanseOwuoHerald()
 	PaleColor = FLinearColor(0.35f, 0.04f, 0.04f);
 	TelegraphColor = FLinearColor(0.9f, 0.85f, 0.75f);
 	ArtMesh = FSoftObjectPath(AnanseArt::OwuoHerald);
-	ArtMeshScale = 1.392f;
+	ArtMeshScale = 1.39f;
 	ArtRimColor = FLinearColor(0.8f, 0.1f, 0.05f);
 }
 
@@ -51,6 +51,11 @@ void AAnanseOwuoHerald::BeginPlay()
 	for (TActorIterator<AAnanseStoryFigure> It(GetWorld()); It; ++It)
 	{
 		const float D = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+		if (It->Figure == EAnanseFigureKind::Owuo && D < 3000.f)
+		{
+			OwuoFigure = *It;
+			OwuoFigure->SetActorHiddenInGame(true);
+		}
 		if (It->Figure == EAnanseFigureKind::Ntikuma && D < Best)
 		{
 			Best = D;
@@ -204,6 +209,10 @@ void AAnanseOwuoHerald::FightTick()
 			{
 				Ntikuma->SetActorHiddenInGame(true);
 			}
+			if (OwuoFigure)
+			{
+				OwuoFigure->SetActorHiddenInGame(true);
+			}
 			Defeat(); // gone from the fight (a scripted loss, not a win)
 			bTookNtikuma = true;
 			UE_LOG(LogAnanse, Log, TEXT("HERALD has taken Ntikuma into the sky"));
@@ -287,6 +296,10 @@ void AAnanseOwuoHerald::TakeNtikuma(const TCHAR* Why)
 		}
 	}
 	AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 260.f), TEXT("OWUO'S WILL"), FLinearColor(0.9f, 0.15f, 0.1f), 2.f);
+	if (OwuoFigure)
+	{
+		OwuoFigure->SetActorHiddenInGame(false); // Death himself, watching from the sky road
+	}
 	Speak(NSLOCTEXT("Ananse", "HeraldEnd", "Owuo's house is waiting. The boy comes with me."), 5.f);
 
 	FTimerHandle RiseHandle;

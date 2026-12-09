@@ -15,6 +15,9 @@ enum class EAnanseFigureKind : uint8
 	Ntikuma,
 	OwuoHerald,
 	OwuoHunter,
+	OkonoreYaa,
+	YaNsia,
+	Owuo,
 };
 
 /**

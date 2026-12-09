@@ -88,6 +88,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AAnanseStoryFigure> Ntikuma;
 
+	/** Owuo himself, who appears as his herald takes the boy (hidden until then) */
+	UPROPERTY(Transient)
+	TObjectPtr<AAnanseStoryFigure> OwuoFigure;
+
 	bool bStarted = false;
 	bool bEnding = false;
 	bool bTookNtikuma = false;

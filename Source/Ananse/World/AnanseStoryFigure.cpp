@@ -33,6 +33,9 @@ FText AAnanseStoryFigure::GetDisplayName() const
 	{
 	case EAnanseFigureKind::OwuoHerald: return NSLOCTEXT("Ananse", "OwuoHerald", "Owuo's Herald");
 	case EAnanseFigureKind::OwuoHunter: return NSLOCTEXT("Ananse", "OwuoHunter", "Owuo's Hunter");
+	case EAnanseFigureKind::OkonoreYaa: return NSLOCTEXT("Ananse", "OkonoreYaa", "Okonore Yaa");
+	case EAnanseFigureKind::YaNsia: return NSLOCTEXT("Ananse", "YaNsia", "Ya Nsia");
+	case EAnanseFigureKind::Owuo: return NSLOCTEXT("Ananse", "Owuo", "Owuo");
 	default: return NSLOCTEXT("Ananse", "Ntikuma", "Ntikuma");
 	}
 }
@@ -42,12 +45,15 @@ void AAnanseStoryFigure::BeginPlay()
 	Super::BeginPlay();
 
 	const TCHAR* Path = AnanseArt::Ntikuma;
-	float Scale = 0.749f;
+	float Scale = 0.76f;
 	FLinearColor PostColor(0.9f, 0.55f, 0.2f);
 	switch (Figure)
 	{
-	case EAnanseFigureKind::OwuoHerald: Path = AnanseArt::OwuoHerald; Scale = 1.392f; PostColor = FLinearColor(0.5f, 0.05f, 0.05f); break;
-	case EAnanseFigureKind::OwuoHunter: Path = AnanseArt::OwuoHunter; Scale = 1.099f; PostColor = FLinearColor(0.15f, 0.15f, 0.2f); break;
+	case EAnanseFigureKind::OkonoreYaa: Path = AnanseArt::OkonoreYaa; Scale = 0.95f; PostColor = FLinearColor(0.8f, 0.6f, 0.3f); break;
+	case EAnanseFigureKind::YaNsia: Path = AnanseArt::YaNsia; Scale = 0.84f; PostColor = FLinearColor(0.7f, 0.5f, 0.35f); break;
+	case EAnanseFigureKind::Owuo: Path = AnanseArt::Owuo; Scale = 1.43f; PostColor = FLinearColor(0.1f, 0.05f, 0.05f); break;
+	case EAnanseFigureKind::OwuoHerald: Path = AnanseArt::OwuoHerald; Scale = 1.39f; PostColor = FLinearColor(0.5f, 0.05f, 0.05f); break;
+	case EAnanseFigureKind::OwuoHunter: Path = AnanseArt::OwuoHunter; Scale = 1.10f; PostColor = FLinearColor(0.15f, 0.15f, 0.2f); break;
 	default: break;
 	}
 

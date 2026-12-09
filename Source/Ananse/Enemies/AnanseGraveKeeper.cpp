@@ -43,7 +43,7 @@ AAnanseGraveKeeper::AAnanseGraveKeeper()
 	bIsBoss = true;
 
 	ArtMesh = FSoftObjectPath(AnanseArt::GraveKeeper);
-	ArtMeshScale = 1.214f;
+	ArtMeshScale = 1.21f;
 	ArtRimColor = FLinearColor(0.25f, 1.f, 0.4f); // grave-light green
 	KnockbackScale = 0.f; // too big to shove
 	bTwistDefeats = false; // a Twist hurts it badly instead
