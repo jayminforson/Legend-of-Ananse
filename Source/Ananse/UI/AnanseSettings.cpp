@@ -74,7 +74,7 @@ namespace AnanseSettings
 			}
 			User->SetResolutionScaleValueEx((float)FMath::Clamp(S.ResolutionScale, 50, 100));
 			User->SetVSyncEnabled(S.bVSync);
-			User->ApplySettings(false);
+			User->ApplyNonResolutionSettings(); // never touch the window here: changing resolution or fullscreen on the first frame can hang on Mac
 			User->SaveSettings();
 		}
 		SetCVar(TEXT("r.ScreenPercentage"), FMath::Clamp(S.ResolutionScale, 50, 100));
