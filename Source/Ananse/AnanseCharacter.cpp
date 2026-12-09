@@ -215,7 +215,7 @@ void AAnanseCharacter::TwistPressed()
 		AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Denied);
 		if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetController()))
 		{
-			PC->ShowPrompt(Hint.IsEmpty() ? NSLOCTEXT("Ananse", "TwistHow", "Break their Composure first: hits, staff pins, Silk Pulls and binds drain it. When an enemy sags and shows TWIST in gold, press Triangle / V close by.") : Hint, 5.f);
+			PC->ShowPrompt(Hint.IsEmpty() ? NSLOCTEXT("Ananse", "TwistHow", "Break their Composure first") : Hint, 5.f);
 		}
 	}
 	UE_LOG(LogAnanse, Log, TEXT("INPUT Twist"));
