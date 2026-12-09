@@ -1,6 +1,9 @@
 // Legend of Ananse
 
 #include "AnanseFeedback.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "AnanseArt.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -144,24 +147,42 @@ namespace AnanseFeedback
 AAnanseAfterimage::AAnanseAfterimage()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("Body"));
 	RootComponent = Body;
-	Body->SetStaticMesh(CylinderMesh.Object);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetCastShadow(false);
-	Body->SetRelativeScale3D(FVector(0.55f, 0.55f, 1.8f));
+}
+
+void AAnanseAfterimage::CopyFrom(USkeletalMeshComponent* Source)
+{
+	if (!Source || !Source->GetSkeletalMeshAsset())
+	{
+		Destroy();
+		return;
+	}
+	Body->SetSkinnedAssetAndUpdate(Source->GetSkeletalMeshAsset());
+	Body->SetWorldTransform(Source->GetComponentTransform());
+	Body->CopyPoseFromSkeletalComponent(Source);
+	// A faint, cool echo: the rim material on every slot (no primitive shapes)
+	UMaterialInterface* Rim = Cast<UMaterialInterface>(AnanseArt::LoadIfPresent(TEXT("/Game/Ananse/Materials/M_AnanseRim.M_AnanseRim")));
+	if (!Rim)
+	{
+		Destroy();
+		return;
+	}
+	for (int32 i = 0; i < Body->GetNumMaterials(); ++i)
+	{
+		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Rim, this);
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.55f, 0.75f, 1.f));
+		MID->SetScalarParameterValue(TEXT("Strength"), 1.2f);
+		Body->SetMaterial(i, MID);
+		Materials.Add(MID);
+	}
 }
 
 void AAnanseAfterimage::BeginPlay()
 {
 	Super::BeginPlay();
-	StartScale = GetActorScale3D();
-	Material = AnanseArt::FlatMID(Body);
-	if (Material)
-	{
-		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.55f, 0.75f, 1.f));
-	}
 }
 
 void AAnanseAfterimage::Tick(float DeltaSeconds)
@@ -169,10 +190,9 @@ void AAnanseAfterimage::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
 	const float Alpha = FMath::Clamp(Age / Lifetime, 0.f, 1.f);
-	SetActorScale3D(StartScale * FVector(1.f - 0.7f * Alpha, 1.f - 0.7f * Alpha, 1.f - 0.2f * Alpha));
-	if (Material)
+	for (UMaterialInstanceDynamic* MID : Materials)
 	{
-		Material->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(FLinearColor(0.55f, 0.75f, 1.f), FLinearColor(0.1f, 0.12f, 0.2f), Alpha));
+		MID->SetScalarParameterValue(TEXT("Strength"), 1.2f * (1.f - Alpha) * (1.f - Alpha));
 	}
 	if (Alpha >= 1.f)
 	{
