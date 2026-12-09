@@ -157,31 +157,31 @@ void AAnanseOnini::EnterPhase(EAnanseOniniPhase NewPhase)
 	{
 	case EAnanseOniniPhase::Composure:
 		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("ONINI IS ANGRY"), FLinearColor(1.f, 0.4f, 0.1f), 1.4f);
-		Say(TEXT(""), TEXT("Onini grows careless in his anger. Tricks will shake him: pins, pulls, binds, pots."), 7.f);
+		Say(TEXT(""), TEXT("Onini is angry - tricks shake him now"), 4.f);
 		break;
 	case EAnanseOniniPhase::Trick:
 		TrickTime = 0.f;
 		ThrashLeft = 2.5f;
-		Say(TEXT(""), TEXT("Onini is reeling! Silk Bind him (L2 / G) to the fallen palm branch - he will stretch along it to prove his length, and the silk ties him there."), 12.f);
+		Say(TEXT(""), TEXT("Silk Bind him to the palm branch: L2"), 6.f);
 		if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 		{
-			PC->SetObjective(NSLOCTEXT("Ananse", "OniniTrickObjective", "Onini is reeling: Silk Bind him (L2 / G) to the fallen palm branch"));
+			PC->SetObjective(NSLOCTEXT("Ananse", "OniniTrickObjective", "Bind Onini to the palm branch"));
 		}
 		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("SILK BIND HIM! (L2 / G)"), FLinearColor(1.f, 0.85f, 0.2f), 2.f);
 		break;
 	case EAnanseOniniPhase::Defeated:
 		// [DRAFT story] see Docs/story/act1_cards.md
-		Say(TEXT("Onini is bound"), TEXT("\"Are you longer than this palm branch?\" Ananse asked. Onini stretched out along it to prove it, and Ananse tied him fast - only to measure him, of course.\nThe first of Nyame's prices is paid."), 8.f);
+		Say(TEXT("Onini is bound"), TEXT("[Cutscene] \"Are you longer than this palm branch?\" Onini stretched out to prove it - and Ananse tied him fast."), 8.f);
 		{
 			FTimerHandle CostHandle;
 			GetWorldTimerManager().SetTimer(CostHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
 			{
-				Say(TEXT("The price of a trick"), TEXT("The river people saw the python tied by a lie. \"Ananse the cheat,\" they call him now, and the Tano will remember it.\nAnanse has Onini for Nyame. His good name stays behind on the riverbank."), 8.f);
+				Say(TEXT("The price of a trick"), TEXT("[Cutscene] \"Ananse the cheat,\" the river people call him now."), 8.f);
 			}), 8.f, false);
 			FTimerHandle EndHandle;
 			GetWorldTimerManager().SetTimer(EndHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
 			{
-				Say(TEXT("To be continued"), TEXT("Three prices remain: the Mmoboro hornets, Osebo the leopard and Mmoatia - and the one Ananse added himself.\nThank you for playing. Press Options / Esc for the menu."), 0.f);
+				Say(TEXT("To be continued"), TEXT("Thank you for playing.   Options: menu"), 0.f);
 			}), 16.f, false);
 		}
 		break;
@@ -310,7 +310,7 @@ void AAnanseOnini::HandleProvoked(AAnansePalmBranch* Branch)
 	SetActorEnableCollision(false);
 	GetCharacterMovement()->DisableMovement();
 	SetActorTickEnabled(true);
-	Say(TEXT(""), TEXT("Onini stretches out along the branch to prove his length - bind him to it now!"), 6.f);
+	Say(TEXT(""), TEXT("Bind him now: L2"), 4.f);
 	UE_LOG(LogAnanse, Log, TEXT("Onini takes the bait and stretches along the palm branch"));
 }
 
@@ -465,10 +465,10 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 			UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
 			ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetComposureAttribute(), MaxComposureValue * CalmComposure);
 			AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("ONINI GATHERS HIMSELF"), FLinearColor(1.f, 0.4f, 0.1f), 1.6f);
-			Say(TEXT(""), TEXT("Onini gathers himself - break his Composure again, then Silk Bind him (L2 / G) to the palm branch before he recovers."), 7.f);
+			Say(TEXT(""), TEXT("Onini recovers - break him again"), 4.f);
 			if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 			{
-				PC->SetObjective(NSLOCTEXT("Ananse", "OniniAgainObjective", "Break Onini's Composure again, then Silk Bind him to the palm branch"));
+				PC->SetObjective(NSLOCTEXT("Ananse", "OniniAgainObjective", "Defeat Onini"));
 			}
 		}
 		else if (ThrashLeft <= 0.f && !IsAttacking() && !IsImmobilised())
@@ -495,7 +495,7 @@ void AAnanseOnini::Tick(float DeltaSeconds)
 		{
 			bStretched = false;
 			ShowBranchBody(false);
-			Say(TEXT(""), TEXT("Onini coils up again. Taunt him once more."), 4.f);
+			Say(TEXT(""), TEXT("He coils up again"), 3.f);
 		}
 	}
 }
