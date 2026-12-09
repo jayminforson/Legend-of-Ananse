@@ -221,8 +221,8 @@ void AAnanseOwuoHerald::FightTick()
 				if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(Ananse->GetController()))
 				{
 					Ananse->EnableInput(PC);
-					PC->SetObjective(NSLOCTEXT("Ananse", "ClimbObjective", "Follow Ntikuma: climb the silk thread (L1 / F by each glowing white anchor)"));
-					PC->ShowPrompt(NSLOCTEXT("Ananse", "ClimbAfterHerald", "Follow the thread into the sky: by each glowing white anchor, press L1 / F to zip up."), 8.f);
+					PC->SetObjective(NSLOCTEXT("Ananse", "ClimbObjective", "Follow Ntikuma up the thread"));
+					PC->ShowPrompt(NSLOCTEXT("Ananse", "ClimbAfterHerald", "Zip up: L1 by each anchor"), 6.f);
 				}
 			}
 		}
@@ -292,7 +292,7 @@ void AAnanseOwuoHerald::TakeNtikuma(const TCHAR* Why)
 			Ananse->DisableInput(PC);
 			// [DRAFT story] see Docs/story/act1_cards.md
 			PC->ShowTextCard(NSLOCTEXT("Ananse", "HeraldTakesTitle", "Owuo takes Ntikuma"),
-				NSLOCTEXT("Ananse", "HeraldTakesBody", "No staff can stop Death's messenger. The herald lifts Ntikuma into the sky, towards the house of Owuo.\nBut a spider's thread reaches anywhere. Ananse will follow."), 8.f);
+				NSLOCTEXT("Ananse", "HeraldTakesBody", "[Cutscene] The herald lifts Ntikuma into the sky, towards the house of Owuo."), 6.f);
 		}
 	}
 	AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 260.f), TEXT("OWUO'S WILL"), FLinearColor(0.9f, 0.15f, 0.1f), 2.f);

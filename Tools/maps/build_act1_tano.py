@@ -151,14 +151,14 @@ for i, (x, y) in enumerate([(-300, -1500), (500, 1500), (1200, -1700), (2100, 16
     palm(x, y, "Palm_%d" % i)
 spawn(unreal.PlayerStart, (0, 0, 100), (0, 0, 0), "PlayerStart")
 story((80, 0, 150), (120, 1900, 300), CARD, "Act I - The Tano river",
-      "Nyame named his price for the stories: Onini the python, the Mmoboro hornets, Osebo the leopard and Mmoatia. Ananse, laughing, added his own mother.\nFirst, Onini. Ananse follows the Tano river to the drowned palm grove.", 7.0, "Story_Act1",
-      objective="Follow the glowing orbs east along the Tano", area="The Floodplain Reed Beds")
+      "[Cutscene] Nyame's first price for the stories: Onini the python.", 7.0, "Story_Act1",
+      objective="Follow the Tano east", area="The Floodplain Reed Beds")
 story((700, 0, 150), (100, 1900, 300), PROMPT, "",
-      "New silk: Silk Bind (G / L2) ties your target to what is near it - another enemy, a pot, a post.", 9.0, "Tutorial_Bind")
+      "New silk - Silk Bind: L2", 9.0, "Tutorial_Bind")
 shrine(300, 900, "Shrine_Tano", (180, 600, 300))
 trail([(500, 0), (1100, 0), (2000, 0), (3300, 0), (3800, 0)], "Trail_Floodplain")
 story((1300, 0, 150), (100, 1900, 300), PROMPT, "", "", 1.0, "Objective_Spirits",
-      objective="Defeat the mad river spirits and Onini's young snakes")
+      objective="Clear the floodplain")
 spawn(cls("AnanseRiverSpirit"), (1600, -500, 100), (0, 180, 0), "Spirit_0")
 spawn(cls("AnanseRiverSpirit"), (1700, 450, 100), (0, 180, 0), "Spirit_1")
 for i, (x, y) in enumerate([(2800, -400), (2900, 300), (3100, -100), (3000, 700)]):
@@ -167,8 +167,8 @@ spawn(cls("AnanseExplosivePot"), (2900, 1000, 45), label="Floodplain_Pot")
 # Mid-act elite: Odenkyem the crocodile guards the way down to the river (his lunge previews Onini's)
 spawn(cls("AnanseOdenkyem"), (3450, -900, 70), (0, 180, 0), "Odenkyem")
 story((3250, 0, 150), (100, 1900, 300), PROMPT, "",
-      "Odenkyem the crocodile! Watch his long, low LUNGE - step aside or slip it (Circle / Option). Onini strikes the same way.", 8.0, "Tutorial_Odenkyem",
-      objective="Get past Odenkyem the crocodile to the river")
+      "Odenkyem lunges - Slip: Circle", 8.0, "Tutorial_Odenkyem",
+      objective="Get past Odenkyem")
 # A fishing camp by the shrine: drying rack, baskets, pots and a calabash
 piece(VIL + "SM_VIL_DryingRack", (150, 1500, 0), 0, "Camp_DryingRack")
 piece(VIL + "SM_VIL_Basket", (420, 1350, 0), 0, "Camp_Basket_0")
@@ -194,8 +194,8 @@ post.set_editor_property("enabled", False)   # a bind post, not a zip anchor
 if not hook_post(5050, 0, 0, 380, "River_PostPole"):
     shape(CYL, (5050, 0, 190), (40, 40, 380), TRUNK, "River_PostPole")
 story((3650, 0, 150), (100, 1900, 300), PROMPT, "",
-      "The current is too strong to wade. Lock on to the raised palm trunk (Tab / R3) and Silk Bind it (G / L2) to the post across the water.", 10.0, "Tutorial_Bridge",
-      objective="Cross the river: Silk Bind (L2 / G) the raised palm trunk to the far post", area="The Tano River")
+      "Lock on to the trunk: R3   Silk Bind: L2", 10.0, "Tutorial_Bridge",
+      objective="Cross the river", area="The Tano River")
 
 # ---------------------------------------------------------------- C: far bank
 floor(4900, 7000, -2000, 2000, "FarBank_Floor")
@@ -206,7 +206,7 @@ for i, (x, y) in enumerate([(5800, -600), (6000, 600), (6100, -300)]):
     spawn(cls("AnanseYoungSnake"), (x, y, 60), (0, 180, 0), "FarSnake_%d" % i)
 shrine(6650, -700, "Shrine_Grove", (180, 1600, 300))
 story((5100, 0, 150), (100, 1900, 300), PROMPT, "", "", 1.0, "Objective_FarBank",
-      objective="Clear the brood on the far bank, then rest at the shrine", area="The Drowned Palm Grove")
+      objective="Clear the brood, rest at the shrine", area="The Drowned Palm Grove")
 trail([(5200, 0), (5700, 0), (6300, 0), (6900, 0)], "Trail_FarBank")
 
 # ---------------------------------------------------------------- D: the drowned palm grove
@@ -224,8 +224,8 @@ branch = spawn(cls("AnansePalmBranch"), (8000, 950, 0), (0, 0, 0), "PalmBranch")
 branch.set_editor_property("length", 1200.0)
 spawn(cls("AnanseOnini"), (8900, -350, 120), (0, 180, 0), "Onini")
 story((7200, 0, 150), (120, 1600, 300), CARD, "The drowned palm grove",
-      "Onini lies coiled in the flooded grove and boasts that nothing in the forest is longer than he is.\nAnanse has cut a palm branch - and has a question ready.", 6.0, "Story_Grove",
-      objective="Break Onini's Composure, then Silk Bind him to the fallen palm branch", area="Onini's Lagoon")
+      "[Cutscene] Onini boasts that nothing in the forest is longer than he is.", 6.0, "Story_Grove",
+      objective="Defeat Onini", area="Onini's Lagoon")
 for name, (x0, x1, y0, y1) in [("Grove_WallN", (7000, 10200, 1700, 1750)), ("Grove_WallS", (7000, 10200, -1750, -1700)), ("Grove_WallE", (10200, 10250, -1700, 1700))]:
     shape(CUBE, ((x0 + x1) / 2, (y0 + y1) / 2, 200), (x1 - x0, y1 - y0, 400), MUD, name)
 

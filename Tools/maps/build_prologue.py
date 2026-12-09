@@ -255,17 +255,17 @@ yansia.set_editor_property("figure", unreal.AnanseFigureKind.YA_NSIA)
 
 spawn(unreal.PlayerStart, (0, 0, 100), (0, 0, 0), "PlayerStart")
 story((80, 0, 150), (120, 1400, 300), CARD, "The compound of Kweku Ananse",
-      "Dusk settles over the village. From the funeral ground beyond the path comes the sound of a drum no living hand is beating.", 6.0, "Story_Intro",
-      objective="Leave the compound - follow the silk lights east to the gap in the wall", area="Ananse's Compound")
+      "[Cutscene] At dusk, a drum no living hand beats sounds from the funeral ground.", 6.0, "Story_Intro",
+      objective="Follow the silk lights east", area="Ananse's Compound")
 story((450, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Move: left stick / WASD.  Camera: right stick / mouse.  Jump: Cross / Space.", 6.0, "Tutorial_Move")
+      "Move: L stick   Camera: R stick   Jump: Cross", 6.0, "Tutorial_Move")
 story((1150, 0, 150), (100, 1400, 300), PROMPT, "",
-      "A training post. Lock on: R3 (press the right stick) / Tab.  Switch target: D-pad / Q E.  Strike: Square / left click.", 8.0, "Tutorial_LockOn")
+      "Lock on: R3   Strike: Square", 8.0, "Tutorial_LockOn")
 spawn(cls("AnanseTrainingDummy"), (1500, 0, 100), (0, 180, 0), "Village_TrainingPost")
 story((1800, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Throw your staff: R2 / right click - it pins what it hits.  Call it back: R1 / R - it strikes on the way.", 8.0, "Tutorial_Staff")
+      "Throw staff: R2   Recall: R1", 8.0, "Tutorial_Staff")
 story((2450, 0, 150), (100, 1400, 300), PROMPT, "",
-      "Slip an attack: Circle / Option.  Silk Pull: L1 / F.  Hits drain Composure - when an enemy shows BROKEN, Twist it: Triangle / V.", 9.0, "Tutorial_Combat")
+      "Slip: Circle   Silk Pull: L1   Twist: Triangle", 9.0, "Tutorial_Combat")
 shrine(2700, -380, "Shrine_Village", (180, 1500, 300))
 trail([(400, 250), (1000, 250), (1900, 250), (2500, 0), (2950, 0)], "Trail_Village")
 # Landmark: the village drum tower by the way out
@@ -279,7 +279,7 @@ piece(VIL + "SM_VIL_TalkingDrum_Stand", (2300, 1000, 0), -60, "Prop_TalkingDrums
 # ---------------------------------------------------------------- B: the path
 floor(3000, 7000, -600, 600, "Path_Floor")
 story((3150, 0, 150), (100, 600, 300), PROMPT, "", "", 1.0, "Story_PathEntry",
-      objective="Clear the hungry ghosts on the path", area="The Village Lanes")
+      objective="Clear the path", area="The Village Lanes")
 # Landmark: a stone arch over the start of the path
 paint(box((3250, -520, 300), (120, 120, 600), "Landmark_Arch_S"), LATERITE)
 paint(box((3250, 520, 300), (120, 120, 600), "Landmark_Arch_N"), LATERITE)
@@ -310,8 +310,8 @@ puzzle_anchor = spawn(cls("AnanseSilkAnchor"), (5900, 180, 1050), label="Puzzle_
 puzzle_anchor.set_landing_offset(unreal.Vector(0, 120, -550))
 hook_post(5900, 180, 500, 1050, "Puzzle_AnchorPost")
 story((5550, 0, 150), (100, 600, 300), PROMPT, "",
-      "The red gate is shut. The yellow lever is up on the ledge. Near the glowing white anchor, press L1 / F to zip up - then L1 / F again by the lever.", 12.0, "Tutorial_Puzzle",
-      objective="Zip up to the ledge (L1 / F by the white anchor), then pull the yellow lever (L1 / F)")
+      "Zip to the anchor: L1   Pull the lever: L1", 12.0, "Tutorial_Puzzle",
+      objective="Open the gate")
 path_gate = gate_in_wall(6400, "Path_Gate")
 lever.set_editor_property("linked_gate", path_gate)
 shrine(6750, -400, "Shrine_Path", (160, 700, 300))
@@ -332,8 +332,8 @@ piece(VIL + "SM_VIL_BrokenPotSet", (7300, 900, 0), 0, "Prop_WraithPots_0")
 piece(VIL + "SM_VIL_BrokenPotSet", (9000, -900, 0), 120, "Prop_WraithPots_1")
 wraith = spawn(cls("AnanseGraveKeeper"), (8400, 0, 150), (0, 180, 0), "GraveKeeper")
 story((7250, 0, 150), (100, 600, 300), CARD, "The Grave-Keeper",
-      "A keeper of the dead bars the way: the graves have woken, and it wants no spider among them.\nWhen it rears up for its Grave Slam, slip it (Circle / Option).", 6.0, "Story_GraveKeeper",
-      objective="Defeat the Grave-Keeper - slip its Grave Slam (Circle / Option)", area="The Village Shrine")
+      "[Cutscene] A keeper of the dead bars the way.", 6.0, "Story_GraveKeeper",
+      objective="Defeat the Grave-Keeper", area="The Village Shrine")
 # Landmark: a tall grave obelisk
 paint(box((8100, -880, 750), (180, 180, 1500), "Landmark_Obelisk"), LATERITE)
 wraith_gate = gate_in_wall(9200, "Wraith_Gate", y0=-1100, y1=1100)
@@ -352,8 +352,8 @@ spawner.set_extent(unreal.Vector(150, 1100, 300))
 spawner.add_wave([unreal.Vector(1100, 0, 0), unreal.Vector(1400, -600, 0), unreal.Vector(1400, 700, 0)])
 spawner.add_wave([unreal.Vector(1900, 300, 0), unreal.Vector(2100, -500, 0), unreal.Vector(2300, 900, 0)])
 story((9700, 400, 150), (100, 1100, 300), CARD, "The funeral ground",
-      "Owuo's wraiths pour into the funeral ground. Hold it - the pots of palm oil and the edge of the pit are your friends.", 6.0, "Story_Gauntlet",
-      objective="Survive both waves of ghosts - pots and the pit edge help", area="The Funeral Ground")
+      "[Cutscene] Owuo's wraiths pour into the funeral ground.", 6.0, "Story_Gauntlet",
+      objective="Hold the funeral ground", area="The Funeral Ground")
 earth(9200, 12600, -700, 1500, "Gauntlet")
 piece(VIL + "SM_VIL_FuneralCanopy_6m", (10600, 1100, 0), 0, "Prop_FuneralCanopy", collide=False)
 piece(VIL + "SM_VIL_FuneralBier", (10600, 1150, 0), 0, "Prop_FuneralBier")
@@ -375,8 +375,8 @@ earth(12600, 13700, -300, 1100, "End")
 # A shrine (full heal) before the herald's arena, as before every boss
 shrine(12750, -150, "Shrine_Herald", (120, 700, 300))
 story((12950, 400, 150), (100, 700, 300), CARD, "Owuo's herald",
-      "Drums sound from the sky road. Owuo, Death himself, has sent his herald for Ntikuma.\nStand your ground.", 6.0, "Story_Herald",
-      objective="Stand against Owuo's herald", area="The Sky Road")
+      "[Cutscene] Owuo, Death himself, has sent his herald for Ntikuma.", 6.0, "Story_Herald",
+      objective="Face the herald", area="The Sky Road")
 # The Prologue boss: a short fight Ananse can't win - the herald takes Ntikuma (AAnanseOwuoHerald)
 spawn(cls("AnanseOwuoHerald"), (13350, 500, 130), (0, 200, 0), "OwuoHerald")
 taken = spawn(cls("AnanseStoryFigure"), (13450, 900, 0), (0, 200, 0), "Ntikuma_Taken")
@@ -392,7 +392,7 @@ for i, (x, y, top) in enumerate(climb):
     anchor.set_landing_offset(unreal.Vector(170, 0, -500))
     hook_post(x - 170, y, top, top + 500, "Climb_AnchorPost_%d" % i)
 end = story((14950, 0, top + 150), (180, 180, 200), CARD, "Gate of the Sky Court",
-      "At the top of the thread waits Nyame, the Sky God, keeper of every story. Ananse has come to bargain for his son.", 5.0, "Story_End")
+      "[Cutscene] Nyame, keeper of every story, waits at the top of the thread.", 5.0, "Story_End")
 end.set_editor_property("next_level", "Lvl_Act1_Tano")   # on to Act I
 
 # ---------------------------------------------------------------- safety net
