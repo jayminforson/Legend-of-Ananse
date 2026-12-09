@@ -67,7 +67,7 @@ AAnanseHungryGhost::AAnanseHungryGhost()
 	AttackDamage = 8.f;
 
 	ArtMesh = FSoftObjectPath(AnanseArt::HungryGhost);
-	ArtMeshScale = 1.034f;
+	ArtMeshScale = 1.03f;
 
 	AIControllerClass = AAnanseGhostAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
@@ -212,8 +212,15 @@ void AAnanseHungryGhost::RefreshColor()
 	{
 		Color = FLinearColor::White;
 	}
+	// The art body's rim is off when calm (it washed the models out); a soft rim only shows a state
+	const bool bState = IsOpenToTwist() || IsHitFlashing() || GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph
+		|| (ASC && ASC->HasMatchingGameplayTag(AnanseGameplayTags::State_Pinned)) || GhostState == EAnanseGhostState::Stunned;
 	for (UMaterialInstanceDynamic* MID : Materials)
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
+		if (bUsingArtMesh)
+		{
+			MID->SetScalarParameterValue(TEXT("Strength"), bState ? (IsHitFlashing() ? 1.2f : 0.9f) : 0.f);
+		}
 	}
 }

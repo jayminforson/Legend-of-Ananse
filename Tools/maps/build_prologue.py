@@ -247,6 +247,11 @@ for i, (x, y, m) in enumerate([(650, 650, "C"), (720, 600, "A"), (1650, 700, "D"
 piece(VIL + "SM_VIL_GoatPenFence_4m", (2000, 1450, 0), 90, "Prop_GoatPen")
 ntikuma = spawn(cls("AnanseStoryFigure"), (250, 560, 0), (0, 230, 0), "Ntikuma")   # Ananse's son, by the hearth
 ntikuma.set_editor_property("figure", unreal.AnanseFigureKind.NTIKUMA)
+# Ananse's mother, Okonore Yaa, and old Ya Nsia by the hearth
+okonore = spawn(cls("AnanseStoryFigure"), (420, 760, 0), (0, 235, 0), "OkonoreYaa")
+okonore.set_editor_property("figure", unreal.AnanseFigureKind.OKONORE_YAA)
+yansia = spawn(cls("AnanseStoryFigure"), (90, 780, 0), (0, 260, 0), "YaNsia")
+yansia.set_editor_property("figure", unreal.AnanseFigureKind.YA_NSIA)
 
 spawn(unreal.PlayerStart, (0, 0, 100), (0, 0, 0), "PlayerStart")
 story((80, 0, 150), (120, 1400, 300), CARD, "The compound of Kweku Ananse",
@@ -376,6 +381,9 @@ story((12950, 400, 150), (100, 700, 300), CARD, "Owuo's herald",
 spawn(cls("AnanseOwuoHerald"), (13350, 500, 130), (0, 200, 0), "OwuoHerald")
 taken = spawn(cls("AnanseStoryFigure"), (13450, 900, 0), (0, 200, 0), "Ntikuma_Taken")
 taken.set_editor_property("figure", unreal.AnanseFigureKind.NTIKUMA)
+# Owuo himself, hidden until his herald takes the boy
+owuo = spawn(cls("AnanseStoryFigure"), (13650, 850, 0), (0, 205, 0), "Owuo")
+owuo.set_editor_property("figure", unreal.AnanseFigureKind.OWUO)
 climb = [(13450, 400, 500), (13950, 800, 1000), (14450, 400, 1500), (14950, 0, 2000)]
 for i, (x, y, top) in enumerate(climb):
     tower(x, y, top, "Climb_Tower_%d" % i)
@@ -391,6 +399,21 @@ end.set_editor_property("next_level", "Lvl_Act1_Tano")   # on to Act I
 safety = spawn(cls("AnanseKillVolume"), (7000, 0, -2500), label="KillVolume_Safety")
 safety.set_extent(unreal.Vector(12000, 6000, 300))
 safety.set_editor_property("twist_hazard", False)
+
+
+# ---------------------------------------------------------------- post-process: fixed exposure, soft bloom
+# Auto exposure lifted dark skin and cloth against the bright ground; the models have baked shading, so a
+# fixed exposure keeps them solid. EV100 picked from Ananse.ExposureSweep screenshots (these maps are lit low:
+# sun intensity 7, so the values are near 0, not the 10-11 of physically lit scenes). Bloom low, local exposure off (contrast scales 1).
+ppv = spawn(unreal.PostProcessVolume, (0, 0, 0), label="PostProcess_Look")
+ppv.set_editor_property("unbound", True)
+pps = ppv.get_editor_property("settings")
+for prop, val in (("auto_exposure_min_brightness", -1.5), ("auto_exposure_max_brightness", -1.5),
+                  ("auto_exposure_bias", 0.0), ("bloom_intensity", 0.35),
+                  ("local_exposure_highlight_contrast_scale", 1.0), ("local_exposure_shadow_contrast_scale", 1.0)):
+    pps.set_editor_property("override_" + prop, True)
+    pps.set_editor_property(prop, val)
+ppv.set_editor_property("settings", pps)
 
 ws = unreal.EditorLevelLibrary.get_editor_world().get_world_settings()
 ws.set_editor_property("default_game_mode", cls("AnanseGameMode"))

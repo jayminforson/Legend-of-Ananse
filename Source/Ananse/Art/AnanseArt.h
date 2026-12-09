@@ -24,6 +24,13 @@ namespace AnanseArt
 	extern const TCHAR* const OwuoHunter;
 	extern const TCHAR* const Ntikuma;
 	extern const TCHAR* const Onini;
+	extern const TCHAR* const OkonoreYaa;
+	extern const TCHAR* const YaNsia;
+	extern const TCHAR* const Owuo;
+
+	/** Ananse's body: Ananse.Mesh (console variable / DefaultEngine [ConsoleVariables]) picks the model,
+	 *  e.g. the painting-based SKM_Ananse (default) or a MetaHuman export, without code changes */
+	ANANSE_API FString AnanseMeshPath();
 	extern const TCHAR* const OniniBrood;
 	extern const TCHAR* const RiverSpirit;
 

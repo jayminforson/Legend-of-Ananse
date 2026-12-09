@@ -135,6 +135,12 @@ private:
 	TArray<TObjectPtr<USplineMeshComponent>> BranchBody;
 	void ShowBranchBody(bool bShow);
 
+	/** The silk that ties him to the branch: two bands at 1/3 and 2/3 of its length, cinching tight */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> SilkBands;
+	float BandAlpha = -1.f;
+	void TieSilkBands();
+
 	EAnanseOniniPhase Phase = EAnanseOniniPhase::Patterns;
 	int32 Avoided = 0;
 	int32 AttackCount = 0;
