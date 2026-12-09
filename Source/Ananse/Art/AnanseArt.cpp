@@ -14,6 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
+#include "HAL/IConsoleManager.h"
 
 namespace AnanseArt
 {
@@ -24,6 +25,17 @@ namespace AnanseArt
 	const TCHAR* const OwuoHunter = TEXT("/Game/Ananse/Art/Characters/OwuoHunter/SKM_OwuoHunter.SKM_OwuoHunter");
 	const TCHAR* const Ntikuma = TEXT("/Game/Ananse/Art/Characters/Ntikuma/SKM_Ntikuma.SKM_Ntikuma");
 	const TCHAR* const Onini = TEXT("/Game/Ananse/Art/Characters/Onini/SKM_Onini.SKM_Onini");
+	const TCHAR* const OkonoreYaa = TEXT("/Game/Ananse/Art/Characters/OkonoreYaa/SKM_OkonoreYaa.SKM_OkonoreYaa");
+	const TCHAR* const YaNsia = TEXT("/Game/Ananse/Art/Characters/YaNsia/SKM_YaNsia.SKM_YaNsia");
+	const TCHAR* const Owuo = TEXT("/Game/Ananse/Art/Characters/Owuo/SKM_Owuo.SKM_Owuo");
+
+	static TAutoConsoleVariable<FString> CVarAnanseMesh(TEXT("Ananse.Mesh"), TEXT("/Game/Ananse/Art/Characters/Ananse/SKM_Ananse.SKM_Ananse"),
+		TEXT("Ananse's body (skeletal mesh path on SK_Mannequin): the painting-based SKM_Ananse, or a MetaHuman export. Takes effect on the next level load."));
+
+	FString AnanseMeshPath()
+	{
+		return CVarAnanseMesh.GetValueOnGameThread();
+	}
 	const TCHAR* const OniniBrood = TEXT("/Game/Ananse/Art/Characters/OniniBrood/SKM_OniniBrood.SKM_OniniBrood");
 	const TCHAR* const RiverSpirit = TEXT("/Game/Ananse/Art/Characters/RiverSpirit/SKM_RiverSpirit.SKM_RiverSpirit");
 

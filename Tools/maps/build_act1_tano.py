@@ -234,6 +234,20 @@ safety = spawn(cls("AnanseKillVolume"), (5000, 0, -2500), label="KillVolume_Safe
 safety.set_extent(unreal.Vector(9000, 6000, 300))
 safety.set_editor_property("twist_hazard", False)
 
+
+# ---------------------------------------------------------------- post-process: fixed exposure, soft bloom
+# Auto exposure lifted dark skin and cloth against the bright ground; the models have baked shading, so a
+# fixed exposure keeps them solid. Bloom low, local exposure off (contrast scales 1).
+ppv = spawn(unreal.PostProcessVolume, (0, 0, 0), label="PostProcess_Look")
+ppv.set_editor_property("unbound", True)
+pps = ppv.get_editor_property("settings")
+for prop, val in (("auto_exposure_min_brightness", 11.0), ("auto_exposure_max_brightness", 11.0),
+                  ("auto_exposure_bias", 0.0), ("bloom_intensity", 0.35),
+                  ("local_exposure_highlight_contrast_scale", 1.0), ("local_exposure_shadow_contrast_scale", 1.0)):
+    pps.set_editor_property("override_" + prop, True)
+    pps.set_editor_property(prop, val)
+ppv.set_editor_property("settings", pps)
+
 ws = unreal.EditorLevelLibrary.get_editor_world().get_world_settings()
 ws.set_editor_property("default_game_mode", cls("AnanseGameMode"))
 unreal.log("ANANSEMAP saved %s" % les.save_current_level())

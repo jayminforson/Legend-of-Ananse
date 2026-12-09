@@ -86,7 +86,7 @@ void AAnanseOnini::BeginPlay()
 		{
 			Seg->SetVisibility(false);
 		}
-		if (UMaterialInstanceDynamic* Rim = AnanseArt::AddRimOverlay(this, FLinearColor(0.9f, 0.7f, 0.2f), 1.5f))
+		if (UMaterialInstanceDynamic* Rim = AnanseArt::AddRimOverlay(this, FLinearColor(0.9f, 0.7f, 0.2f), 0.f))
 		{
 			Materials.Add(Rim);
 		}
@@ -380,9 +380,44 @@ void AAnanseOnini::ShowBranchBody(bool bShow)
 	// The head stays: the skeletal body's coils hide while he lies stretched out
 }
 
+void AAnanseOnini::TieSilkBands()
+{
+	UStaticMesh* Band = Cast<UStaticMesh>(AnanseArt::LoadIfPresent(TEXT("/Game/Ananse/Art/Characters/Onini/SM_Onini_SilkBind.SM_Onini_SilkBind")));
+	if (!Band || !PalmBranch || SilkBands.Num() > 0)
+	{
+		return;
+	}
+	const FVector A = PalmBranch->GetStart(), B = PalmBranch->GetEnd();
+	const FRotator Along = (B - A).Rotation();
+	for (const float T : { 1.f / 3.f, 2.f / 3.f })
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(Band);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetMobility(EComponentMobility::Movable);
+		C->RegisterComponent();
+		C->SetWorldLocationAndRotation(FMath::Lerp(A, B, T) + FVector(0.f, 0.f, 30.f), Along);
+		C->SetWorldScale3D(FVector(1.f, 1.5f, 1.5f));
+		SilkBands.Add(C);
+	}
+	BandAlpha = 0.f; // cinch: from loose to tight
+	SetActorTickEnabled(true);
+	UE_LOG(LogAnanse, Log, TEXT("Onini: silk bands tied at 1/3 and 2/3 of the branch"));
+}
+
 void AAnanseOnini::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (BandAlpha >= 0.f)
+	{
+		BandAlpha = FMath::Min(1.f, BandAlpha + DeltaSeconds / 0.6f);
+		const float S = FMath::Lerp(1.5f, 1.f, FMath::InterpEaseOut(0.f, 1.f, BandAlpha, 3.f));
+		for (UStaticMeshComponent* C : SilkBands)
+		{
+			C->SetWorldScale3D(FVector(1.f, S, S));
+		}
+		if (BandAlpha >= 1.f) { BandAlpha = -1.f; }
+	}
 	if (bArtBody && ClipLeft >= 0.f)
 	{
 		ClipLeft -= DeltaSeconds;
@@ -494,6 +529,7 @@ void AAnanseOnini::OnSilkBound(AActor* Partner, AActor* Binder)
 		Defeat();
 		SetActorHiddenInGame(false); // stays visible, tied along the branch
 		ShowBranchBody(true);
+		TieSilkBands();
 		UE_LOG(LogAnanse, Log, TEXT("Onini is bound to the palm branch"));
 	}
 }
