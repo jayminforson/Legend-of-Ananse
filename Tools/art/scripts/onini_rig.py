@@ -74,10 +74,10 @@ def key_action(name, frames, pose_fn):
         pb.rotation_mode = 'QUATERNION'
     for f in frames:
         for pb in arm.pose.bones:
-            pb.rotation_quaternion = Quaternion()
+            pb.rotation_quaternion = Quaternion(); pb.scale = (1, 1, 1)
         pose_fn(f)
         for pb in arm.pose.bones:
-            pb.keyframe_insert("rotation_quaternion", frame=f)
+            pb.keyframe_insert("rotation_quaternion", frame=f); pb.keyframe_insert("scale", frame=f)
     act.use_fake_user = True
 
 def rot(name, axis, deg):
@@ -102,6 +102,20 @@ REAR = {1: 0, 15: -4, 30: -4, 45: 0}
 key_action("Onini_Rear", list(REAR), lambda f: [rot(b, X, REAR[f]) for b in names[:4]])
 HIT = {1: 0, 4: -9, 10: -4, 20: 0}
 key_action("Onini_Hit", list(HIT), lambda f: [rot(b, X, HIT[f]) for b in names])
+
+# Palm-branch bind: the coiled body folds away (the spline body segments take over the length) and the raised body
+# lowers forward to lie along the branch. Onini_Stretch goes there over 1 s; Onini_StretchHold loops the end pose.
+def stretch_pose(p):
+    k = 1.0 - 0.95 * p
+    arm.pose.bones["coil"].scale = (k, k, k)
+    arm.pose.bones[names[0]].scale = (1 / k, 1 / k, 1 / k)          # keep the upper body full size
+    rot(names[0], X, 80 * p)                                          # tip the raised body forward to horizontal
+    for b in names[1:4]:
+        rot(b, X, 3 * p)
+    rot(names[-1], X, -20 * p); rot(names[-2], X, -45 * p)            # neck and head lift to look along the branch
+STR = {1: 0.0, 10: 0.35, 20: 0.8, 30: 1.0}
+key_action("Onini_Stretch", list(STR), lambda f: stretch_pose(STR[f]))
+key_action("Onini_StretchHold", [1, 30, 60], lambda f: (stretch_pose(1.0), rot(names[-1], Z, {1: 0, 30: 4, 60: 0}[f])))
 arm.animation_data.action = None
 
 # --- tileable body segment for Unreal spline meshes: 1 m along +X, radius 0.42 m, Onini's own generated skin

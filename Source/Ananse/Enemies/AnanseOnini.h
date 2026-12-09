@@ -125,6 +125,8 @@ private:
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UAnimSequence>> Clips;
 	FName CurrentClip;
+	/** What follows a one-shot clip (Idle unless set, e.g. Stretch -> StretchHold) */
+	FName NextClip;
 	float ClipLeft = 0.f;
 	void PlayClip(FName Clip, bool bLoop);
 
