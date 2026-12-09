@@ -320,3 +320,92 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseUIShotsCommand(TEXT("Ananse.UI
 		}));
 	}));
 #endif
+
+#if !UE_BUILD_SHIPPING
+#include "AnanseStoryFigure.h"
+#include "AnanseHungryGhost.h"
+#include "AnanseGraveKeeper.h"
+#include "AnanseOwuoHerald.h"
+#include "AnanseRiverSpirit.h"
+
+// Ananse.CastShots [quit]: a screenshot of each character, one at a time, 3.5 m in front of the camera
+// (and Ananse himself, from the front), to compare with the reference images. CASTSHOT lines.
+static FAutoConsoleCommandWithWorldAndArgs GAnanseCastShotsCommand(TEXT("Ananse.CastShots"),
+	TEXT("Ananse.CastShots [quit]: one screenshot per character for comparing with the references."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const bool bQuit = Args.Contains(TEXT("quit"));
+		struct FShot { FString Name; TFunction<AActor*(UWorld*, const FVector&, const FRotator&)> Make; };
+		auto Figure = [](EAnanseFigureKind Kind) { return [Kind](UWorld* W, const FVector& L, const FRotator& R) -> AActor*
+			{
+				FActorSpawnParameters P; P.bDeferConstruction = true; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				AAnanseStoryFigure* F = W->SpawnActor<AAnanseStoryFigure>(AAnanseStoryFigure::StaticClass(), L - FVector(0.f, 0.f, 96.f), R, P);
+				if (F) { F->Figure = Kind; F->FinishSpawning(FTransform(R, L - FVector(0.f, 0.f, 96.f))); }
+				return F;
+			}; };
+		auto Enemy = [](UClass* C) { return [C](UWorld* W, const FVector& L, const FRotator& R) -> AActor*
+			{
+				FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				AActor* A = W->SpawnActor<AActor>(C, L + FVector(0.f, 0.f, 20.f), R, P);
+				if (APawn* Pawn = Cast<APawn>(A)) { if (AController* Ctl = Pawn->GetController()) { Ctl->UnPossess(); } }
+				return A;
+			}; };
+		TSharedRef<TArray<FShot>> Shots = MakeShared<TArray<FShot>>(TArray<FShot>{
+			{ TEXT("Ananse"), nullptr },
+			{ TEXT("Ntikuma"), Figure(EAnanseFigureKind::Ntikuma) },
+			{ TEXT("OkonoreYaa"), Figure(EAnanseFigureKind::OkonoreYaa) },
+			{ TEXT("YaNsia"), Figure(EAnanseFigureKind::YaNsia) },
+			{ TEXT("Owuo"), Figure(EAnanseFigureKind::Owuo) },
+			{ TEXT("OwuoHerald"), Enemy(AAnanseOwuoHerald::StaticClass()) },
+			{ TEXT("OwuoHunter"), Figure(EAnanseFigureKind::OwuoHunter) },
+			{ TEXT("HungryGhost"), Enemy(AAnanseHungryGhost::StaticClass()) },
+			{ TEXT("GraveKeeper"), Enemy(AAnanseGraveKeeper::StaticClass()) },
+			{ TEXT("RiverSpirit"), Enemy(AAnanseRiverSpirit::StaticClass()) },
+			{ TEXT("OniniBrood"), Enemy(AAnanseYoungSnake::StaticClass()) } });
+		TWeakObjectPtr<UWorld> WeakWorld(World);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, Shots, bQuit, T = 0.f, Index = 0, Phase = 0, Current = TWeakObjectPtr<AActor>()](float Dt) mutable
+		{
+			UWorld* W = WeakWorld.Get();
+			APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+			APawn* Me = PC ? PC->GetPawn() : nullptr;
+			T += Dt;
+			if (!Me) { return T < 30.f; }
+			if (T < 3.f) { return true; }
+			if (Index >= Shots->Num())
+			{
+				if (bQuit) { FPlatformMisc::RequestExit(false); }
+				return false;
+			}
+			FShot& S = (*Shots)[Index];
+			const FRotator Yaw(0.f, Me->GetActorRotation().Yaw, 0.f);
+			if (Phase == 0)
+			{
+				Me->SetActorHiddenInGame(S.Make != nullptr); // out of the way for the others
+				if (S.Make)
+				{
+					PC->SetControlRotation(FRotator(-6.f, Yaw.Yaw, 0.f));
+					const FVector Front = Me->GetActorLocation() + Yaw.Vector() * 380.f;
+					Current = S.Make(W, Front, FRotator(0.f, Yaw.Yaw + 180.f, 0.f));
+				}
+				else
+				{
+					PC->SetControlRotation(FRotator(-6.f, Yaw.Yaw + 180.f, 0.f)); // look back at Ananse
+				}
+				Phase = 1; T = 3.f;
+			}
+			else if (Phase == 1 && T > 4.5f)
+			{
+				UE_LOG(LogAnanse, Display, TEXT("CASTSHOT %s"), *S.Name);
+				PC->ConsoleCommand(TEXT("shot"), true);
+				Phase = 2;
+			}
+			else if (Phase == 2 && T > 5.2f)
+			{
+				if (Current.IsValid()) { Current->Destroy(); }
+				Current = nullptr;
+				Phase = 0; ++Index; T = 3.f;
+			}
+			return true;
+		}));
+	}));
+#endif
