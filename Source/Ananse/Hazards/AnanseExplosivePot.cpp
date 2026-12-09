@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseExplosivePot.h"
+#include "AnanseNoise.h"
 #include "AnanseArt.h"
 #include "AnanseCharacter.h"
 #include "AnanseComposureTuning.h"
@@ -114,6 +115,7 @@ void AAnanseExplosivePot::HandleTriggerOverlap(UPrimitiveComponent* OverlappedCo
 
 void AAnanseExplosivePot::Explode(AActor* SetOffBy)
 {
+	AnanseNoise::Report(this, GetActorLocation(), 2500.f);
 	if (bExploded)
 	{
 		return;
