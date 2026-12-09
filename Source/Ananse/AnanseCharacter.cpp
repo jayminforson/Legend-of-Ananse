@@ -2,6 +2,8 @@
 
 #include "AnanseCharacter.h"
 #include "AnanseSettings.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
 #include "AnanseArt.h"
@@ -230,16 +232,40 @@ void AAnanseCharacter::NotifySlipStarted()
 	SlipStartLocation = GetActorLocation();
 	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Slip);
 
-	// Three fading afterimages along the dodge
-	for (int32 i = 0; i < 3; ++i)
+	// The dodge itself: a quick step back on the body (a template clip until the Mixamo dodges arrive)
+	// (the clip matches the slip's direction; its root motion is ignored, so the slip's own move decides the distance)
+	if (UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		const FVector In = GetLastMovementInputVector().GetSafeNormal2D();
+		const float Fwd = FVector::DotProduct(In, GetActorForwardVector());
+		const float Side = FVector::DotProduct(In, GetActorRightVector());
+		const TCHAR* Clip = In.IsNearlyZero() || Fwd < -0.5f ? TEXT("Bwd") : (Fwd > 0.5f ? TEXT("Fwd") : (Side > 0.f ? TEXT("Right") : TEXT("Left")));
+		const FString Path = FString::Printf(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_%s.MF_Unarmed_Jog_%s"), Clip, Clip);
+		if (UAnimSequence* Step = Cast<UAnimSequence>(AnanseArt::LoadIfPresent(*Path)))
+		{
+			const TEnumAsByte<ERootMotionMode::Type> Before = Anim->RootMotionMode;
+			Anim->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
+			Anim->PlaySlotAnimationAsDynamicMontage(Step, TEXT("DefaultSlot"), 0.05f, 0.15f, 1.8f, 1, -1.f, 0.f);
+			FTimerHandle Restore;
+			GetWorldTimerManager().SetTimer(Restore, FTimerDelegate::CreateWeakLambda(this, [this, Before]()
+			{
+				if (UAnimInstance* A = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr) { A->SetRootMotionMode(Before); }
+			}), 0.4f, false);
+		}
+	}
+	// Two faint echoes of Ananse's own body, in his pose, along the dodge (no primitive shapes)
+	for (int32 i = 0; i < 2; ++i)
 	{
 		FTimerHandle Handle;
 		GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			GetWorld()->SpawnActor<AAnanseAfterimage>(AAnanseAfterimage::StaticClass(), GetActorLocation(), GetActorRotation(), Params);
-		}), 0.001f + i * 0.08f, false);
+			if (AAnanseAfterimage* Echo = GetWorld()->SpawnActor<AAnanseAfterimage>(AAnanseAfterimage::StaticClass(), GetActorLocation(), GetActorRotation(), Params))
+			{
+				Echo->CopyFrom(GetMesh());
+			}
+		}), 0.001f + i * 0.1f, false);
 	}
 }
 

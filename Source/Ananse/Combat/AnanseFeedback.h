@@ -52,18 +52,21 @@ namespace AnanseFeedback
 	ANANSE_API bool AreNumbersShown();
 }
 
-/** A pale silhouette left behind by a slip; shrinks and fades out */
+/** An echo of Ananse's own body, frozen in the pose of the moment, left behind by a slip; it fades out */
 UCLASS(NotPlaceable)
 class ANANSE_API AAnanseAfterimage : public AActor
 {
 	GENERATED_BODY()
 
 	UPROPERTY(VisibleAnywhere, Category="Components")
-	TObjectPtr<UStaticMeshComponent> Body;
+	TObjectPtr<class UPoseableMeshComponent> Body;
 
 public:
 
 	AAnanseAfterimage();
+
+	/** Copy the body and pose of Source (Ananse's mesh) */
+	void CopyFrom(class USkeletalMeshComponent* Source);
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -77,7 +80,7 @@ protected:
 private:
 
 	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> Material;
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Materials;
 
 	float Age = 0.f;
 	FVector StartScale = FVector::OneVector;
