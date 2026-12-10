@@ -102,6 +102,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Attack")
 	virtual bool PerformAttack();
 
+	/** Damage worth Share of Ananse's maximum Health (a boss's signature blow) */
+	float ShareOfAnanseHealth(float Share) const;
+
+	/** The current wind-up is a signature (heavy, unblockable-looking) attack: HUD marks it in red */
+	bool bSignatureAttack = false;
+
 	/** Not defeated, held, pinned, staggered or broken */
 	UFUNCTION(BlueprintPure, Category="Attack")
 	virtual bool CanAttack() const;
