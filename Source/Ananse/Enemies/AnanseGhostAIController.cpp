@@ -95,6 +95,7 @@ void AAnanseGhostAIController::Tick(float DeltaSeconds)
 		return;
 	}
 	StateTime += DeltaSeconds;
+	Ghost->UpdateBossBreakFree(DeltaSeconds);
 	if (FlankSlot < 0) { FlankSlot = (int32)(Ghost->GetUniqueID() % 7); }
 
 	auto Enter = [this, Ghost](EAnanseGhostState S)

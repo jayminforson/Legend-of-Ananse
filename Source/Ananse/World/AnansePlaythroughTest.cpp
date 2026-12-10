@@ -443,7 +443,15 @@ namespace AnansePlaythrough
 		}
 		case EKind::Fight:
 		{
-			const TArray<AAnanseEnemyBase*> Enemies = EnemiesNear(S.Target, S.Radius);
+			TArray<AAnanseEnemyBase*> Enemies = EnemiesNear(S.Target, S.Radius);
+			// A boss or elite of this fight that has wandered off (searching, gone home) still has to fall
+			for (TActorIterator<AAnanseEnemyBase> It(World); It; ++It)
+			{
+				if (It->bIsBoss && !Cast<AAnanseOnini>(*It) && !Cast<AAnanseOwuoHerald>(*It) && !It->IsDefeated() && !Enemies.Contains(*It) && FVector::Dist2D(It->GetActorLocation(), S.Target) <= S.Radius * 2.f)
+				{
+					Enemies.Add(*It);
+				}
+			}
 			if (Enemies.Num() > 0) { G->ClearFor = 0.f; FightTick(Enemies); }
 			else if ((G->ClearFor += Dt) > 1.5f) { NextStep(TEXT("all enemies down"), true); }
 			break;
