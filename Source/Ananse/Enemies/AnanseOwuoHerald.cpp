@@ -21,6 +21,9 @@
 
 AAnanseOwuoHerald::AAnanseOwuoHerald()
 {
+	CameraPullBack = 220.f;
+	CameraRaise = 90.f;
+	CameraBodyRadius = 45.f;
 	GetCapsuleComponent()->SetRelativeScale3D(FVector(1.4f));
 	DisplayName = NSLOCTEXT("Ananse", "HeraldBoss", "Owuo's Herald");
 	bIsBoss = true;
