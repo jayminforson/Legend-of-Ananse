@@ -9,6 +9,7 @@
 #include "JoltSubsystem.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "EngineUtils.h"
@@ -47,6 +48,35 @@ namespace
 	}
 }
 
+/** Physics (Jolt or Chaos) needs simple collision shapes; meshes imported with only complex collision get one from their bounds:
+ *  a sphere for round things (pots, calabashes), a box for the rest */
+void UAnansePropPhysics::GiveSimpleCollision(UStaticMesh* Mesh)
+{
+	UBodySetup* Body = Mesh ? Mesh->GetBodySetup() : nullptr;
+	if (!Body || Body->AggGeom.GetElementCount() > 0)
+	{
+		return;
+	}
+	const FBox Box = Mesh->GetBoundingBox();
+	const FString Name = Mesh->GetName();
+	if (Name.Contains(TEXT("Pot")) || Name.Contains(TEXT("Calabash")))
+	{
+		FKSphereElem Sphere(Box.GetExtent().GetMin());
+		Sphere.Center = Box.GetCenter();
+		Body->AggGeom.SphereElems.Add(Sphere);
+	}
+	else
+	{
+		FKBoxElem BoxElem(Box.GetSize().X, Box.GetSize().Y, Box.GetSize().Z);
+		BoxElem.Center = Box.GetCenter();
+		Body->AggGeom.BoxElems.Add(BoxElem);
+	}
+	Body->CollisionTraceFlag = CTF_UseDefault;
+	Body->InvalidatePhysicsData();
+	Body->CreatePhysicsMeshes();
+	UE_LOG(LogAnanse, Log, TEXT("Prop physics: %s had no simple collision, gave it a %s"), *Name, Body->AggGeom.SphereElems.Num() ? TEXT("sphere") : TEXT("box"));
+}
+
 UAnansePropPhysics* UAnansePropPhysics::Get(const UObject* WorldContext)
 {
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
@@ -71,6 +101,7 @@ void UAnansePropPhysics::OnWorldBeginPlay(UWorld& InWorld)
 		if (IsLooseMesh(It->GetStaticMeshComponent()))
 		{
 			LooseProps.Add(*It);
+			GiveSimpleCollision(It->GetStaticMeshComponent()->GetStaticMesh());
 		}
 	}
 	UE_LOG(LogAnanse, Log, TEXT("Prop physics: %d loose props, %s"), LooseProps.Num(), UsingJolt() ? TEXT("Jolt") : TEXT("Unreal (Chaos)"));
@@ -147,6 +178,9 @@ bool UAnansePropPhysics::StartSimulating(AStaticMeshActor* Actor, bool bShard, f
 			Body.bJolt = true;
 			const FVector Spin = bShard ? FMath::VRand() * FMath::FRandRange(4.f, 12.f) : FMath::VRand() * 2.f;
 			Jolt()->JoltSetLinearAndAngularVelocity(Body.BodyID, Velocity, Spin);
+			// Clay on beaten earth: things tumble a few metres, then stop (Jolt has no rolling friction of its own)
+			Jolt()->JoltSetLinearDamping(Body.BodyID, bShard ? 0.4f : 1.5f);
+			Jolt()->JoltSetAngularDamping(Body.BodyID, bShard ? 1.f : 3.f);
 		}
 	}
 	if (!Body.bJolt)
@@ -165,8 +199,8 @@ bool UAnansePropPhysics::StartSimulating(AStaticMeshActor* Actor, bool bShard, f
 		{
 			Mesh->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * FMath::FRandRange(250.f, 700.f));
 		}
-		Mesh->SetLinearDamping(0.1f);
-		Mesh->SetAngularDamping(bShard ? 0.6f : 0.3f);
+		Mesh->SetLinearDamping(bShard ? 0.4f : 1.5f);
+		Mesh->SetAngularDamping(bShard ? 1.f : 3.f);
 	}
 	Live.Add(Body);
 	return true;
@@ -397,6 +431,9 @@ namespace
 		bool bQuit = false;
 		bool bShot = false;
 		FString Resting;
+		TWeakObjectPtr<AStaticMeshActor> Knocked;
+		FVector KnockedFrom = FVector::ZeroVector;
+		bool bKnocked = false;
 		FDelegateHandle Handle;
 		TWeakObjectPtr<UWorld> World;
 	};
@@ -415,6 +452,25 @@ namespace
 		R.Elapsed += DeltaTime;
 		R.Frames.Add(DeltaTime);
 		R.MaxLive = FMath::Max(R.MaxLive, Props->NumLiveBodies());
+		if (!R.bKnocked && R.Elapsed > 1.f)
+		{
+			// Knock the loose prop nearest Ananse, as a thrown staff would
+			R.bKnocked = true;
+			float Best = TNumericLimits<float>::Max();
+			for (const TWeakObjectPtr<AStaticMeshActor>& P : Props->GetLooseProps())
+			{
+				if (P.IsValid() && FVector::Dist(P->GetActorLocation(), Pawn->GetActorLocation()) < Best)
+				{
+					Best = FVector::Dist(P->GetActorLocation(), Pawn->GetActorLocation());
+					R.Knocked = P;
+				}
+			}
+			if (AStaticMeshActor* P = R.Knocked.Get())
+			{
+				R.KnockedFrom = P->GetActorLocation();
+				Props->KnockProps(R.KnockedFrom, 60.f, FVector(700.f, 300.f, 150.f));
+			}
+		}
 		if (R.Elapsed >= R.NextShatter && R.Elapsed < R.Duration - 3.5f)
 		{
 			R.NextShatter = R.Elapsed + 0.4f;
@@ -437,6 +493,11 @@ namespace
 				if (World->LineTraceSingleByChannel(Hit, L + FVector(0, 0, 30), L - FVector(0, 0, 60), ECC_Visibility, Q) && FMath::Abs(Hit.ImpactPoint.Z - L.Z) < 12.f) { ++Resting; }
 			}
 			R.Resting = FString::Printf(TEXT("%d of %d shards resting on the ground"), Resting, Shards);
+			if (AStaticMeshActor* P = R.Knocked.Get())
+			{
+				R.Resting += FString::Printf(TEXT("; knocked %s moved %.0f cm and %s"), *P->GetStaticMeshComponent()->GetStaticMesh()->GetName(),
+					FVector::Dist(P->GetActorLocation(), R.KnockedFrom), Props->IsSimulating(P) ? TEXT("is still moving") : TEXT("has settled"));
+			}
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("TestLogs") / FString::Printf(TEXT("proptest_%s.png"), Props->UsingJolt() ? TEXT("jolt") : TEXT("unreal")), false, false);
 			R.bShot = true;
 		}
