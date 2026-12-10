@@ -44,6 +44,8 @@ public:
 	int32 NumLiveBodies() const { return Live.Num(); }
 	int32 NumLooseProps() const { return LooseProps.Num(); }
 	int32 NumStatics() const { return NumStaticBodies; }
+	const TArray<TWeakObjectPtr<AStaticMeshActor>>& GetLooseProps() const { return LooseProps; }
+	bool IsSimulating(const AActor* Actor) const { return FindLive(Actor) != INDEX_NONE; }
 
 	static constexpr int32 MaxLiveBodies = 40;
 	static constexpr float ShardLifetime = 4.f;
@@ -66,6 +68,7 @@ private:
 	};
 
 	UJoltSubsystem* Jolt() const;
+	static void GiveSimpleCollision(class UStaticMesh* Mesh);
 	void EnsureStatics();
 	bool StartSimulating(AStaticMeshActor* Actor, bool bShard, float Mass, const FVector& Velocity);
 	void StopSimulating(int32 Index, bool bDestroy);
