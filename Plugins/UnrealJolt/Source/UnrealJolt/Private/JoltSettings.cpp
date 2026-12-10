@@ -14,11 +14,11 @@ UJoltSettings::UJoltSettings(const FObjectInitializer& obj)
 	NumBodyMutexes = 0;
 	MaxBodyPairs = 65536;
 	MaxContactConstraints = 10240;
-	bEnableDebugRenderer = true;
-	bDebugDrawStaticBodies = true;
-	bDebugDrawDynamicBodies = true;
-	bDebugDrawKinematicBodies = true;
-	bDebugDrawHeightFields = true;
+	bEnableDebugRenderer = false; // Ananse: debug drawing off by default
+	bDebugDrawStaticBodies = false; // Ananse: debug drawing off by default
+	bDebugDrawDynamicBodies = false; // Ananse: debug drawing off by default
+	bDebugDrawKinematicBodies = false; // Ananse: debug drawing off by default
+	bDebugDrawHeightFields = false; // Ananse: debug drawing off by default
 	CustomBodyIDStart = 0;
 	StaticBodyIDStart = 21845,
 	DynamicBodyIDStart = 43690;

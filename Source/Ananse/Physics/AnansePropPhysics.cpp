@@ -293,7 +293,7 @@ void UAnansePropPhysics::KnockProps(const FVector& Center, float Radius, const F
 		{
 			StartSimulating(Prop, false, Mass, Shove);
 		}
-		UE_LOG(LogAnanse, Verbose, TEXT("Prop physics: knocked %s"), *Prop->GetName());
+		UE_LOG(LogAnanse, Log, TEXT("Prop physics: knocked %s (%s)"), *Prop->GetName(), UsingJolt() ? TEXT("Jolt") : TEXT("Chaos"));
 	}
 }
 
@@ -382,6 +382,8 @@ void UAnansePropPhysics::Tick(float DeltaTime)
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Misc/OutputDeviceRedirector.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -393,6 +395,8 @@ namespace
 		float Duration = 20.f;
 		int32 MaxLive = 0;
 		bool bQuit = false;
+		bool bShot = false;
+		FString Resting;
 		FDelegateHandle Handle;
 		TWeakObjectPtr<UWorld> World;
 	};
@@ -411,13 +415,30 @@ namespace
 		R.Elapsed += DeltaTime;
 		R.Frames.Add(DeltaTime);
 		R.MaxLive = FMath::Max(R.MaxLive, Props->NumLiveBodies());
-		if (R.Elapsed >= R.NextShatter && R.Elapsed < R.Duration - 2.f)
+		if (R.Elapsed >= R.NextShatter && R.Elapsed < R.Duration - 3.5f)
 		{
 			R.NextShatter = R.Elapsed + 0.4f;
 			const FVector Front = Pawn->GetActorLocation() + Pawn->GetActorForwardVector() * 300.f + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 0.f);
 			UMaterialInterface* Clay = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 			Props->Shatter(Front, Clay, 8);
 			Props->KnockProps(Front, 250.f, FVector(FMath::FRandRange(-500.f, 500.f), FMath::FRandRange(-500.f, 500.f), 200.f));
+		}
+		if (!R.bShot && R.Elapsed > R.Duration - 1.5f)
+		{
+			// Shards that are still about: how many rest on the ground (not hanging in the air or sunk into it)?
+			int32 Shards = 0, Resting = 0;
+			for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+			{
+				if (!It->Tags.Contains(TEXT("AnanseShard"))) { continue; }
+				++Shards;
+				FHitResult Hit;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(AnanseShardRest), false, *It);
+				const FVector L = It->GetActorLocation();
+				if (World->LineTraceSingleByChannel(Hit, L + FVector(0, 0, 30), L - FVector(0, 0, 60), ECC_Visibility, Q) && FMath::Abs(Hit.ImpactPoint.Z - L.Z) < 12.f) { ++Resting; }
+			}
+			R.Resting = FString::Printf(TEXT("%d of %d shards resting on the ground"), Resting, Shards);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("TestLogs") / FString::Printf(TEXT("proptest_%s.png"), Props->UsingJolt() ? TEXT("jolt") : TEXT("unreal")), false, false);
+			R.bShot = true;
 		}
 		if (R.Elapsed >= R.Duration)
 		{
@@ -428,8 +449,8 @@ namespace
 			const float Avg = R.Frames.Num() / FMath::Max(Sum, 0.001f);
 			const float P1 = 1.f / FMath::Max(Sorted[FMath::Min(Sorted.Num() - 1, Sorted.Num() / 100)], 0.001f);
 			const float Worst = 1.f / FMath::Max(Sorted[0], 0.001f);
-			UE_LOG(LogAnanse, Display, TEXT("PROPTEST DONE: %s, %d statics, %d loose props, most bodies live at once %d (cap %d), fps average %.0f, 1%% low %.0f, worst frame %.0f fps"),
-				Props->UsingJolt() ? TEXT("Jolt") : TEXT("Unreal"), Props->NumStatics(), Props->NumLooseProps(), R.MaxLive, UAnansePropPhysics::MaxLiveBodies, Avg, P1, Worst);
+			UE_LOG(LogAnanse, Display, TEXT("PROPTEST DONE: %s, %d statics, %d loose props, most bodies live at once %d (cap %d), fps average %.0f, 1%% low %.0f, worst frame %.0f fps; %s"),
+				Props->UsingJolt() ? TEXT("Jolt") : TEXT("Unreal"), Props->NumStatics(), Props->NumLooseProps(), R.MaxLive, UAnansePropPhysics::MaxLiveBodies, Avg, P1, Worst, *R.Resting);
 			FCoreDelegates::OnEndFrame.Remove(R.Handle);
 			const bool bQuit = R.bQuit;
 			GPropTest.Reset();

@@ -18,3 +18,7 @@ All of them are in `Source/ThirdParty/UnrealJoltLibrary/UnrealJoltLibrary.Build.
 
 ## Building
 The build needs `cmake` on PATH. A free one: `python3 -m venv ~/.venvs/ananse-cmake && ~/.venvs/ananse-cmake/bin/pip install cmake`. Then run Build.sh with `PATH="$HOME/.venvs/ananse-cmake/bin:$PATH"`.
+
+## Ananse changes (feature/jolt-props)
+- `UJoltSubsystem::RemoveDynamicBody(AActor*)`: takes a body added with AddDynamicBody back out (shards despawn, settled props stop simulating).
+- `UJoltSettings`: the debug renderer is off by default (it drew every body as wireframe in game). `Config/DefaultJolt.ini` sets the same.
