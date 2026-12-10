@@ -213,12 +213,12 @@ void AAnanseGhostAIController::Tick(float DeltaSeconds)
 		int32 Attacking = 0;
 		for (TActorIterator<AAnanseEnemyBase> It(GetWorld()); It; ++It)
 		{
-			if (*It != Ghost && It->IsAttacking() && FVector::Dist2D(It->GetActorLocation(), Player->GetActorLocation()) < 1500.f)
+			if (*It != Ghost && !It->bIsBoss && It->IsAttacking() && FVector::Dist2D(It->GetActorLocation(), Player->GetActorLocation()) < 1500.f)
 			{
 				++Attacking;
 			}
 		}
-		const bool bMayAttack = Attacking < 2;
+		const bool bMayAttack = Attacking < 2 || Ghost->bIsBoss; // a boss never waits for his brood
 		if (bMayAttack && Dist <= Ghost->AttackStartRange && Ghost->PerformAttack())
 		{
 			Enter(EAnanseGhostState::Attack);
