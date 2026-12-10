@@ -26,7 +26,7 @@ public class Ananse : ModuleRules
 			"CableComponent"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		PrivateDependencyModuleNames.AddRange(new string[] { "UnrealJolt" }); // Jolt Physics spike: dynamic props
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Ananse",
