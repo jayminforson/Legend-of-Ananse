@@ -236,6 +236,10 @@ protected:
 	virtual bool CanRecoverComposure() const { return true; }
 
 public:
+	/** Tuning log: light staff hits taken, and when the last attack began (TUNEKILL / TUNEATK lines) */
+	int32 LightHitsTaken = 0;
+	float LastAttackStartTime = -1.f;
+
 	/** False while Health damage must not finish this enemy (a boss that has to be beaten by a trick) */
 	virtual bool CanBeKilledByDamage() const { return true; }
 

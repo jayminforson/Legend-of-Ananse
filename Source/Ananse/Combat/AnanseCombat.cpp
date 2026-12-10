@@ -6,6 +6,7 @@
 #include "AnanseGameplayEffects.h"
 #include "AnanseComposureTuning.h"
 #include "AnanseGameplayTags.h"
+#include "AnanseAttributeSet.h"
 #include "Ananse.h"
 #include "AnanseFeedback.h"
 #include "AbilitySystemComponent.h"
@@ -97,6 +98,11 @@ namespace AnanseCombat
 		else
 		{
 			AnanseEffects::ApplyHealthDamage(AttackerASC, TargetASC, Ananse ? Damage * AnanseSettings::DamageTakenScale() : Damage);
+			if (Ananse)
+			{
+				const float Max = FMath::Max(1.f, TargetASC->GetNumericAttribute(UAnanseAttributeSet::GetMaxHealthAttribute()));
+				UE_LOG(LogAnanse, Log, TEXT("TUNEHIT %s %.1f%% of Ananse's health"), Attacker ? *Attacker->GetClass()->GetName() : TEXT("?"), 100.f * Damage * AnanseSettings::DamageTakenScale() / Max);
+			}
 			Outcome = EAnanseAttackOutcome::Hit;
 			AnanseFeedback::PlaySfx(Target, AnanseFeedback::ESfx::Hurt);
 			if (Ananse)
