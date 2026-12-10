@@ -20,7 +20,11 @@ enum class EAnanseGhostState : uint8
 	/** Catching its breath after a swipe */
 	Recover,
 	/** Pinned, staggered, held, thrown or Composure broken */
-	Stunned
+	Stunned,
+	/** Heard something: going to look */
+	Investigate,
+	/** Lost sight of Ananse: searching where it last saw him */
+	Search
 };
 
 /**
@@ -116,6 +120,19 @@ public:
 	/** Has noticed Ananse and not lost interest */
 	bool bAware = false;
 
+	/** Half-angle of its sight (degrees); closer than ProximitySense it notices Ananse whatever the angle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Senses")
+	float SightHalfAngle = 65.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ghost|Senses", meta=(Units="cm"))
+	float ProximitySense = 300.f;
+
+	/** Where it last saw Ananse (world) */
+	FVector LastKnownPlayerLocation = FVector::ZeroVector;
+
+	/** React to a blow from Attacker's side: a directional flinch, a stagger on heavy blows */
+	void PlayHitReaction(const FVector& FromLocation, float Amount);
+
 	FVector GetHomeLocation() const { return HomeLocation; }
 
 protected:
@@ -125,6 +142,7 @@ protected:
 	virtual void OnPinnedChanged(bool bPinned) override;
 	virtual void OnHitFlashChanged() override { RefreshColor(); }
 	virtual void ResetEnemy() override;
+	virtual void OnStruck(float Amount) override;
 
 	UFUNCTION()
 	void HandleBrokenChanged(AAnanseEnemyBase* Enemy, bool bBroken);

@@ -108,6 +108,7 @@ void AAnanseEnemyBase::HandleHealthChanged(const FOnAttributeChangeData& Data)
 		if (HasAuthority() && Data.NewValue > 0.f)
 		{
 			OnHealthLost(Data.OldValue - Data.NewValue);
+			OnStruck(Data.OldValue - Data.NewValue);
 		}
 	}
 	if (Data.NewValue <= 0.f && HasAuthority())

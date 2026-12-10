@@ -2,6 +2,7 @@
 
 #include "AnanseCharacter.h"
 #include "AnanseSettings.h"
+#include "AnanseNoise.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -194,6 +195,7 @@ bool AAnanseCharacter::ConsumeTwistShield()
 
 void AAnanseCharacter::LightAttackPressed()
 {
+	AnanseNoise::Report(this, GetActorLocation(), 1200.f); // the staff's crack carries
 	UE_LOG(LogAnanse, Log, TEXT("INPUT LightAttack"));
 	TryLightAttack();
 }
@@ -229,6 +231,7 @@ bool AAnanseCharacter::TrySlip()
 
 void AAnanseCharacter::NotifySlipStarted()
 {
+	AnanseNoise::Report(this, GetActorLocation(), 700.f);
 	SlipStartLocation = GetActorLocation();
 	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Slip);
 
@@ -710,6 +713,7 @@ void AAnanseCharacter::SwitchTargetRight()
 
 void AAnanseCharacter::ThrowStaffPressed()
 {
+	AnanseNoise::Report(this, GetActorLocation(), 1000.f);
 	UE_LOG(LogAnanse, Log, TEXT("INPUT ThrowStaff"));
 	if (StaffComponent)
 	{

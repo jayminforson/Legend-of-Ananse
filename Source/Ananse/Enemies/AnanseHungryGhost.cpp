@@ -1,6 +1,10 @@
 // Legend of Ananse
 
 #include "AnanseHungryGhost.h"
+#include "Kismet/GameplayStatics.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "AnanseArt.h"
 #include "AnanseGhostAIController.h"
 #include "AnanseGameplayTags.h"
@@ -222,5 +226,38 @@ void AAnanseHungryGhost::RefreshColor()
 		{
 			MID->SetScalarParameterValue(TEXT("Strength"), bState ? (IsHitFlashing() ? 1.2f : 0.9f) : 0.f);
 		}
+	}
+}
+
+void AAnanseHungryGhost::PlayHitReaction(const FVector& FromLocation, float Amount)
+{
+	if (!bUsingArtMesh || IsAttacking() || IsDefeated())
+	{
+		return;
+	}
+	// Which side the blow came from picks the clip; heavy blows get the heavy flinch
+	FVector To = FromLocation - GetActorLocation();
+	To.Z = 0.f;
+	const float Front = FVector::DotProduct(To.GetSafeNormal(), GetActorForwardVector());
+	const TCHAR* Clip = Amount >= 25.f ? TEXT("MM_HitReact_Front_Hvy_01") : (Front < -0.3f ? TEXT("MM_HitReact_Back_Med_01")
+		: (Amount >= 12.f ? TEXT("MM_HitReact_Front_Med_01") : TEXT("MM_HitReact_Front_Lgt_01")));
+	const FString Path = FString::Printf(TEXT("/Game/Characters/Mannequins/Anims/Rifle/HitReact/%s.%s"), Clip, Clip);
+	if (UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		if (UAnimSequence* Seq = Cast<UAnimSequence>(AnanseArt::LoadIfPresent(*Path)))
+		{
+			Anim->PlaySlotAnimationAsDynamicMontage(Seq, TEXT("DefaultSlot"), 0.05f, 0.2f, 1.2f);
+		}
+	}
+}
+
+void AAnanseHungryGhost::OnStruck(float Amount)
+{
+	if (const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		PlayHitReaction(Player->GetActorLocation(), Amount);
+		// Struck from out of sight: now it knows
+		bAware = true;
+		LastKnownPlayerLocation = Player->GetActorLocation();
 	}
 }

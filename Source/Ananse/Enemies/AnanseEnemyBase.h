@@ -211,6 +211,8 @@ protected:
 
 	/** Hooks for bosses: Health / Composure just went down by Amount (server) */
 	virtual void OnHealthLost(float Amount) {}
+	/** Any blow that cost Health (after OnHealthLost): hit reactions */
+	virtual void OnStruck(float Amount) {}
 	virtual void OnComposureLost(float Amount) {}
 
 	/** False stops Composure regen and broken recovery (e.g. a boss's final phase) */
