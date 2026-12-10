@@ -26,6 +26,10 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Text;
 
+	/** Skill Web nodes and inventory entries: a ring shown while focused (no gold band) */
+	UPROPERTY(Transient)
+	TObjectPtr<class UWidget> FocusRing;
+
 private:
 
 	UFUNCTION()
@@ -40,7 +44,11 @@ enum class EAnanseMenuPage : uint8
 	Settings,
 	Controls,
 	Glossary,
-	Credits
+	Credits,
+	Map,
+	SkillWeb,
+	Inventory,
+	Journal
 };
 
 /**
@@ -101,6 +109,7 @@ private:
 		TFunction<FText()> Label;
 		TFunction<void(int32 Dir)> Change; // Dir: +1 press / right, -1 left
 		bool bOption = false;               // left / right change it
+		FText Tip;                          // Skill Web / inventory: shown in the tooltip while focused
 	};
 
 	void Build();
@@ -108,6 +117,16 @@ private:
 	void AddHeading(const FText& Text, int32 Size, const FLinearColor& Color, bool bCentre = true);
 	void AddImage(const TCHAR* Texture, const FVector2D& Size);
 	void AddFooter();
+	/** The full-screen pages */
+	void BuildSkillWeb();
+	void BuildInventory();
+	void BuildMap();
+	void BuildJournal();
+	/** A focusable picture button on the page canvas (Skill Web nodes, inventory entries) */
+	class UAnanseMenuButton* AddCanvasButton(const FVector2D& Centre, const FVector2D& Size, class UWidget* Content, const FText& Label, const FText& Tip, TFunction<void(int32)> Press);
+	class UImage* MakeImage(const TCHAR* Texture, const FVector2D& Size, float Opacity = 1.f);
+	class UTextBlock* MakeText(const FText& Text, const FSlateFontInfo& Font, const FLinearColor& Color);
+	void SetTopTitle(const FText& Title);
 	void StyleRows();
 	/** A row shown but not selectable (Continue with no save) */
 	void AddDisabledRow(const FText& Label);
@@ -123,6 +142,8 @@ private:
 	void Quit();
 
 	EAnanseMenuPage Page = EAnanseMenuPage::Pause;
+	/** Where Back from the glossary goes (Settings or the Journal) */
+	EAnanseMenuPage GlossaryFrom = EAnanseMenuPage::Settings;
 	TArray<FRow> Rows;
 
 	UPROPERTY(Transient)
@@ -145,6 +166,38 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class USizeBox> PortraitBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UImage> Frame;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UImage> WebLeft;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UImage> WebRight;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UBorder> Scrim;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UVerticalBox> TopTitle;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UCanvasPanel> PageCanvas;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UHorizontalBox> FooterBox;
+
+	/** Skill Web / inventory tooltip */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> TipTitle;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> TipBody;
+
+	/** Map page: the top-down view, captured when the page opens */
+	UPROPERTY(Transient)
+	TObjectPtr<class UTextureRenderTarget2D> MapTarget;
 
 	int32 StyledFocus = -2;
 	int32 PendingFocus = 0;

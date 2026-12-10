@@ -11,8 +11,18 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 SRC = os.path.join(ROOT, "Tools", "art", "ui")
 DEST = "/Game/Ananse/UI/Textures"
 
+CONTENT = os.path.join(ROOT, "Content", "Ananse", "UI", "Textures")
+
+
+def wanted(path):
+    """New textures, and ones whose asset isn't locked read-only (unlock with git lfs to re-import those)"""
+    asset = os.path.join(CONTENT, os.path.splitext(os.path.basename(path))[0] + ".uasset")
+    return not os.path.exists(asset) or os.access(asset, os.W_OK)
+
+
+PNGS = [p for p in sorted(glob.glob(os.path.join(SRC, "T_UI_*.png"))) if wanted(p)]
 tasks = []
-for path in sorted(glob.glob(os.path.join(SRC, "T_UI_*.png"))):
+for path in PNGS:
     t = unreal.AssetImportTask()
     t.filename = path
     t.destination_path = DEST
@@ -23,7 +33,7 @@ for path in sorted(glob.glob(os.path.join(SRC, "T_UI_*.png"))):
     tasks.append(t)
 unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
 
-for path in sorted(glob.glob(os.path.join(SRC, "T_UI_*.png"))):
+for path in PNGS:
     obj_path = DEST + "/" + os.path.splitext(os.path.basename(path))[0]
     if True:
         tex = unreal.load_asset(obj_path)
