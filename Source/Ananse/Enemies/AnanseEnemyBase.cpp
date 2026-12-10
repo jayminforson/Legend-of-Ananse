@@ -130,6 +130,7 @@ void AAnanseEnemyBase::Defeat()
 		return;
 	}
 	bDefeated = true; // first, so releasing a held shield doesn't finish it twice
+	UE_LOG(LogAnanse, Log, TEXT("TUNEKILL %s light hits %d"), *GetClass()->GetName(), LightHitsTaken);
 	ReleaseFromShield(false);
 	CancelAttack();
 	GetWorldTimerManager().ClearTimer(RecoveryTimer);
@@ -257,6 +258,12 @@ bool AAnanseEnemyBase::PerformAttack()
 
 	bResolvedThisSwing = false;
 	LastOutcome = EAnanseAttackOutcome::Missed;
+	{
+		const float Now = GetWorld()->GetTimeSeconds();
+		UE_LOG(LogAnanse, Log, TEXT("TUNEATK %s gap %.2f telegraph %.2f damage %.1f sig %d"), *GetClass()->GetName(),
+			LastAttackStartTime < 0.f ? -1.f : Now - LastAttackStartTime, TelegraphTime, AttackDamage, bSignatureAttack ? 1 : 0);
+		LastAttackStartTime = Now;
+	}
 	SetAttackPhase(EAnanseEnemyAttackPhase::Telegraph);
 	GetWorldTimerManager().SetTimer(AttackPhaseTimer, this, &AAnanseEnemyBase::OpenHitWindow, TelegraphTime, false);
 	return true;
