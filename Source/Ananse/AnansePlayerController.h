@@ -58,6 +58,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="UI")
 	void ShowTextCard(const FText& Title, const FText& Body, float Duration);
 
+	/** Story cards shown this session, oldest first (the pause menu's Journal) */
+	static const TArray<TPair<FText, FText>>& GetJournal();
+
 	/** Show a tutorial prompt (lower screen) for Duration seconds */
 	UFUNCTION(BlueprintCallable, Category="UI")
 	void ShowPrompt(const FText& Text, float Duration);

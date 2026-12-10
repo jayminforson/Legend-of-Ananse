@@ -291,7 +291,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseUIShotsCommand(TEXT("Ananse.UI
 			T += Dt;
 			if (!PC) { return T < 30.f; } // the player isn't in yet
 			auto Shot = [PC](const TCHAR* Name) { UE_LOG(LogAnanse, Display, TEXT("UISHOT %s"), Name); PC->ConsoleCommand(TEXT("shot showui"), true); };
-			const float Times[] = { 2.f, 3.5f, 4.5f, 6.f, 7.f, 8.5f, 9.5f, 11.f, 12.5f };
+			const float Times[] = { 2.f, 3.5f, 4.5f, 6.f, 7.f, 8.5f, 9.5f, 11.f, 12.f, 13.5f, 14.5f, 16.f, 17.f, 18.5f, 19.5f, 21.f, 22.5f };
 			if (Stage >= UE_ARRAY_COUNT(Times) || T < Times[Stage]) { return true; }
 			switch (Stage++)
 			{
@@ -301,7 +301,15 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseUIShotsCommand(TEXT("Ananse.UI
 			case 3: Shot(TEXT("pause-menu")); break;
 			case 4: if (UAnansePauseMenuWidget* M = PC->GetMenu()) { M->ShowPage(EAnanseMenuPage::Settings); } break;
 			case 5: Shot(TEXT("settings")); break;
-			case 6:
+			case 6: if (UAnansePauseMenuWidget* M = PC->GetMenu()) { M->ShowPage(EAnanseMenuPage::SkillWeb); } break;
+			case 7: Shot(TEXT("skill-web")); break;
+			case 8: if (UAnansePauseMenuWidget* M = PC->GetMenu()) { M->ShowPage(EAnanseMenuPage::Inventory); } break;
+			case 9: Shot(TEXT("inventory")); break;
+			case 10: if (UAnansePauseMenuWidget* M = PC->GetMenu()) { M->ShowPage(EAnanseMenuPage::Map); } break;
+			case 11: Shot(TEXT("map")); break;
+			case 12: if (UAnansePauseMenuWidget* M = PC->GetMenu()) { M->ShowPage(EAnanseMenuPage::Journal); } break;
+			case 13: Shot(TEXT("journal")); break;
+			case 14:
 				PC->SetPauseMenuOpen(false);
 				if (APawn* Pawn = PC->GetPawn()) { PC->SetControlRotation(FRotator(-12.f, Pawn->GetActorRotation().Yaw, 0.f)); }
 				if (AAnanseCharacter* A = Cast<AAnanseCharacter>(PC->GetPawn()))
@@ -311,7 +319,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseUIShotsCommand(TEXT("Ananse.UI
 					ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetWakeAttribute(), ASC->GetNumericAttribute(UAnanseAttributeSet::GetMaxWakeAttribute()) * 0.7f);
 				}
 				break;
-			case 7: Shot(TEXT("hud")); break;
+			case 15: Shot(TEXT("hud")); break;
 			default:
 				if (bQuit) { FPlatformMisc::RequestExit(false); }
 				return false;
