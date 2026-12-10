@@ -385,7 +385,8 @@ void AAnanseCharacter::UpdateLedgeGuard()
 				// a step down onto ground inside a kill volume (a pit, the void round an arena)
 				for (TActorIterator<AAnanseKillVolume> It(GetWorld()); It && !bDeathDropNear; ++It)
 				{
-					bDeathDropNear = It->GetComponentsBoundingBox().ExpandBy(10.f).IsInsideXY(Out) && It->GetComponentsBoundingBox().Max.Z < At.Z - 50.f;
+					// only where the landing spot itself is in the volume (not a level-wide one far below)
+					bDeathDropNear = It->GetComponentsBoundingBox().ExpandBy(60.f).IsInside(Hit.ImpactPoint);
 				}
 			}
 		}
