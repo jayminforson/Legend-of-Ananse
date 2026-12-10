@@ -211,15 +211,17 @@ namespace AnansePlaythrough
 		AAnanseCharacter* P = G->Player.Get();
 		const FVector Here = P->GetActorLocation();
 
-		// Slip anything about to land
+		// Slip anything about to land. Telegraphs run in game time: G->Clock steps 1/30 s per test tick, at most one tick a frame,
+		// so below 30 fps it runs slow and the bot would slip too late (it never slipped at all at 19 fps)
+		const float Now = P->GetWorld()->GetTimeSeconds();
 		for (AAnanseEnemyBase* E : Enemies)
 		{
 			const TWeakObjectPtr<AAnanseEnemyBase> Key(E);
 			if (E->GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph)
 			{
-				if (!G->TelegraphStart.Contains(Key)) { G->TelegraphStart.Add(Key, G->Clock); G->Slipped.Remove(Key); }
+				if (!G->TelegraphStart.Contains(Key)) { G->TelegraphStart.Add(Key, Now); G->Slipped.Remove(Key); }
 				const bool bClose = FVector::Dist2D(E->GetActorLocation(), Here) < E->AttackReach + 120.f;
-				if (bClose && !G->Slipped.Contains(Key) && G->Clock - G->TelegraphStart[Key] >= E->TelegraphTime - 0.14f)
+				if (bClose && !G->Slipped.Contains(Key) && Now - G->TelegraphStart[Key] >= E->TelegraphTime - 0.14f - FApp::GetDeltaTime())
 				{
 					Face(E->GetActorLocation());
 					Press(EKeys::Gamepad_FaceButton_Right); // Circle: slip (back-step)
