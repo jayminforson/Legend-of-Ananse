@@ -39,8 +39,8 @@ AAnanseOnini::AAnanseOnini()
 	ChaseSpeed = 280.f;
 	SightRange = 2200.f;
 	LoseInterestRange = 4000.f;
-	AttackStartRange = 520.f;
-	RecoverTime = 1.1f;
+	AttackStartRange = 660.f; // the lunge's reach
+	RecoverTime = 0.9f;
 	LockOnHeightOffset = 20.f;
 
 	// A long python body: segments trailing behind the head, tapering
@@ -208,16 +208,22 @@ bool AAnanseOnini::PerformAttack()
 	// His set: lunge, bite, coil, tail sweep - and every sixth blow the Constriction, a long, crushing
 	// squeeze that takes almost half of Ananse's Health if it lands (slip it!)
 	static const TCHAR* const Names[] = { TEXT("LUNGE"), TEXT("BITE"), TEXT("COIL"), TEXT("LUNGE"), TEXT("TAIL SWEEP"), TEXT("CONSTRICTION") };
-	const int32 Move = AttackCount % 6;
+	// Out of reach of his short blows, he lunges (without moving on through his set): no idle gaps
+	const APawn* Target = UGameplayStatics::GetPlayerPawn(this, 0);
+	const bool bFar = Target && FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) > 420.f;
+	// Far away he lunges in place of his short blows; the Constriction waits until he's close enough for it
+	const int32 Next = AttackCount % 6;
+	const bool bHoldSignature = bFar && Next == 5;
+	const int32 Move = bFar && Next != 0 && Next != 3 ? 0 : Next;
 	bSignatureAttack = false;
 	switch (Move)
 	{
 	case 1: // Bite: quick and short
 		TelegraphTime = 0.5f; AttackReach = 320.f; AttackHalfAngle = 45.f; AttackDamage = 12.f; break;
 	case 2: // Coil: wraps around - too wide to walk out of, slip it
-		TelegraphTime = 1.1f; AttackReach = 400.f; AttackHalfAngle = 180.f; AttackDamage = 18.f; break;
+		TelegraphTime = 1.1f; AttackReach = 400.f; AttackHalfAngle = 180.f; AttackDamage = 15.f; break;
 	case 4: // Tail sweep: wide arc round his sides
-		TelegraphTime = 0.8f; AttackReach = 480.f; AttackHalfAngle = 120.f; AttackDamage = 16.f; break;
+		TelegraphTime = 0.8f; AttackReach = 480.f; AttackHalfAngle = 120.f; AttackDamage = 14.f; break;
 	case 5: // Constriction: the signature
 		TelegraphTime = 1.7f; AttackReach = 430.f; AttackHalfAngle = 180.f; AttackDamage = ShareOfAnanseHealth(0.45f); bSignatureAttack = true; break;
 	default: // Lunge: long, narrow strike - sidestep or slip
@@ -228,7 +234,10 @@ bool AAnanseOnini::PerformAttack()
 		bSignatureAttack = false;
 		return false;
 	}
-	AttackCount++;
+	if (!bHoldSignature)
+	{
+		AttackCount++;
+	}
 	if (bSignatureAttack)
 	{
 		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 260.f), TEXT("CONSTRICTION - SLIP IT!"), FLinearColor(1.f, 0.15f, 0.1f), 1.7f);

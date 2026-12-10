@@ -211,15 +211,17 @@ namespace AnansePlaythrough
 		AAnanseCharacter* P = G->Player.Get();
 		const FVector Here = P->GetActorLocation();
 
-		// Slip anything about to land
+		// Slip anything about to land. Telegraphs run in game time: G->Clock steps 1/30 s per test tick, at most one tick a frame,
+		// so below 30 fps it runs slow and the bot would slip too late (it never slipped at all at 19 fps)
+		const float Now = P->GetWorld()->GetTimeSeconds();
 		for (AAnanseEnemyBase* E : Enemies)
 		{
 			const TWeakObjectPtr<AAnanseEnemyBase> Key(E);
 			if (E->GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph)
 			{
-				if (!G->TelegraphStart.Contains(Key)) { G->TelegraphStart.Add(Key, G->Clock); G->Slipped.Remove(Key); }
+				if (!G->TelegraphStart.Contains(Key)) { G->TelegraphStart.Add(Key, Now); G->Slipped.Remove(Key); }
 				const bool bClose = FVector::Dist2D(E->GetActorLocation(), Here) < E->AttackReach + 120.f;
-				if (bClose && !G->Slipped.Contains(Key) && G->Clock - G->TelegraphStart[Key] >= E->TelegraphTime - 0.14f)
+				if (bClose && !G->Slipped.Contains(Key) && Now - G->TelegraphStart[Key] >= E->TelegraphTime - 0.14f - FApp::GetDeltaTime())
 				{
 					Face(E->GetActorLocation());
 					Press(EKeys::Gamepad_FaceButton_Right); // Circle: slip (back-step)
@@ -443,7 +445,15 @@ namespace AnansePlaythrough
 		}
 		case EKind::Fight:
 		{
-			const TArray<AAnanseEnemyBase*> Enemies = EnemiesNear(S.Target, S.Radius);
+			TArray<AAnanseEnemyBase*> Enemies = EnemiesNear(S.Target, S.Radius);
+			// A boss or elite of this fight that has wandered off (searching, gone home) still has to fall
+			for (TActorIterator<AAnanseEnemyBase> It(World); It; ++It)
+			{
+				if (It->bIsBoss && !Cast<AAnanseOnini>(*It) && !Cast<AAnanseOwuoHerald>(*It) && !It->IsDefeated() && !Enemies.Contains(*It) && FVector::Dist2D(It->GetActorLocation(), S.Target) <= S.Radius * 2.f)
+				{
+					Enemies.Add(*It);
+				}
+			}
 			if (Enemies.Num() > 0) { G->ClearFor = 0.f; FightTick(Enemies); }
 			else if ((G->ClearFor += Dt) > 1.5f) { NextStep(TEXT("all enemies down"), true); }
 			break;

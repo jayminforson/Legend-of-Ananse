@@ -10,6 +10,7 @@
 #include "AnanseGameplayTags.h"
 #include "Ananse.h"
 #include "AbilitySystemComponent.h"
+#include "AnanseAttributeSet.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -81,6 +82,15 @@ void AAnanseHungryGhost::BeginPlay()
 {
 	Super::BeginPlay();
 	HomeLocation = GetActorLocation();
+	// Ordinary ghosts (subclasses set their own after this): Composure breaks in about 6 staff blows, Health
+	// goes in about 8, so a fight is 20-60 s and the broken window is there for a Twist
+	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetMaxHealthAttribute(), 50.f);
+		ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), 50.f);
+		ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetMaxComposureAttribute(), 40.f);
+		ASC->SetNumericAttributeBase(UAnanseAttributeSet::GetComposureAttribute(), 40.f);
+	}
 
 	bUsingArtMesh = ArtMesh.IsValid() && AnanseArt::ApplyCharacterMesh(this, *ArtMesh.ToString(), ArtMeshScale);
 	if (bUsingArtMesh)

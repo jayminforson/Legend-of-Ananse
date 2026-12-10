@@ -130,6 +130,7 @@ void AAnanseEnemyBase::Defeat()
 		return;
 	}
 	bDefeated = true; // first, so releasing a held shield doesn't finish it twice
+	UE_LOG(LogAnanse, Log, TEXT("TUNEKILL %s light hits %d"), *GetClass()->GetName(), LightHitsTaken);
 	ReleaseFromShield(false);
 	CancelAttack();
 	GetWorldTimerManager().ClearTimer(RecoveryTimer);
@@ -197,6 +198,34 @@ void AAnanseEnemyBase::HandleImmobileTagChanged(const FGameplayTag Tag, int32 Ne
 	}
 }
 
+void AAnanseEnemyBase::UpdateBossBreakFree(float DeltaSeconds)
+{
+	if (!bIsBoss || bDefeated || !AbilitySystemComponent || IsHeldAsShield() || IsOpenToTwist() || !CanRecoverComposure())
+	{
+		BossHeldFor = 0.f;
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (!IsImmobilised())
+	{
+		BossHeldFor = FMath::Max(0.f, BossHeldFor - DeltaSeconds * 0.5f);
+		return;
+	}
+	BossHeldFor += DeltaSeconds;
+	if (BossHeldFor >= 1.5f || Now < BossFreeUntil)
+	{
+		if (BossHeldFor >= 1.5f)
+		{
+			BossFreeUntil = Now + 5.f;
+			UE_LOG(LogAnanse, Log, TEXT("%s tears free"), *GetName());
+			AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("TEARS FREE"), FLinearColor(1.f, 0.5f, 0.2f), 1.1f);
+		}
+		BossHeldFor = 0.f;
+		AbilitySystemComponent->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{
+			AnanseGameplayTags::State_Pinned, AnanseGameplayTags::State_Staggered, AnanseGameplayTags::State_Bound }));
+	}
+}
+
 bool AAnanseEnemyBase::IsImmobilised() const
 {
 	if (!AbilitySystemComponent)
@@ -257,6 +286,12 @@ bool AAnanseEnemyBase::PerformAttack()
 
 	bResolvedThisSwing = false;
 	LastOutcome = EAnanseAttackOutcome::Missed;
+	{
+		const float Now = GetWorld()->GetTimeSeconds();
+		UE_LOG(LogAnanse, Log, TEXT("TUNEATK %s gap %.2f telegraph %.2f damage %.1f sig %d"), *GetClass()->GetName(),
+			LastAttackStartTime < 0.f ? -1.f : Now - LastAttackStartTime, TelegraphTime, AttackDamage, bSignatureAttack ? 1 : 0);
+		LastAttackStartTime = Now;
+	}
 	SetAttackPhase(EAnanseEnemyAttackPhase::Telegraph);
 	GetWorldTimerManager().SetTimer(AttackPhaseTimer, this, &AAnanseEnemyBase::OpenHitWindow, TelegraphTime, false);
 	return true;
