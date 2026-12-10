@@ -184,19 +184,18 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 	const FVector2D P(24.f, 24.f);
 	if (AnanseUIArt::Image(TEXT("T_UI_SunsumFrame")))
 	{
-		const FVector2D BarSize(400.f, 400.f / AnanseUIArt::SunsumAspect);
-		const FVector2D BarPos(10.f, 6.f);
+		const FVector2D BarSize(520.f, 520.f / AnanseUIArt::SunsumAspect);
+		const FVector2D BarPos(14.f, 8.f);
 		auto Paint = [&](int32 L, const FSlateBrush* B, const FVector2D& Pos, const FVector2D& Size, const FLinearColor& Tint = FLinearColor::White)
 		{
 			if (B) { FSlateDrawElement::MakeBox(Out, L, Geo.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(Pos))), B, ESlateDrawEffect::None, Tint); }
 		};
 		DrawSunsumBar(Out, Layer, Geo, BarPos, BarSize, Health / MaxHealth, FLinearColor::White);
-		Label(Out, Layer + 4, Geo, BarPos + FVector2D(BarSize.X * 0.5f + 34.f, BarSize.Y * 0.16f), FString::Printf(TEXT("%.0f"), Health), 10, AnanseUIArt::Gold);
 
 		// The two orbs side by side under the bar (stacked they would cover the path ahead)
-		const float Orb = 74.f;
-		const FVector2D AdwenePos(BarPos.X + 64.f, BarPos.Y + BarSize.Y - 18.f);
-		const FVector2D HonhomPos(AdwenePos.X + Orb + 26.f, AdwenePos.Y);
+		const float Orb = 94.f;
+		const FVector2D AdwenePos(BarPos.X + 84.f, BarPos.Y + BarSize.Y - 24.f);
+		const FVector2D HonhomPos(AdwenePos.X + Orb + 30.f, AdwenePos.Y);
 		const bool bSlipReady = SlipLeft <= 0.f;
 		Paint(Layer + 1, AnanseUIArt::Image(TEXT("T_UI_OrbAdwene")), AdwenePos, FVector2D(Orb), bSlipReady ? FLinearColor::White : FLinearColor(0.45f, 0.5f, 0.5f));
 		Paint(Layer + 1, AnanseUIArt::Image(TEXT("T_UI_OrbHonhom")), HonhomPos, FVector2D(Orb), FLinearColor(0.55f + 0.45f * Wake / MaxWake, 0.55f + 0.45f * Wake / MaxWake, 0.55f + 0.45f * Wake / MaxWake));
@@ -205,8 +204,8 @@ int32 UAnanseHUDWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		DrawArc(Out, Layer + 2, Geo, HonhomPos + FVector2D(Orb * 0.5f), Orb * 0.35f, Wake / MaxWake, 4.f, FLinearColor(0.78f, 0.42f, 1.f));
 		Paint(Layer + 3, AnanseUIArt::Image(TEXT("T_UI_OrbFrame")), AdwenePos, FVector2D(Orb));
 		Paint(Layer + 3, AnanseUIArt::Image(TEXT("T_UI_OrbFrame")), HonhomPos, FVector2D(Orb));
-		Paint(Layer + 4, AnanseUIArt::Image(TEXT("T_UI_BadgeDrum")), AdwenePos + FVector2D(Orb * 0.66f), FVector2D(26.f));
-		Paint(Layer + 4, AnanseUIArt::Image(TEXT("T_UI_BadgeSpider")), HonhomPos + FVector2D(Orb * 0.66f), FVector2D(26.f));
+		Paint(Layer + 4, AnanseUIArt::Image(TEXT("T_UI_BadgeDrum")), AdwenePos + FVector2D(Orb * 0.68f), FVector2D(32.f));
+		Paint(Layer + 4, AnanseUIArt::Image(TEXT("T_UI_BadgeSpider")), HonhomPos + FVector2D(Orb * 0.68f), FVector2D(32.f));
 		Label(Out, Layer + 4, Geo, AdwenePos + FVector2D(10.f, Orb + 4.f), bSlipReady ? TEXT("Adwene") : FString::Printf(TEXT("Slip %.1fs"), SlipLeft), 9, bSlipReady ? AnanseUIArt::Teal : Text);
 		Label(Out, Layer + 4, Geo, HonhomPos + FVector2D(10.f, Orb + 4.f), TEXT("Honhom"), 9, AnanseUIArt::Violet);
 		if (!bStaffIn)

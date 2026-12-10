@@ -189,8 +189,19 @@ void AAnansePlayerController::OpenMainMenu(bool bFreshStart)
 	UE_LOG(LogAnanse, Log, TEXT("MENU main menu open"));
 }
 
+static TArray<TPair<FText, FText>> GJournal;
+
+const TArray<TPair<FText, FText>>& AAnansePlayerController::GetJournal()
+{
+	return GJournal;
+}
+
 void AAnansePlayerController::ShowTextCard(const FText& Title, const FText& Body, float Duration)
 {
+	if (!Title.IsEmpty() && (GJournal.Num() == 0 || !GJournal.Last().Key.EqualTo(Title)))
+	{
+		GJournal.Add(TPair<FText, FText>(Title, Body));
+	}
 	CardTitle = Title;
 	CardBody = Body;
 	CardTimeLeft = Duration > 0.f ? Duration : TNumericLimits<float>::Max();
