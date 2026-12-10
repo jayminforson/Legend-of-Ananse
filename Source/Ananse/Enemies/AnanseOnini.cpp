@@ -211,7 +211,10 @@ bool AAnanseOnini::PerformAttack()
 	// Out of reach of his short blows, he lunges (without moving on through his set): no idle gaps
 	const APawn* Target = UGameplayStatics::GetPlayerPawn(this, 0);
 	const bool bFar = Target && FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) > 420.f;
-	const int32 Move = bFar ? 0 : AttackCount % 6;
+	// Far away he lunges in place of his short blows; the Constriction waits until he's close enough for it
+	const int32 Next = AttackCount % 6;
+	const bool bHoldSignature = bFar && Next == 5;
+	const int32 Move = bFar && Next != 0 && Next != 3 ? 0 : Next;
 	bSignatureAttack = false;
 	switch (Move)
 	{
@@ -231,7 +234,7 @@ bool AAnanseOnini::PerformAttack()
 		bSignatureAttack = false;
 		return false;
 	}
-	if (!bFar)
+	if (!bHoldSignature)
 	{
 		AttackCount++;
 	}

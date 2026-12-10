@@ -9,6 +9,7 @@ hits = collections.defaultdict(list)      # attacker -> % of Ananse's health per
 gaps = collections.defaultdict(list)      # attacker -> seconds between attack starts
 kills = collections.defaultdict(list)     # enemy -> light hits taken before defeat
 info = []
+fps = []
 for path in sys.argv[1:]:
     for line in open(path, errors="replace"):
         m = re.search(r"TUNEHIT (\S+) ([\d.]+)%", line)
@@ -17,6 +18,9 @@ for path in sys.argv[1:]:
         m = re.search(r"TUNEATK (\S+) gap ([-\d.]+)", line)
         if m and float(m.group(2)) > 0:
             gaps[m.group(1)].append(float(m.group(2)))
+        m = re.search(r"PLAYTEST MOVE: .* fps (\d+)", line)
+        if m:
+            fps.append(int(m.group(1)))
         m = re.search(r"TUNEKILL (\S+) light hits (\d+)", line)
         if m:
             kills[m.group(1)].append(int(m.group(2)))
@@ -44,6 +48,10 @@ print("|---|---|---|")
 for k, v in sorted(kills.items()):
     print("| %s | %d | %s / %d |" % (k, len(v), fmt(statistics.median(v)), max(v)))
 print()
+if fps:
+    fps.sort()
+    print("Frame rate in the run (fps): lowest %d, 5th percentile %d, median %d, from %d samples" % (fps[0], fps[len(fps) // 20], fps[len(fps) // 2], len(fps)))
+    print()
 for line in info:
     if re.search(r"fight|gauntlet|herald|Onini|Odenkyem|died|passed|lasted|bound|waves|river|Tano", line):
         print("-", line)
