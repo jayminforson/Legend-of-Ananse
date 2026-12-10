@@ -353,6 +353,26 @@ private:
 
 public:
 
+	/** Big-boss camera: the camera was inside a boss's body last frame (for tests) */
+	bool IsCameraInsideBoss() const { return bCameraInsideBoss; }
+	/** A boss body lies between Ananse and where the camera wants to be */
+	bool IsCameraViewBlocked() const { return bCameraViewBlocked; }
+	/** From the camera, a boss body covers Ananse (or the camera is in it) */
+	bool IsAnanseHiddenByBoss() const { return bAnanseHiddenByBoss || bCameraInsideBoss; }
+	float GetBaseArmLength() const { return GetActiveCameraConfig().ArmLength; }
+	float GetBossCameraBlend() const { return BossCamBlend; }
+
+private:
+	void UpdateBossCamera(float DeltaSeconds);
+	float BossCamBlend = 0.f;
+	float BossPull = 0.f;
+	float BossRaise = 0.f;
+	float ClipAdjust = 0.f;
+	bool bCameraInsideBoss = false;
+	bool bCameraViewBlocked = false;
+	bool bAnanseHiddenByBoss = false;
+
+public:
 	/** Returns CameraBoom subobject **/
 	FORCEINLINE class USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
 

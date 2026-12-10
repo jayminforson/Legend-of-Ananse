@@ -354,6 +354,7 @@ void AAnanseCharacter::AddCameraShake(float Strength)
 void AAnanseCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateBossCamera(DeltaSeconds);
 
 	// Held staff: hidden while thrown; swing arc on attacks
 	const bool bInHand = !StaffComponent || StaffComponent->HasStaffInHand();
@@ -869,4 +870,109 @@ void AAnanseCharacter::DoJumpEnd()
 {
 	// signal the character to stop jumping
 	StopJumping();
+}
+
+static TAutoConsoleVariable<int32> CVarAnanseBossCamera(TEXT("Ananse.BossCamera"), 1,
+	TEXT("1: the camera pulls back and rises near big bosses and keeps out of their bodies; 0: off (for comparison)"));
+
+void AAnanseCharacter::UpdateBossCamera(float DeltaSeconds)
+{
+	if (!CameraBoom || !FollowCamera || !IsLocallyControlled() || !Controller)
+	{
+		return;
+	}
+	const FAnanseCameraConfig& Config = GetActiveCameraConfig();
+	const bool bOn = CVarAnanseBossCamera.GetValueOnGameThread() != 0;
+
+	// The nearest big body: full effect within 12 m, fading out by 20 m
+	float TargetPull = 0.f, TargetRaise = 0.f, Weight = 0.f;
+	TArray<FVector4f, TInlineAllocator<128>> Spheres; // bone location + body radius, for bodies close by
+	for (TActorIterator<AAnanseEnemyBase> It(GetWorld()); It; ++It)
+	{
+		if (It->CameraPullBack <= 0.f || It->IsDefeated() || It->IsHidden())
+		{
+			continue;
+		}
+		const float Dist = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+		const float W = 1.f - FMath::Clamp((Dist - 1200.f) / 800.f, 0.f, 1.f);
+		if (W > Weight)
+		{
+			Weight = W;
+			TargetPull = It->CameraPullBack * W;
+			TargetRaise = It->CameraRaise * W;
+		}
+		if (It->CameraBodyRadius > 0.f && Dist < 2500.f)
+		{
+			TInlineComponentArray<USkeletalMeshComponent*> Meshes(*It);
+			for (const USkeletalMeshComponent* Mesh : Meshes)
+			{
+				if (!Mesh->IsVisible() || !Mesh->GetSkeletalMeshAsset()) { continue; }
+				const float R = It->CameraBodyRadius * Mesh->GetComponentScale().GetMax();
+				for (int32 b = 0; b < Mesh->GetNumBones(); ++b)
+				{
+					const FVector L = Mesh->GetBoneLocation(Mesh->GetBoneName(b));
+					Spheres.Add(FVector4f((float)L.X, (float)L.Y, (float)L.Z, R));
+				}
+			}
+		}
+	}
+	if (!bOn)
+	{
+		TargetPull = TargetRaise = 0.f;
+	}
+	BossCamBlend = Weight;
+	BossPull = FMath::FInterpTo(BossPull, TargetPull, DeltaSeconds, 2.5f);
+	BossRaise = FMath::FInterpTo(BossRaise, TargetRaise, DeltaSeconds, 2.5f);
+
+	// Where the camera wants to be, and the first boss body on the way there from Ananse (like the spring
+	// arm's own collision, which a skinned body without collision shapes doesn't give)
+	const FVector Pivot = GetActorLocation() + Config.PivotOffset;
+	const FVector Back = -Controller->GetControlRotation().Vector();
+	const float Want = Config.ArmLength + BossPull;
+	float Clear = Want;
+	bool bBlocked = false;
+	for (const FVector4f& S : Spheres)
+	{
+		const FVector C(S.X, S.Y, S.Z);
+		const float T = FVector::DotProduct(C - Pivot, Back);
+		if (T <= 0.f || T > Want + S.W) { continue; }
+		const float D2 = (Pivot + Back * T - C).SizeSquared();
+		if (D2 < S.W * S.W)
+		{
+			bBlocked = true;
+			Clear = FMath::Min(Clear, T - FMath::Sqrt(S.W * S.W - D2) - 25.f);
+		}
+	}
+	// Measured with the camera's real position too, for tests: is it in a body right now?
+	const FVector CamLoc = FollowCamera->GetComponentLocation();
+	bCameraInsideBoss = false;
+	bAnanseHiddenByBoss = false;
+	const FVector Eye = GetActorLocation() + FVector(0.f, 0.f, 40.f);
+	for (const FVector4f& S : Spheres)
+	{
+		const FVector C(S.X, S.Y, S.Z);
+		if (FVector::DistSquared(C, CamLoc) < S.W * S.W) { bCameraInsideBoss = true; }
+		if (FMath::PointDistToSegmentSquared(C, CamLoc, Eye) < FMath::Square(S.W * 0.8f)) { bAnanseHiddenByBoss = true; }
+	}
+	bCameraViewBlocked = bBlocked;
+
+	if (!bOn)
+	{
+		CameraBoom->TargetArmLength = Config.ArmLength;
+		CameraBoom->SetRelativeLocation(Config.PivotOffset);
+		FollowCamera->SetFieldOfView(Config.FieldOfView);
+		FollowCamera->SetRelativeRotation(FRotator::ZeroRotator);
+		return;
+	}
+	// Blocked: come in in front of the body at once (never through it), lifted a little; ease back out after
+	const float Arm = bBlocked ? FMath::Max(110.f, Clear) : Want;
+	ClipAdjust = bBlocked ? FMath::Min(1.f, ClipAdjust + DeltaSeconds * 4.f) : FMath::Max(0.f, ClipAdjust - DeltaSeconds * 1.f);
+	const float Current = CameraBoom->TargetArmLength;
+	CameraBoom->TargetArmLength = Arm < Current ? Arm : FMath::FInterpTo(Current, Arm, DeltaSeconds, 2.f);
+	// Raise in proportion to how far back the camera is (a short arm in front of a body stays low), tilted
+	// down a little so Ananse stays in frame
+	const float Lift = BossRaise * FMath::Clamp(CameraBoom->TargetArmLength / FMath::Max(1.f, Want), 0.f, 1.f);
+	CameraBoom->SetRelativeLocation(Config.PivotOffset + FVector(0.f, 0.f, Lift));
+	FollowCamera->SetFieldOfView(Config.FieldOfView + 8.f * (BossPull / 330.f));
+	FollowCamera->SetRelativeRotation(FRotator(-0.6f * FMath::RadiansToDegrees(FMath::Atan2(Lift, FMath::Max(100.f, CameraBoom->TargetArmLength))), 0.f, 0.f));
 }
