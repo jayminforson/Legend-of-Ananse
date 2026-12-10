@@ -178,6 +178,10 @@ public:
 	/** Pinned, staggered or held */
 	bool IsImmobilised() const;
 
+	/** Bosses don't stay pinned or bound for long: after about 1.5 s they tear free, and for 5 s more nothing holds
+	 *  them (so a boss can't be held down with bind after bind). Not during a scripted hold (CanRecoverComposure). */
+	void UpdateBossBreakFree(float DeltaSeconds);
+
 	/** In the air from a Twist throw or fling (lands -> false) */
 	bool IsBeingThrown() const { return bBeingThrown; }
 
@@ -238,6 +242,8 @@ protected:
 public:
 	/** Tuning log: light staff hits taken, and when the last attack began (TUNEKILL / TUNEATK lines) */
 	int32 LightHitsTaken = 0;
+	float BossHeldFor = 0.f;
+	float BossFreeUntil = -1.f;
 	float LastAttackStartTime = -1.f;
 
 	/** False while Health damage must not finish this enemy (a boss that has to be beaten by a trick) */

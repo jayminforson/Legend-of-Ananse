@@ -198,6 +198,34 @@ void AAnanseEnemyBase::HandleImmobileTagChanged(const FGameplayTag Tag, int32 Ne
 	}
 }
 
+void AAnanseEnemyBase::UpdateBossBreakFree(float DeltaSeconds)
+{
+	if (!bIsBoss || bDefeated || !AbilitySystemComponent || IsHeldAsShield() || IsOpenToTwist() || !CanRecoverComposure())
+	{
+		BossHeldFor = 0.f;
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (!IsImmobilised())
+	{
+		BossHeldFor = FMath::Max(0.f, BossHeldFor - DeltaSeconds * 0.5f);
+		return;
+	}
+	BossHeldFor += DeltaSeconds;
+	if (BossHeldFor >= 1.5f || Now < BossFreeUntil)
+	{
+		if (BossHeldFor >= 1.5f)
+		{
+			BossFreeUntil = Now + 5.f;
+			UE_LOG(LogAnanse, Log, TEXT("%s tears free"), *GetName());
+			AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 220.f), TEXT("TEARS FREE"), FLinearColor(1.f, 0.5f, 0.2f), 1.1f);
+		}
+		BossHeldFor = 0.f;
+		AbilitySystemComponent->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{
+			AnanseGameplayTags::State_Pinned, AnanseGameplayTags::State_Staggered, AnanseGameplayTags::State_Bound }));
+	}
+}
+
 bool AAnanseEnemyBase::IsImmobilised() const
 {
 	if (!AbilitySystemComponent)
