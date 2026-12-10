@@ -17,6 +17,10 @@
 	],
 	"Plugins": [
 		{
+			"Name": "UnrealJolt",
+			"Enabled": true
+		},
+		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": true,
 			"TargetAllowList": [
