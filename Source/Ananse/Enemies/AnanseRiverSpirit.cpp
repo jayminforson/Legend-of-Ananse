@@ -18,7 +18,7 @@ AAnanseRiverSpirit::AAnanseRiverSpirit()
 	TelegraphTime = 0.7f;
 	AttackReach = 340.f;
 	AttackHalfAngle = 50.f;
-	AttackDamage = 12.f;
+	AttackDamage = 9.f;
 	AttackStartRange = 280.f;
 	ChaseSpeed = 300.f;
 }

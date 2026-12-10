@@ -146,9 +146,9 @@ namespace AnanseSettings
 	{
 		switch (Get().Difficulty)
 		{
-		case EAnanseDifficulty::Story: return 0.25f;
+		case EAnanseDifficulty::Story: return 0.5f;
 		case EAnanseDifficulty::Easy: return 0.6f;
-		case EAnanseDifficulty::Hard: return 1.4f;
+		case EAnanseDifficulty::Hard: return 1.5f;
 		default: return 1.f;
 		}
 	}
