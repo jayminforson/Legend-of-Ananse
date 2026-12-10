@@ -451,3 +451,93 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseExposureSweepCommand(TEXT("Ana
 		}));
 	}));
 #endif
+
+#include "GameFramework/SpringArmComponent.h"
+#include "Camera/CameraComponent.h"
+
+// Ananse.BossCamTest: stand Ananse so his camera would sit inside the nearest big boss's body; check it does with
+// Ananse.BossCamera 0 (the check works) and that with Ananse.BossCamera 1 the camera lifts out of it. BOSSCAM lines.
+static FAutoConsoleCommandWithWorldAndArgs GAnanseBossCamTestCommand(TEXT("Ananse.BossCamTest"),
+	TEXT("Ananse.BossCamTest [Onini|Herald|Odenkyem] [quit]: puts the camera inside the nearest big boss, then checks the boss camera lifts it out"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const bool bQuit = Args.Contains(TEXT("quit"));
+		FString Want;
+		for (const FString& A : Args) { if (A != TEXT("quit")) { Want = A; } }
+		FTimerHandle H;
+		World->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World), bQuit, Want]()
+		{
+			UWorld* W = WeakWorld.Get();
+			AAnanseCharacter* P = W ? Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(W, 0)) : nullptr;
+			AAnanseEnemyBase* Boss = nullptr;
+			for (TActorIterator<AAnanseEnemyBase> It(W); P && It; ++It)
+			{
+				if (It->CameraBodyRadius > 0.f && !It->IsHidden() && (Want.IsEmpty() || It->GetName().Contains(Want)) && (!Boss || FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) < FVector::Dist(Boss->GetActorLocation(), P->GetActorLocation()))) { Boss = *It; }
+			}
+			USkeletalMeshComponent* Mesh = nullptr;
+			if (Boss)
+			{
+				TInlineComponentArray<USkeletalMeshComponent*> Meshes(Boss);
+				for (USkeletalMeshComponent* M : Meshes) { if (M->IsVisible() && M->GetSkeletalMeshAsset()) { Mesh = M; } }
+			}
+			if (!Mesh)
+			{
+				UE_LOG(LogAnanse, Display, TEXT("BOSSCAM FAIL: no big boss with a visible body near Ananse"));
+				return;
+			}
+			AAnanseGhostAIController::SetAllGhostsPaused(W, true);
+			IConsoleManager::Get().FindConsoleVariable(TEXT("Ananse.BossCamera"))->Set(0);
+			// The bone nearest camera height off the ground
+			const float CamZ = P->GetActorLocation().Z + 60.f;
+			FVector B = Boss->GetActorLocation();
+			float Best = TNumericLimits<float>::Max();
+			for (int32 i = 0; i < Mesh->GetNumBones(); ++i)
+			{
+				const FVector L = Mesh->GetBoneLocation(Mesh->GetBoneName(i));
+				if (FMath::Abs(L.Z - CamZ) < Best) { Best = FMath::Abs(L.Z - CamZ); B = L; }
+			}
+			FVector Away = P->GetActorLocation() - Boss->GetActorLocation();
+			Away.Z = 0.f;
+			Away = Away.GetSafeNormal();
+			if (Away.IsNearlyZero()) { Away = FVector::ForwardVector; }
+			const float Arm = P->GetBaseArmLength();
+			P->SetGodMode(true);
+			P->SetActorLocation(FVector(B.X, B.Y, P->GetActorLocation().Z) + Away * Arm, false, nullptr, ETeleportType::TeleportPhysics);
+			P->GetController()->SetControlRotation(Away.Rotation());
+			UE_LOG(LogAnanse, Display, TEXT("BOSSCAM INFO: %s, bone at %s, Ananse at %s"), *Boss->GetName(), *B.ToCompactString(), *P->GetActorLocation().ToCompactString());
+
+			FTimerHandle H2;
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([WeakWorld, bQuit]()
+			{
+				UWorld* W = WeakWorld.Get();
+				AAnanseCharacter* P = W ? Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(W, 0)) : nullptr;
+				if (!P) { return; }
+				const bool bOffInside = P->IsAnanseHiddenByBoss();
+				UE_LOG(LogAnanse, Display, TEXT("BOSSCAM %s: boss camera off: the body hides Ananse from the camera (the check sees it; camera inside %d)"), bOffInside ? TEXT("PASS") : TEXT("FAIL"), P->IsCameraInsideBoss() ? 1 : 0);
+				Cast<APlayerController>(P->GetController())->ConsoleCommand(TEXT("shot showui"), true);
+				IConsoleManager::Get().FindConsoleVariable(TEXT("Ananse.BossCamera"))->Set(1);
+				FTimerHandle H3;
+				W->GetTimerManager().SetTimer(H3, FTimerDelegate::CreateLambda([WeakWorld, bQuit]()
+				{
+					UWorld* W = WeakWorld.Get();
+					AAnanseCharacter* P = W ? Cast<AAnanseCharacter>(UGameplayStatics::GetPlayerCharacter(W, 0)) : nullptr;
+					if (!P) { return; }
+					const bool bOnInside = P->IsAnanseHiddenByBoss();
+					FVector2D Screen;
+					int32 VX = 0, VY = 0;
+					APlayerController* PCtrl = Cast<APlayerController>(P->GetController());
+					PCtrl->GetViewportSize(VX, VY);
+					const bool bOnScreen = PCtrl->ProjectWorldLocationToScreen(P->GetActorLocation(), Screen) && Screen.X > 0 && Screen.Y > 0 && Screen.X < VX && Screen.Y < VY;
+					UE_LOG(LogAnanse, Display, TEXT("BOSSCAM %s: Ananse is in the frame (%.0f, %.0f of %d x %d)"), bOnScreen ? TEXT("PASS") : TEXT("FAIL"), Screen.X, Screen.Y, VX, VY);
+					UE_LOG(LogAnanse, Display, TEXT("BOSSCAM %s: boss camera on: the camera comes in front of the body and sees Ananse (arm %.0f)"), !bOnInside ? TEXT("PASS") : TEXT("FAIL"), P->GetCameraBoom()->TargetArmLength);
+					Cast<APlayerController>(P->GetController())->ConsoleCommand(TEXT("shot showui"), true);
+					FTimerHandle H4;
+					W->GetTimerManager().SetTimer(H4, FTimerDelegate::CreateLambda([WeakWorld, bQuit]()
+					{
+						UE_LOG(LogAnanse, Display, TEXT("BOSSCAM DONE"));
+						if (bQuit && WeakWorld.IsValid()) { if (APlayerController* PC = WeakWorld->GetFirstPlayerController()) { PC->ConsoleCommand(TEXT("quit")); } }
+					}), 1.0f, false);
+				}), 2.5f, false);
+			}), 1.5f, false);
+		}), 4.0f, false);
+	}));

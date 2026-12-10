@@ -14,6 +14,9 @@
 
 AAnanseOdenkyem::AAnanseOdenkyem()
 {
+	CameraPullBack = 120.f;
+	CameraRaise = 50.f;
+	CameraBodyRadius = 40.f;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeMesh(TEXT("/Engine/BasicShapes/Cone.Cone"));
 	GetCapsuleComponent()->InitCapsuleSize(70.f, 60.f);
