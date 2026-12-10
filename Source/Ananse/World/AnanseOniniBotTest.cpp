@@ -97,6 +97,8 @@ namespace AnanseOniniBot
 		float SigHealthLost = 0.f;
 		bool bSigActive = false;
 		float HealthAtSig = 0.f;
+		float SigStart = 0.f;
+		bool bSigShot = false;
 		int32 Slips = 0, Hits = 0, Deaths = 0;
 		bool bWasDead = false;
 		float LastHealth = -1.f, LastComposure = -1.f;
@@ -209,9 +211,12 @@ namespace AnanseOniniBot
 		return nullptr;
 	}
 
+	static bool GTakeSig = false;
+
 	/** Slip Onini's blow just before it lands (Circle); true if it pressed */
 	static bool SlipIfNeeded(AAnanseEnemyBase* E)
 	{
+		if (GTakeSig && E->bSignatureAttack) { return false; }
 		if (E->GetAttackPhase() != EAnanseEnemyAttackPhase::Telegraph || G->bSlipped) { return false; }
 		const float Dist = FVector::Dist2D(E->GetActorLocation(), G->Player->GetActorLocation());
 		if (Dist < E->AttackReach + 150.f && G->Clock - G->TelegraphStart >= E->TelegraphTime - 0.16f)
@@ -383,8 +388,17 @@ namespace AnanseOniniBot
 			const float AnanseMax = Attr(G->Player.Get(), UAnanseAttributeSet::GetMaxHealthAttribute());
 			G->SigShare = AnanseMax > 0.f ? O->AttackDamage / AnanseMax : 0.f;
 			G->HealthAtSig = Attr(G->Player.Get(), UAnanseAttributeSet::GetHealthAttribute());
+			G->SigStart = G->Clock;
 		}
 		G->bWasTelegraph = bTele;
+		if (G->bSigActive && bTele && !G->bSigShot && G->Clock - G->SigStart > 0.5f)
+		{
+			// Turn the camera onto Onini, then take the shot a moment later
+			FRotator R = (O->GetActorLocation() + FVector(0.f, 0.f, 120.f) - G->Player->GetActorLocation()).Rotation();
+			R.Pitch -= 8.f;
+			PC()->SetControlRotation(R);
+			if (G->Clock - G->SigStart > 0.9f) { G->bSigShot = true; Shot(TEXT("the Constriction winding up")); }
+		}
 		// The game's own verdict on each of Onini's blows: slipped or not
 		const bool bAttacking = O->IsAttacking();
 		if (G->bWasAttacking && !bAttacking)
@@ -397,7 +411,7 @@ namespace AnanseOniniBot
 				const float AnanseMax = Attr(G->Player.Get(), UAnanseAttributeSet::GetMaxHealthAttribute());
 				const float Lost = G->HealthAtSig - Attr(G->Player.Get(), UAnanseAttributeSet::GetHealthAttribute());
 				if (Res == EAnanseAttackOutcome::Slipped || Res == EAnanseAttackOutcome::PerfectSlip) { G->SigSlipped++; }
-				else if (Lost > 0.f) { G->SigLanded++; G->SigHealthLost = FMath::Max(G->SigHealthLost, AnanseMax > 0.f ? Lost / AnanseMax : 0.f); }
+				else if (Res == EAnanseAttackOutcome::Hit) { G->SigLanded++; G->SigHealthLost = FMath::Max(G->SigHealthLost, AnanseMax > 0.f ? Lost / AnanseMax : 0.f); }
 				UE_LOG(LogAnanse, Display, TEXT("ONINIBOT INFO: Constriction %s (Ananse lost %.0f Health)"), *UEnum::GetValueAsString(Res), Lost);
 			}
 		}
@@ -444,6 +458,13 @@ namespace AnanseOniniBot
 		if (bDead && !G->bWasDead) { G->Deaths++; UE_LOG(LogAnanse, Display, TEXT("ONINIBOT INFO: Ananse died (%d), back from the shrine"), G->Deaths); }
 		G->bWasDead = bDead;
 		if (bDead) { G->Stick = FVector2D::ZeroVector; return; }
+
+		// takesig: stand in the Constriction on purpose (walk into Onini, no slip) to prove its toll
+		if (GTakeSig && (G->bStickMoved || G->Stage != FState::EStage::Enter) && O->bSignatureAttack && O->IsAttacking())
+		{
+			StickToward(O->GetActorLocation(), FVector::Dist2D(O->GetActorLocation(), P->GetActorLocation()) > 220.f ? 1.f : 0.f);
+			return;
+		}
 
 		G->Stick = FVector2D::ZeroVector;
 		switch (G->Stage)
@@ -506,6 +527,7 @@ namespace AnanseOniniBot
 				Check(G->Hits > 0, FString::Printf(TEXT("Onini takes hits (%d; phase 1 Health lost %.0f, phase 2 Health lost %.0f)"), G->Hits, G->HealthLostP1, G->HealthLostP2));
 				Check(G->Signatures >= 1, FString::Printf(TEXT("Onini uses his signature, the Constriction (%d times; %d slipped, %d landed)"), G->Signatures, G->SigSlipped, G->SigLanded));
 				Check(G->SigShare >= 0.4f && G->SigShare <= 0.5f, FString::Printf(TEXT("the Constriction is worth %.0f%% of Ananse's Health (40-50%%)"), G->SigShare * 100.f));
+				if (GTakeSig) { Check(G->SigLanded > 0, FString::Printf(TEXT("takesig: Ananse stood in a Constriction (%d landed)"), G->SigLanded)); }
 				if (G->SigLanded > 0) { Check(G->SigHealthLost >= 0.3f, FString::Printf(TEXT("a landed Constriction takes a heavy toll (%.0f%% of his Health)"), G->SigHealthLost * 100.f)); }
 				Check(G->OniniSlipped > 0, FString::Printf(TEXT("Circle slips Onini's blows (the game counted %d slipped of %d; the bot pressed Circle %d times for him)"), G->OniniSlipped, G->Telegraphs, G->Slips));
 				Check(G->ComposureLostP2 > 0.f, FString::Printf(TEXT("phase 2: staff, silk and strikes drain his Composure (%.0f)"), G->ComposureLostP2));
@@ -604,12 +626,13 @@ namespace AnanseOniniBot
 }
 
 static FAutoConsoleCommandWithWorldAndArgs GAnanseOniniBotCommand(TEXT("Ananse.OniniBotTest"),
-	TEXT("Ananse.OniniBotTest [taunt] [wait] [quit]: fights Onini in Lvl_Act1_Tano with simulated PS4 input only (left stick, R3, Circle, Square, R2/R1, L2, D-pad). Results: ONINIBOT lines."),
+	TEXT("Ananse.OniniBotTest [taunt] [wait] [takesig] [quit]: fights Onini in Lvl_Act1_Tano with simulated PS4 input only (left stick, R3, Circle, Square, R2/R1, L2, D-pad). Results: ONINIBOT lines."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		const bool bTaunt = Args.ContainsByPredicate([](const FString& A) { return A.Equals(TEXT("taunt"), ESearchCase::IgnoreCase); });
 		const bool bQuit = Args.ContainsByPredicate([](const FString& A) { return A.Equals(TEXT("quit"), ESearchCase::IgnoreCase); });
 		const bool bWait = Args.ContainsByPredicate([](const FString& A) { return A.Equals(TEXT("wait"), ESearchCase::IgnoreCase); });
+		AnanseOniniBot::GTakeSig = Args.ContainsByPredicate([](const FString& A) { return A.Equals(TEXT("takesig"), ESearchCase::IgnoreCase); });
 		FTimerHandle Handle;
 		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World), bTaunt, bQuit, bWait]()
 		{
