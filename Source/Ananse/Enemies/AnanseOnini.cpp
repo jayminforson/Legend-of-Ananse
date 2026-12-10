@@ -24,6 +24,9 @@
 
 AAnanseOnini::AAnanseOnini()
 {
+	CameraPullBack = 330.f;
+	CameraRaise = 130.f;
+	CameraBodyRadius = 75.f;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	GetCapsuleComponent()->InitCapsuleSize(70.f, 80.f);
 	DisplayName = NSLOCTEXT("Ananse", "Onini", "Onini the Python");

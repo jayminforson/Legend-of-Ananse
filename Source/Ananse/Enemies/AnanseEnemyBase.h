@@ -95,6 +95,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin="0"))
 	float AttackDamage = 10.f;
 
+	/** Big bodies (bosses): how much further back (cm) and higher Ananse's camera sits when he's close */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera")
+	float CameraPullBack = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera")
+	float CameraRaise = 0.f;
+
+	/** Rough thickness of the body round its bones (cm): the camera keeps out of it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera")
+	float CameraBodyRadius = 0.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack")
 	FAnansePerfectSlipSettings PerfectSlip;
 

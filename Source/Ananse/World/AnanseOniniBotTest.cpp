@@ -89,6 +89,10 @@ namespace AnanseOniniBot
 		bool bSlipped = false;
 		bool bWasAttacking = false;
 		int32 OniniSlipped = 0;
+		/** Fight frames, and how many had the camera inside Onini's body */
+		int32 CamFrames = 0;
+		int32 CamInside = 0;
+		bool bCloseShot = false;
 		/** Onini's signature (the Constriction): how many, its damage as a share of Ananse's max Health, how each ended */
 		int32 Signatures = 0;
 		float SigShare = 0.f;
@@ -391,6 +395,16 @@ namespace AnanseOniniBot
 			G->SigStart = G->Clock;
 		}
 		G->bWasTelegraph = bTele;
+		if (!O->IsDefeated() && !O->IsHidden())
+		{
+			G->CamFrames++;
+			if (P->IsAnanseHiddenByBoss()) { G->CamInside++; }
+			if (!G->bCloseShot && FVector::Dist2D(O->GetActorLocation(), P->GetActorLocation()) < 450.f && P->GetBossCameraBlend() > 0.99f && G->StageTime > 4.f)
+			{
+				G->bCloseShot = true;
+				Shot(TEXT("camera with Onini close"));
+			}
+		}
 		if (G->bSigActive && bTele && !G->bSigShot && G->Clock - G->SigStart > 0.5f)
 		{
 			// Turn the camera onto Onini, then take the shot a moment later
@@ -525,6 +539,7 @@ namespace AnanseOniniBot
 				Check(G->Telegraphs >= 3, FString::Printf(TEXT("Onini attacks (%d lunges and coils wound up)"), G->Telegraphs));
 				Check(G->MaxIdle < 5.f, FString::Printf(TEXT("Onini never stands idle while he should fight (longest %.1f s)"), G->MaxIdle));
 				Check(G->Hits > 0, FString::Printf(TEXT("Onini takes hits (%d; phase 1 Health lost %.0f, phase 2 Health lost %.0f)"), G->Hits, G->HealthLostP1, G->HealthLostP2));
+				Check(G->CamFrames > 0 && G->CamInside <= G->CamFrames / 50, FString::Printf(TEXT("the camera keeps out of Onini's body and he never hides Ananse (%d of %d frames)"), G->CamInside, G->CamFrames));
 				Check(G->Signatures >= 1, FString::Printf(TEXT("Onini uses his signature, the Constriction (%d times; %d slipped, %d landed)"), G->Signatures, G->SigSlipped, G->SigLanded));
 				Check(G->SigShare >= 0.4f && G->SigShare <= 0.5f, FString::Printf(TEXT("the Constriction is worth %.0f%% of Ananse's Health (40-50%%)"), G->SigShare * 100.f));
 				if (GTakeSig) { Check(G->SigLanded > 0, FString::Printf(TEXT("takesig: Ananse stood in a Constriction (%d landed)"), G->SigLanded)); }
