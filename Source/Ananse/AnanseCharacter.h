@@ -364,6 +364,8 @@ public:
 
 private:
 	void UpdateBossCamera(float DeltaSeconds);
+	/** Holds Ananse back from edges with no ground below (Ananse.LedgeGuard) */
+	void UpdateLedgeGuard();
 	float BossCamBlend = 0.f;
 	float BossPull = 0.f;
 	float BossRaise = 0.f;
