@@ -523,6 +523,7 @@ void UAnansePauseMenuWidget::Build()
 		AddRow([&S]() { return Fmt(TEXT("Strikes: {0}"), S.bHoldToRepeat ? NSLOCTEXT("Ananse", "Hold", "hold the button to keep striking") : NSLOCTEXT("Ananse", "Press", "press for each strike")); },
 			[&S, Changed](int32) { S.bHoldToRepeat = !S.bHoldToRepeat; Changed(); }, true);
 		AddRow([&S]() { return Fmt(TEXT("VSync (60 fps cap): {0}"), OnOff(S.bVSync)); }, [&S, Changed](int32) { S.bVSync = !S.bVSync; Changed(); }, true);
+		AddRow([&S]() { return Fmt(TEXT("Physics: {0}"), FText::FromString(S.bJoltPhysics ? TEXT("Jolt") : TEXT("Unreal"))); }, [&S, Changed](int32) { S.bJoltPhysics = !S.bJoltPhysics; Changed(); }, true);
 		AddRow([&S]() { return Fmt(TEXT("Name labels: {0}"), OnOff(S.bNameLabels)); }, [&S, Changed](int32) { S.bNameLabels = !S.bNameLabels; Changed(); }, true);
 		AddRow([]() { return NSLOCTEXT("Ananse", "ControlsPage", "Controls: PS4 button legend and remapping"); }, [this](int32) { ShowPage(EAnanseMenuPage::Controls); });
 		AddRow([]() { return NSLOCTEXT("Ananse", "GlossaryPage", "Twi glossary"); }, [this](int32) { GlossaryFrom = EAnanseMenuPage::Settings; ShowPage(EAnanseMenuPage::Glossary); });

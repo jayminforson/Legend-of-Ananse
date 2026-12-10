@@ -26,7 +26,7 @@ public class Ananse : ModuleRules
 			"CableComponent"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		PrivateDependencyModuleNames.AddRange(new string[] { "UnrealJolt" }); // Jolt Physics: gameplay props
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Ananse",
@@ -38,6 +38,7 @@ public class Ananse : ModuleRules
 			"Ananse/Abilities",
 			"Ananse/Combat",
 			"Ananse/Hazards",
+			"Ananse/Physics",
 			"Ananse/UI",
 			"Ananse/Dev",
 			"Ananse/World",
