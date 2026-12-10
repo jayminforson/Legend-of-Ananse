@@ -40,6 +40,13 @@ public:
 private:
 
 	void MoveTowards(AAnanseHungryGhost* Ghost, const FVector& Location);
+	void SteerTowards(AAnanseHungryGhost* Ghost, const FVector& Location, float Scale);
+	void FaceTowards(AAnanseHungryGhost* Ghost, const FVector& Location, float DeltaSeconds);
+
+	float LastSeenTime = -100.f;
+	double LastHeardTime = 0.0;
+	FVector NoiseLocation = FVector::ZeroVector;
+	int32 FlankSlot = -1;
 
 	bool bAIPaused = false;
 	float StateTime = 0.f;
