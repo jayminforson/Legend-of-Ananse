@@ -4,6 +4,8 @@
 #include "AnanseCharacter.h"
 #include "AnanseGameMode.h"
 #include "Ananse.h"
+#include "AbilitySystemComponent.h"
+#include "AnanseAttributeSet.h"
 #include "AnanseFeedback.h"
 #include "AnanseSettings.h"
 #include "AnanseGameplayEffects.h"
@@ -102,7 +104,14 @@ void AAnanseRiverCurrent::WashAshore(AAnanseCharacter* Ananse, const TCHAR* Why)
 	StuckTime.Remove(Ananse);
 	if (!Ananse->IsGodMode())
 	{
-		AnanseEffects::ApplyHealthDamage(nullptr, Ananse->GetAbilitySystemComponent(), WashAshoreDamage * AnanseSettings::DamageTakenScale());
+		// Never the blow that kills him: the river leaves Ananse at least 1 Health (the whole point is no river deaths)
+		UAbilitySystemComponent* ASC = Ananse->GetAbilitySystemComponent();
+		const float Health = ASC ? ASC->GetNumericAttribute(UAnanseAttributeSet::GetHealthAttribute()) : 0.f;
+		const float Cost = FMath::Min(WashAshoreDamage * AnanseSettings::DamageTakenScale(), Health - 1.f);
+		if (Cost > 0.f)
+		{
+			AnanseEffects::ApplyHealthDamage(nullptr, ASC, Cost);
+		}
 	}
 	Ananse->AddCameraShake(8.f);
 	AnanseFeedback::AddNumber(GetWorld(), Bank + FVector(0.f, 0.f, 150.f), TEXT("THE TANO THROWS YOU BACK"), FLinearColor(0.55f, 0.8f, 1.f), 1.6f);

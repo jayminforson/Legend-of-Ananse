@@ -195,6 +195,20 @@ namespace AnanseAct1Test
 				FString::Printf(TEXT("swept to the falls, the river throws Ananse back onto the bank he came from (at %s)"), *At.ToCompactString()));
 			Check(Lost > 0.f && Lost < 30.f && Attr(G->Player, UAnanseAttributeSet::GetHealthAttribute()) > 0.f, FString::Printf(TEXT("the river costs a little Health (%.0f), not a life"), Lost));
 		});
+		// At 5 Health the river still mustn't kill him: it leaves at least 1
+		Step(0.2f, []() { Place(FVector(3800.f, 900.f, 100.f), FVector(4450.f, 900.f, 0.f)); });
+		Step(1.6f, []()
+		{
+			G->Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), 5.f);
+			Place(FVector(4450.f, 900.f, 0.f), FVector(4450.f, 2000.f, 0.f));
+		});
+		Step(2.5f, []()
+		{
+			const float Health = Attr(G->Player, UAnanseAttributeSet::GetHealthAttribute());
+			Check(Health >= 1.f && G->Player->GetActorLocation().X < 4000.f, FString::Printf(TEXT("at 5 Health the river throws Ananse back alive (%.0f Health left)"), Health));
+			G->Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(),
+				Attr(G->Player, UAnanseAttributeSet::GetMaxHealthAttribute()));
+		});
 		Step(0.3f, []()
 		{
 			Place(FVector(3700.f, 0.f, 100.f), FVector(4400.f, 0.f, 600.f));
