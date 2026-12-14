@@ -180,6 +180,21 @@ namespace AnanseAct1Test
 			const float Pushed = G->Player->GetActorLocation().Y - G->SavedLoc.Y;
 			Check(Pushed > 300.f, FString::Printf(TEXT("the river current sweeps Ananse downstream (%.0f cm)"), Pushed));
 		});
+		// Fall in mid-fight: the river throws Ananse back onto the bank he came from, a little hurt, never over the falls
+		Step(0.2f, []() { Place(FVector(3800.f, 900.f, 100.f), FVector(4450.f, 900.f, 0.f)); });
+		Step(1.6f, []()
+		{
+			G->Saved = Attr(G->Player, UAnanseAttributeSet::GetHealthAttribute());
+			Place(FVector(4450.f, 900.f, 0.f), FVector(4450.f, 2000.f, 0.f));
+		});
+		Step(2.5f, []()
+		{
+			const FVector At = G->Player->GetActorLocation();
+			const float Lost = G->Saved - Attr(G->Player, UAnanseAttributeSet::GetHealthAttribute());
+			Check(At.X < 4000.f && FVector::Dist2D(At, FVector(3800.f, 900.f, 0.f)) < 300.f && At.Z > -20.f,
+				FString::Printf(TEXT("swept to the falls, the river throws Ananse back onto the bank he came from (at %s)"), *At.ToCompactString()));
+			Check(Lost > 0.f && Lost < 30.f && Attr(G->Player, UAnanseAttributeSet::GetHealthAttribute()) > 0.f, FString::Printf(TEXT("the river costs a little Health (%.0f), not a life"), Lost));
+		});
 		Step(0.3f, []()
 		{
 			Place(FVector(3700.f, 0.f, 100.f), FVector(4400.f, 0.f, 600.f));
