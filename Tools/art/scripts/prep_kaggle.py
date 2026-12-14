@@ -9,7 +9,7 @@ from alib import *
 a = sys.argv[sys.argv.index("--") + 1:]
 NAME, HEIGHT = a[0], float(a[1]); TRIS = int(a[2]) if len(a) > 2 else 40000
 clear_scene()
-bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "gen", "kaggle", NAME + ".glb"))
+bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "gen", os.environ.get("GENDIR", "kaggle"), NAME + ".glb"))
 ms = [o for o in bpy.data.objects if o.type == 'MESH']
 for o in ms:
     mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw
