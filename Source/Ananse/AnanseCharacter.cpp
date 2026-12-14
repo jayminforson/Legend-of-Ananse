@@ -12,6 +12,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "AnanseKillVolume.h"
+#include "AnanseRiverCurrent.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -394,11 +395,51 @@ void AAnanseCharacter::UpdateLedgeGuard()
 	Move->bCanWalkOffLedges = !bDeathDropNear;
 }
 
+void AAnanseCharacter::UpdateSafeGround()
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (SafeGround.Num() > 0 && Now - SafeGround.Last().Key < 0.25f)
+	{
+		return;
+	}
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move || !Move->IsMovingOnGround() || !Move->CurrentFloor.IsWalkableFloor() || IsGodMode())
+	{
+		return;
+	}
+	TArray<AActor*> Rivers;
+	GetOverlappingActors(Rivers, AAnanseRiverCurrent::StaticClass());
+	if (Rivers.Num() > 0)
+	{
+		return; // wading isn't dry ground
+	}
+	SafeGround.Add(TPair<float, FVector>(Now, GetActorLocation()));
+	while (SafeGround.Num() > 0 && Now - SafeGround[0].Key > 4.f)
+	{
+		SafeGround.RemoveAt(0);
+	}
+}
+
+FVector AAnanseCharacter::GetBankLocation() const
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	// Newest sample at least a second old: not the very edge he slipped off, but close to where he was
+	for (int32 i = SafeGround.Num() - 1; i >= 0; --i)
+	{
+		if (Now - SafeGround[i].Key >= 1.f)
+		{
+			return SafeGround[i].Value;
+		}
+	}
+	return SafeGround.Num() > 0 ? SafeGround[0].Value : GetActorLocation();
+}
+
 void AAnanseCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateBossCamera(DeltaSeconds);
 	UpdateLedgeGuard();
+	UpdateSafeGround();
 
 	// Held staff: hidden while thrown; swing arc on attacks
 	const bool bInHand = !StaffComponent || StaffComponent->HasStaffInHand();

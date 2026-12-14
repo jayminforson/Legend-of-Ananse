@@ -4,6 +4,9 @@
 #include "AnanseCharacter.h"
 #include "AnanseGameMode.h"
 #include "Ananse.h"
+#include "AnanseFeedback.h"
+#include "AnanseSettings.h"
+#include "AnanseGameplayEffects.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
@@ -53,11 +56,15 @@ void AAnanseRiverCurrent::Tick(float DeltaSeconds)
 				if (Still > 4.f)
 				{
 					Still = 0.f;
-					if (AAnanseGameMode* GM = GetWorld()->GetAuthGameMode<AAnanseGameMode>())
-					{
-						UE_LOG(LogAnanse, Log, TEXT("The river takes Ananse (stuck in the water)"));
-						GM->HandleAnanseDeath(Ananse, true);
-					}
+					WashAshore(Ananse, TEXT("stuck in the water"));
+					continue;
+				}
+				// Swept to the brink of the falls: the river throws him back onto the bank instead. Falling in
+				// mid-fight (a slip, a knock-back) costs a little Health and the fight's footing, not a life
+				const FVector Local = GetActorTransform().InverseTransformPosition(Ananse->GetActorLocation());
+				if (Local.X > Box->GetUnscaledBoxExtent().X - WashAshoreMargin)
+				{
+					WashAshore(Ananse, TEXT("at the falls"));
 					continue;
 				}
 			}
@@ -70,4 +77,33 @@ void AAnanseRiverCurrent::Tick(float DeltaSeconds)
 			}
 		}
 	}
+}
+
+void AAnanseRiverCurrent::WashAshore(AAnanseCharacter* Ananse, const TCHAR* Why)
+{
+	if (!Ananse)
+	{
+		return;
+	}
+	if (!Ananse->HasBankLocation())
+	{
+		// Never stood on dry ground since arriving (dropped straight into the water): back to the last shrine
+		if (AAnanseGameMode* GM = GetWorld()->GetAuthGameMode<AAnanseGameMode>())
+		{
+			UE_LOG(LogAnanse, Log, TEXT("The river throws Ananse back to the last shrine (%s)"), Why);
+			GM->RespawnAtCheckpoint(Ananse->GetController());
+		}
+		return;
+	}
+	const FVector Bank = Ananse->GetBankLocation();
+	UE_LOG(LogAnanse, Log, TEXT("The river throws Ananse onto the bank (%s): %s -> %s"), Why, *Ananse->GetActorLocation().ToCompactString(), *Bank.ToCompactString());
+	Ananse->GetCharacterMovement()->StopMovementImmediately();
+	Ananse->TeleportTo(Bank, Ananse->GetActorRotation(), false, true);
+	StuckTime.Remove(Ananse);
+	if (!Ananse->IsGodMode())
+	{
+		AnanseEffects::ApplyHealthDamage(nullptr, Ananse->GetAbilitySystemComponent(), WashAshoreDamage * AnanseSettings::DamageTakenScale());
+	}
+	Ananse->AddCameraShake(8.f);
+	AnanseFeedback::AddNumber(GetWorld(), Bank + FVector(0.f, 0.f, 150.f), TEXT("THE TANO THROWS YOU BACK"), FLinearColor(0.55f, 0.8f, 1.f), 1.6f);
 }

@@ -366,6 +366,17 @@ private:
 	void UpdateBossCamera(float DeltaSeconds);
 	/** Holds Ananse back from edges with no ground below (Ananse.LedgeGuard) */
 	void UpdateLedgeGuard();
+
+	/** Where Ananse last stood on dry, solid ground, a second or more ago (samples every 0.25 s, kept for 4 s) */
+	void UpdateSafeGround();
+	TArray<TPair<float, FVector>> SafeGround;
+
+public:
+	/** Dry ground to put Ananse back on when the river throws him out: where he stood about a second before he went in */
+	FVector GetBankLocation() const;
+	bool HasBankLocation() const { return SafeGround.Num() > 0; }
+
+private:
 	float BossCamBlend = 0.f;
 	float BossPull = 0.f;
 	float BossRaise = 0.f;
