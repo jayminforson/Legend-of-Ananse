@@ -42,11 +42,11 @@ public:
 	float MaxHealthValue = 600.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini")
-	float MaxComposureValue = 300.f;
+	float MaxComposureValue = 450.f;
 
 	/** Attacks Ananse must avoid before phase 2 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini")
-	int32 AvoidsToEndPhase1 = 3;
+	int32 AvoidsToEndPhase1 = 6;
 
 	/** Share of Health damage ignored in phase 1 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini", meta=(ClampMin="0", ClampMax="1"))
@@ -66,7 +66,7 @@ public:
 
 	/** Share of his Composure he has back when he calms down */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini", meta=(ClampMin="0", ClampMax="1"))
-	float CalmComposure = 0.4f;
+	float CalmComposure = 0.5f;
 
 	/** The palm branch of the trick (found nearby if not set) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Onini")
