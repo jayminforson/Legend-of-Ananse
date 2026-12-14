@@ -86,17 +86,19 @@ namespace AnanseArt
 
 	TArray<FHandProp>& HandProps()
 	{
-		static TArray<FHandProp> Props = {
-			{ TEXT("Ananse"),      TEXT("Ananse/SM_Ananse_Staff"),              TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
-			{ TEXT("GraveKeeper"), TEXT("GraveKeeper/SM_GraveKeeper_Scythe"),   TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
-			{ TEXT("GraveKeeper"), TEXT("GraveKeeper/SM_GraveKeeper_Lantern"),  TEXT("hand_l"),   FVector::ZeroVector, FRotator::ZeroRotator },
-			{ TEXT("OwuoHunter"),  TEXT("OwuoHunter/SM_OwuoHunter_Blade"),      TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
-			{ TEXT("OwuoHerald"),  TEXT("OwuoHerald/SM_OwuoHerald_Drum"),       TEXT("hand_l"),   FVector::ZeroVector, FRotator::ZeroRotator },
-			{ TEXT("OwuoHerald"),  TEXT("OwuoHerald/SM_OwuoHerald_Rattle"),     TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
-			{ TEXT("Owuo"),        TEXT("Owuo/SM_Owuo_Ladder"),                 TEXT("spine_05"), FVector(0.f, -25.f, 0.f), FRotator::ZeroRotator }, // on the back
-			{ TEXT("YaNsia"),      TEXT("YaNsia/SM_YaNsia_WalkingStick"),       TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
-			{ TEXT("OkonoreYaa"),  TEXT("OkonoreYaa/SM_OkonoreYaa_Shuttle"),    TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
-			{ TEXT("HungryGhost"), TEXT("HungryGhost/SM_HungryGhost_Bowl"),     TEXT("hand_l"),   FVector::ZeroVector, FRotator::ZeroRotator },
+		// Manny's hand_r X axis runs up the forearm, hand_l's (mirrored) down it: a prop's long part (-Z below the grip)
+	// hangs down with pitch -90 in the right hand and +90 in the left
+	static TArray<FHandProp> Props = {
+			{ TEXT("Ananse"),      TEXT("Ananse/SM_Ananse_Staff"),              TEXT("hand_r"),   FVector::ZeroVector, FRotator(-90.f, 0.f, 0.f) },
+			{ TEXT("GraveKeeper"), TEXT("GraveKeeper/SM_GraveKeeper_Scythe"),   TEXT("hand_r"),   FVector::ZeroVector, FRotator(-90.f, 0.f, 0.f) },
+			{ TEXT("GraveKeeper"), TEXT("GraveKeeper/SM_GraveKeeper_Lantern"),  TEXT("hand_l"),   FVector::ZeroVector, FRotator(90.f, 0.f, 0.f) },
+			{ TEXT("OwuoHunter"),  TEXT("OwuoHunter/SM_OwuoHunter_Blade"),      TEXT("hand_r"),   FVector::ZeroVector, FRotator(-90.f, 0.f, 0.f) },
+			{ TEXT("OwuoHerald"),  TEXT("OwuoHerald/SM_OwuoHerald_Drum"),       TEXT("hand_l"),   FVector::ZeroVector, FRotator(90.f, 0.f, 0.f) },
+			{ TEXT("OwuoHerald"),  TEXT("OwuoHerald/SM_OwuoHerald_Rattle"),     TEXT("hand_r"),   FVector::ZeroVector, FRotator(-90.f, 0.f, 0.f) },
+			{ TEXT("Owuo"),        TEXT("Owuo/SM_Owuo_Ladder"),                 TEXT("spine_05"), FVector(0.f, -25.f, 0.f), FRotator(-90.f, 0.f, 0.f) }, // on the back
+			{ TEXT("YaNsia"),      TEXT("YaNsia/SM_YaNsia_WalkingStick"),       TEXT("hand_r"),   FVector::ZeroVector, FRotator(-90.f, 0.f, 0.f) },
+			{ TEXT("OkonoreYaa"),  TEXT("OkonoreYaa/SM_OkonoreYaa_Shuttle"),    TEXT("hand_r"),   FVector::ZeroVector, FRotator(-90.f, 0.f, 0.f) },
+			{ TEXT("HungryGhost"), TEXT("HungryGhost/SM_HungryGhost_Bowl"),     TEXT("hand_l"),   FVector::ZeroVector, FRotator(90.f, 0.f, 0.f) },
 		};
 		return Props;
 	}
