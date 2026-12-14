@@ -99,6 +99,9 @@ namespace AnanseArt
 			{ TEXT("YaNsia"),      TEXT("YaNsia/SM_YaNsia_WalkingStick"),       TEXT("hand_r"),   FVector::ZeroVector, FRotator(-90.f, 0.f, 0.f) },
 			{ TEXT("OkonoreYaa"),  TEXT("OkonoreYaa/SM_OkonoreYaa_Shuttle"),    TEXT("hand_r"),   FVector::ZeroVector, FRotator(-90.f, 0.f, 0.f) },
 			{ TEXT("HungryGhost"), TEXT("HungryGhost/SM_HungryGhost_Bowl"),     TEXT("hand_l"),   FVector::ZeroVector, FRotator(90.f, 0.f, 0.f) },
+			// Onini's snake skeleton has no hands: his arms ride the chest bone, so the spear does too, placed at his
+			// modelled right hand and standing upright (mesh space)
+			{ TEXT("Onini"),       TEXT("Onini/SM_Onini_Spear"),                TEXT("spine_04"), FVector(-138.f, 64.f, 247.f), FRotator::ZeroRotator, true },
 		};
 		return Props;
 	}
@@ -121,6 +124,11 @@ namespace AnanseArt
 			return nullptr;
 		}
 		const FName Socket = Body->DoesSocketExist(Prop.Socket) ? FName(Prop.Socket) : FName(TEXT("hand_r"));
+		if (!Body->DoesSocketExist(Socket))
+		{
+			UE_LOG(LogAnanse, Warning, TEXT("%s has neither %s nor hand_r for %s"), *GetNameSafe(Body->GetOwner()), Prop.Socket, Prop.Mesh);
+			return nullptr;
+		}
 		UStaticMeshComponent* Comp = Reuse;
 		if (!Comp)
 		{
@@ -132,11 +140,27 @@ namespace AnanseArt
 		Comp->SetStaticMesh(Mesh);
 		Comp->EmptyOverrideMaterials();
 		Comp->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform, Socket);
-		// Props are modelled at world scale: undo the character's mesh scale so a big Owuo doesn't get a giant ladder
-		const FVector BodyScale = Body->GetComponentScale();
+		// The bone at the reference pose, in the mesh's space (its scale too: some imported skeletons carry one)
+		FTransform BoneCS = FTransform::Identity;
+		if (const USkeletalMesh* Skel = Body->GetSkeletalMeshAsset())
+		{
+			const FReferenceSkeleton& Ref = Skel->GetRefSkeleton();
+			for (int32 Bone = Ref.FindBoneIndex(Socket); Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
+			{
+				BoneCS = BoneCS * Ref.GetRefBonePose()[Bone];
+			}
+		}
+		// Props are modelled at world scale: undo the character's mesh (and bone) scale so a big Owuo doesn't get a giant ladder
+		const FVector BodyScale = Body->GetComponentScale() * BoneCS.GetScale3D();
 		Comp->SetRelativeLocationAndRotation(Prop.Offset, Prop.Rotation);
+		if (Prop.bMeshSpace)
+		{
+			// Mesh-space placement -> relative to the bone at the reference pose
+			const FTransform Rel = FTransform(Prop.Rotation, Prop.Offset).GetRelativeTransform(BoneCS);
+			Comp->SetRelativeLocationAndRotation(Rel.GetLocation(), Rel.GetRotation());
+		}
 		Comp->SetRelativeScale3D(FVector(1.f / FMath::Max(0.01, BodyScale.X), 1.f / FMath::Max(0.01, BodyScale.Y), 1.f / FMath::Max(0.01, BodyScale.Z)));
-		UE_LOG(LogAnanse, Log, TEXT("%s carries %s on %s (mesh %s cm, pivot-relative box %s - %s)"), *GetNameSafe(Body->GetOwner()), Prop.Mesh, *Socket.ToString(), *Mesh->GetBoundingBox().GetSize().ToCompactString(), *Mesh->GetBoundingBox().Min.ToCompactString(), *Mesh->GetBoundingBox().Max.ToCompactString());
+		UE_LOG(LogAnanse, Log, TEXT("%s carries %s on %s (bone scale %s, mesh %s cm, pivot-relative box %s - %s)"), *GetNameSafe(Body->GetOwner()), Prop.Mesh, *Socket.ToString(), *BoneCS.GetScale3D().ToCompactString(), *Mesh->GetBoundingBox().GetSize().ToCompactString(), *Mesh->GetBoundingBox().Min.ToCompactString(), *Mesh->GetBoundingBox().Max.ToCompactString());
 		return Comp;
 	}
 
@@ -317,9 +341,10 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseHandPropCommand(TEXT("Ananse.H
 			const FString Name = FPaths::GetCleanFilename(P.Mesh);
 			for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
 			{
-				if (It->GetWorld() == World && It->GetStaticMesh() && It->GetStaticMesh()->GetName() == Name)
+				USkeletalMeshComponent* Body = Cast<USkeletalMeshComponent>(It->GetAttachParent());
+				if (It->GetWorld() == World && Body && It->GetStaticMesh() && It->GetStaticMesh()->GetName() == Name)
 				{
-					It->SetRelativeLocationAndRotation(P.Offset, P.Rotation);
+					AnanseArt::AttachHandProp(Body, P, *It);
 				}
 			}
 			UE_LOG(LogAnanse, Display, TEXT("HandProp %s: %s %s"), P.Mesh, *P.Offset.ToString(), *P.Rotation.ToString());

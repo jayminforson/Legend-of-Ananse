@@ -335,6 +335,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseUIShotsCommand(TEXT("Ananse.UI
 #include "AnanseHungryGhost.h"
 #include "AnanseGraveKeeper.h"
 #include "AnanseOwuoHerald.h"
+#include "AnanseOnini.h"
 #include "AnanseRiverSpirit.h"
 
 // Ananse.CastShots [quit]: a screenshot of each character, one at a time, 3.5 m in front of the camera
@@ -372,7 +373,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseCastShotsCommand(TEXT("Ananse.
 			{ TEXT("HungryGhost"), Enemy(AAnanseHungryGhost::StaticClass()) },
 			{ TEXT("GraveKeeper"), Enemy(AAnanseGraveKeeper::StaticClass()) },
 			{ TEXT("RiverSpirit"), Enemy(AAnanseRiverSpirit::StaticClass()) },
-			{ TEXT("OniniBrood"), Enemy(AAnanseYoungSnake::StaticClass()) } });
+			{ TEXT("OniniBrood"), Enemy(AAnanseYoungSnake::StaticClass()) },
+			{ TEXT("Onini"), Enemy(AAnanseOnini::StaticClass()) } });
+		// Any other word picks characters by name: "Ananse.CastShots 600 Onini quit"
+		TArray<FString> Only;
+		for (const FString& A : Args) { if (!A.IsNumeric() && A != TEXT("quit")) { Only.Add(A); } }
+		if (Only.Num() > 0) { Shots->RemoveAll([&Only](const FShot& S) { return !Only.Contains(S.Name); }); }
 		TWeakObjectPtr<UWorld> WeakWorld(World);
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, Shots, bQuit, Near, T = 0.f, Index = 0, Phase = 0, Current = TWeakObjectPtr<AActor>()](float Dt) mutable
 		{

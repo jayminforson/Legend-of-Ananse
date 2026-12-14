@@ -58,6 +58,9 @@ namespace AnanseArt
 		const TCHAR* Socket;   // hand_r unless said otherwise; falls back to hand_r if the skeleton lacks it
 		FVector Offset;
 		FRotator Rotation;
+		/** Offset/Rotation are in the mesh's own space at its reference pose rather than the socket's (for skeletons
+		 *  without hand bones, like Onini's snake chain: the prop rides the bone but is placed where the hand is modelled) */
+		bool bMeshSpace = false;
 	};
 	/** Every carried prop, for every character */
 	ANANSE_API TArray<FHandProp>& HandProps();
