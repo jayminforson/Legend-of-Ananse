@@ -49,6 +49,8 @@ public:
 	UPROPERTY() bool bHoldToRepeat = false;
 	UPROPERTY() bool bVSync = true;
 	UPROPERTY() bool bNameLabels = true;
+	/** Props (pot shards, baskets, stools) simulated by Jolt Physics; off = Unreal's own Chaos physics */
+	UPROPERTY() bool bJoltPhysics = true;
 	/** The one-time Twist tutorial card has been shown */
 	UPROPERTY() bool bSeenTwistTip = false;
 	/** Remapped buttons, by control id (missing = default) */

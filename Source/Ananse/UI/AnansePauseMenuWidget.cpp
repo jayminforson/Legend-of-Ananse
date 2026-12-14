@@ -288,11 +288,30 @@ void UAnansePauseMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDel
 		if (APlayerController* PC = GetOwningPlayer()) { Buttons[0]->SetUserFocus(PC); }
 		Buttons[0]->SetKeyboardFocus();
 	}
+	// Never leave the pad without a row: if focus went elsewhere (the game window came up behind another app, or a
+	// mouse click on empty space), give it back to the row that last had it
+	const int32 Row = GetFocusedRow();
+	if (Row != INDEX_NONE)
+	{
+		LastFocusedRow = Row;
+		RefocusWait = 0.f;
+	}
+	else if (PendingFocus == 0 && Buttons.Num() > 0 && (RefocusWait += InDeltaTime) > 0.2f)
+	{
+		RefocusWait = 0.f;
+		UAnanseMenuButton* Target = Buttons.IsValidIndex(LastFocusedRow) && Buttons[LastFocusedRow] ? Buttons[LastFocusedRow] : Buttons[0];
+		if (Target)
+		{
+			if (APlayerController* PC = GetOwningPlayer()) { Target->SetUserFocus(PC); }
+			Target->SetKeyboardFocus();
+		}
+	}
 	StyleRows();
 }
 
 void UAnansePauseMenuWidget::ShowPage(EAnanseMenuPage NewPage)
 {
+	LastFocusedRow = 0;
 	Page = NewPage;
 	CaptureRow = INDEX_NONE;
 	StyledFocus = -2;
@@ -523,6 +542,7 @@ void UAnansePauseMenuWidget::Build()
 		AddRow([&S]() { return Fmt(TEXT("Strikes: {0}"), S.bHoldToRepeat ? NSLOCTEXT("Ananse", "Hold", "hold the button to keep striking") : NSLOCTEXT("Ananse", "Press", "press for each strike")); },
 			[&S, Changed](int32) { S.bHoldToRepeat = !S.bHoldToRepeat; Changed(); }, true);
 		AddRow([&S]() { return Fmt(TEXT("VSync (60 fps cap): {0}"), OnOff(S.bVSync)); }, [&S, Changed](int32) { S.bVSync = !S.bVSync; Changed(); }, true);
+		AddRow([&S]() { return Fmt(TEXT("Physics: {0}"), FText::FromString(S.bJoltPhysics ? TEXT("Jolt") : TEXT("Unreal"))); }, [&S, Changed](int32) { S.bJoltPhysics = !S.bJoltPhysics; Changed(); }, true);
 		AddRow([&S]() { return Fmt(TEXT("Name labels: {0}"), OnOff(S.bNameLabels)); }, [&S, Changed](int32) { S.bNameLabels = !S.bNameLabels; Changed(); }, true);
 		AddRow([]() { return NSLOCTEXT("Ananse", "ControlsPage", "Controls: PS4 button legend and remapping"); }, [this](int32) { ShowPage(EAnanseMenuPage::Controls); });
 		AddRow([]() { return NSLOCTEXT("Ananse", "GlossaryPage", "Twi glossary"); }, [this](int32) { GlossaryFrom = EAnanseMenuPage::Settings; ShowPage(EAnanseMenuPage::Glossary); });
