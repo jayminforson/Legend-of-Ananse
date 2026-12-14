@@ -11,6 +11,8 @@
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "AnanseKillVolume.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/Controller.h"
@@ -351,10 +353,52 @@ void AAnanseCharacter::AddCameraShake(float Strength)
 	ShakeTime = 0.35f;
 }
 
+static TAutoConsoleVariable<int32> CVarAnanseLedgeGuard(TEXT("Ananse.LedgeGuard"), 1,
+	TEXT("1: Ananse can't walk, slip or be knocked off an edge with no ground below it (a death drop). A jump still can."));
+
+void AAnanseCharacter::UpdateLedgeGuard()
+{
+	// Every death in the tuning runs was a fall: a slip or a knockback mid-fight carried Ananse off an arena
+	// edge. Near a drop with no ground under it, the engine's own ledge check holds him back (root motion too)
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move)
+	{
+		return;
+	}
+	bool bDeathDropNear = false;
+	if (CVarAnanseLedgeGuard.GetValueOnGameThread() != 0 && Move->IsMovingOnGround())
+	{
+		const FVector At = GetActorLocation();
+		const float Probe = GetCapsuleComponent()->GetScaledCapsuleRadius() + 70.f;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AnanseLedgeGuard), false, this);
+		for (int32 i = 0; i < 8 && !bDeathDropNear; ++i)
+		{
+			const float A = i * PI / 4.f;
+			const FVector Out = At + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * Probe;
+			FHitResult Hit;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, Out, Out - FVector(0.f, 0.f, 1500.f), ECC_Visibility, Q))
+			{
+				bDeathDropNear = true; // nothing below at all
+			}
+			else if (Hit.ImpactPoint.Z < At.Z - 150.f)
+			{
+				// a step down onto ground inside a kill volume (a pit, the void round an arena)
+				for (TActorIterator<AAnanseKillVolume> It(GetWorld()); It && !bDeathDropNear; ++It)
+				{
+					// only where the landing spot itself is in the volume (not a level-wide one far below)
+					bDeathDropNear = It->GetComponentsBoundingBox().ExpandBy(60.f).IsInside(Hit.ImpactPoint);
+				}
+			}
+		}
+	}
+	Move->bCanWalkOffLedges = !bDeathDropNear;
+}
+
 void AAnanseCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateBossCamera(DeltaSeconds);
+	UpdateLedgeGuard();
 
 	// Held staff: hidden while thrown; swing arc on attacks
 	const bool bInHand = !StaffComponent || StaffComponent->HasStaffInHand();

@@ -104,6 +104,7 @@ void UAnanseGA_LightAttack::ActivateAbility(const FGameplayAbilitySpecHandle Han
 			continue;
 		}
 		Struck.Add(Enemy);
+		++Enemy->LightHitsTaken;
 		AnanseEffects::ApplyHealthDamage(ASC, Enemy->GetAbilitySystemComponent(), Tuning.GetMeleeHealth(Step));
 		AnanseEffects::ApplyComposureDamage(ASC, Enemy->GetAbilitySystemComponent(), Tuning.GetMeleeComposure(Step));
 		Enemy->ReactToHit(Ananse->GetActorLocation(), Step == 2 ? 450.f : 220.f);
