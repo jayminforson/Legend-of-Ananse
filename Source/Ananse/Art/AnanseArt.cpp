@@ -15,6 +15,9 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 #include "HAL/IConsoleManager.h"
+#include "Components/StaticMeshComponent.h"
+#include "Misc/Paths.h"
+#include "UObject/UObjectIterator.h"
 
 namespace AnanseArt
 {
@@ -77,8 +80,73 @@ namespace AnanseArt
 
 	UStaticMesh* LoadProp(const TCHAR* Name)
 	{
-		const FString Path = FString::Printf(TEXT("/Game/Ananse/Art/Props/%s.%s"), Name, Name);
+		const FString Path = FString::Printf(TEXT("/Game/Ananse/Art/Props/%s.%s"), Name, *FPaths::GetCleanFilename(Name));
 		return Cast<UStaticMesh>(LoadIfPresent(*Path));
+	}
+
+	TArray<FHandProp>& HandProps()
+	{
+		static TArray<FHandProp> Props = {
+			{ TEXT("Ananse"),      TEXT("Ananse/SM_Ananse_Staff"),              TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
+			{ TEXT("GraveKeeper"), TEXT("GraveKeeper/SM_GraveKeeper_Scythe"),   TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
+			{ TEXT("GraveKeeper"), TEXT("GraveKeeper/SM_GraveKeeper_Lantern"),  TEXT("hand_l"),   FVector::ZeroVector, FRotator::ZeroRotator },
+			{ TEXT("OwuoHunter"),  TEXT("OwuoHunter/SM_OwuoHunter_Blade"),      TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
+			{ TEXT("OwuoHerald"),  TEXT("OwuoHerald/SM_OwuoHerald_Drum"),       TEXT("hand_l"),   FVector::ZeroVector, FRotator::ZeroRotator },
+			{ TEXT("OwuoHerald"),  TEXT("OwuoHerald/SM_OwuoHerald_Rattle"),     TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
+			{ TEXT("Owuo"),        TEXT("Owuo/SM_Owuo_Ladder"),                 TEXT("spine_05"), FVector(0.f, -25.f, 0.f), FRotator::ZeroRotator }, // on the back
+			{ TEXT("YaNsia"),      TEXT("YaNsia/SM_YaNsia_WalkingStick"),       TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
+			{ TEXT("OkonoreYaa"),  TEXT("OkonoreYaa/SM_OkonoreYaa_Shuttle"),    TEXT("hand_r"),   FVector::ZeroVector, FRotator::ZeroRotator },
+			{ TEXT("HungryGhost"), TEXT("HungryGhost/SM_HungryGhost_Bowl"),     TEXT("hand_l"),   FVector::ZeroVector, FRotator::ZeroRotator },
+		};
+		return Props;
+	}
+
+	TArray<const FHandProp*> HandPropsOf(const TCHAR* Owner)
+	{
+		TArray<const FHandProp*> Out;
+		for (const FHandProp& P : HandProps())
+		{
+			if (FCString::Stricmp(P.Owner, Owner) == 0) { Out.Add(&P); }
+		}
+		return Out;
+	}
+
+	UStaticMeshComponent* AttachHandProp(USkeletalMeshComponent* Body, const FHandProp& Prop, UStaticMeshComponent* Reuse)
+	{
+		UStaticMesh* Mesh = Body ? LoadProp(Prop.Mesh) : nullptr;
+		if (!Mesh)
+		{
+			return nullptr;
+		}
+		const FName Socket = Body->DoesSocketExist(Prop.Socket) ? FName(Prop.Socket) : FName(TEXT("hand_r"));
+		UStaticMeshComponent* Comp = Reuse;
+		if (!Comp)
+		{
+			Comp = NewObject<UStaticMeshComponent>(Body->GetOwner(), *FString::Printf(TEXT("Prop_%s"), *FPaths::GetCleanFilename(Prop.Mesh)));
+			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Comp->SetCastShadow(true);
+			Comp->RegisterComponent();
+		}
+		Comp->SetStaticMesh(Mesh);
+		Comp->EmptyOverrideMaterials();
+		Comp->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform, Socket);
+		// Props are modelled at world scale: undo the character's mesh scale so a big Owuo doesn't get a giant ladder
+		const FVector BodyScale = Body->GetComponentScale();
+		Comp->SetRelativeLocationAndRotation(Prop.Offset, Prop.Rotation);
+		Comp->SetRelativeScale3D(FVector(1.f / FMath::Max(0.01, BodyScale.X), 1.f / FMath::Max(0.01, BodyScale.Y), 1.f / FMath::Max(0.01, BodyScale.Z)));
+		UE_LOG(LogAnanse, Log, TEXT("%s carries %s on %s (mesh %s cm, pivot-relative box %s - %s)"), *GetNameSafe(Body->GetOwner()), Prop.Mesh, *Socket.ToString(), *Mesh->GetBoundingBox().GetSize().ToCompactString(), *Mesh->GetBoundingBox().Min.ToCompactString(), *Mesh->GetBoundingBox().Max.ToCompactString());
+		return Comp;
+	}
+
+	TArray<UStaticMeshComponent*> AttachHandProps(USkeletalMeshComponent* Body, const TCHAR* Owner, const TCHAR* Skip)
+	{
+		TArray<UStaticMeshComponent*> Out;
+		for (const FHandProp* P : HandPropsOf(Owner))
+		{
+			if (Skip && FCString::Strstr(P->Mesh, Skip)) { continue; }
+			if (UStaticMeshComponent* C = AttachHandProp(Body, *P)) { Out.Add(C); }
+		}
+		return Out;
 	}
 
 	/** Texture for a brow/lash/hair slot: same folder, "Human_" dropped; shared MakeHuman cards as a fallback */
@@ -224,3 +292,35 @@ namespace AnanseArt
 		}
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+// Ananse.HandProp <mesh part> X Y Z Pitch Yaw Roll: move a carried prop live (all its copies in the world), for tuning
+static FAutoConsoleCommandWithWorldAndArgs GAnanseHandPropCommand(TEXT("Ananse.HandProp"),
+	TEXT("Ananse.HandProp <mesh part, e.g. Scythe> X Y Z Pitch Yaw Roll: place a carried prop relative to its socket (dev tuning)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (Args.Num() < 7)
+		{
+			for (const AnanseArt::FHandProp& P : AnanseArt::HandProps())
+			{
+				UE_LOG(LogAnanse, Display, TEXT("HandProp %s on %s: %s %s"), P.Mesh, P.Socket, *P.Offset.ToString(), *P.Rotation.ToString());
+			}
+			return;
+		}
+		for (AnanseArt::FHandProp& P : AnanseArt::HandProps())
+		{
+			if (!FString(P.Mesh).Contains(Args[0])) { continue; }
+			P.Offset = FVector(FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), FCString::Atof(*Args[3]));
+			P.Rotation = FRotator(FCString::Atof(*Args[4]), FCString::Atof(*Args[5]), FCString::Atof(*Args[6]));
+			const FString Name = FPaths::GetCleanFilename(P.Mesh);
+			for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
+			{
+				if (It->GetWorld() == World && It->GetStaticMesh() && It->GetStaticMesh()->GetName() == Name)
+				{
+					It->SetRelativeLocationAndRotation(P.Offset, P.Rotation);
+				}
+			}
+			UE_LOG(LogAnanse, Display, TEXT("HandProp %s: %s %s"), P.Mesh, *P.Offset.ToString(), *P.Rotation.ToString());
+		}
+	}));
+#endif

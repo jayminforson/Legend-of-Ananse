@@ -43,8 +43,30 @@ namespace AnanseArt
 	 */
 	UMaterialInstanceDynamic* FlatMID(class UMeshComponent* Component, int32 Slot = 0);
 
-	/** Loads /Game/Ananse/Art/Props/<Name> (nullptr if missing) */
+	/** Loads /Game/Ananse/Art/Props/<Name> (nullptr if missing); Name may have a folder: "GraveKeeper/SM_GraveKeeper_Scythe" */
 	UStaticMesh* LoadProp(const TCHAR* Name);
+
+	/**
+	 * A prop a character carries. The cast (v2) is modelled empty-handed; gameplay spawns these and attaches them.
+	 * The prop meshes (Content/Ananse/Art/Props/<Owner>/SM_<Owner>_<Prop>) have their pivot at the grip and the long
+	 * axis on +Z, so Offset and Rotation are small corrections, tunable live with Ananse.HandProp.
+	 */
+	struct FHandProp
+	{
+		const TCHAR* Owner;    // the character's art folder: Ananse, GraveKeeper, OwuoHerald...
+		const TCHAR* Mesh;     // Owner/SM_Owner_Prop
+		const TCHAR* Socket;   // hand_r unless said otherwise; falls back to hand_r if the skeleton lacks it
+		FVector Offset;
+		FRotator Rotation;
+	};
+	/** Every carried prop, for every character */
+	ANANSE_API TArray<FHandProp>& HandProps();
+	/** The props this character (art folder name) carries */
+	ANANSE_API TArray<const FHandProp*> HandPropsOf(const TCHAR* Owner);
+	/** Puts Prop on Body (into Reuse if given, else a new component owned by Body's actor); nullptr if the mesh is missing */
+	ANANSE_API UStaticMeshComponent* AttachHandProp(class USkeletalMeshComponent* Body, const FHandProp& Prop, UStaticMeshComponent* Reuse = nullptr);
+	/** Attaches all of Owner's props to Body, except Skip (a mesh the caller places itself, like Ananse's staff) */
+	ANANSE_API TArray<UStaticMeshComponent*> AttachHandProps(class USkeletalMeshComponent* Body, const TCHAR* Owner, const TCHAR* Skip = nullptr);
 
 	/**
 	 * Puts the skeletal mesh at MeshPath on Character's mesh component: uniform Scale, feet on the
