@@ -9,7 +9,9 @@ PROPS = {  # stem: (asset name, grip height fraction)
     "GraveKeeper_prop1": ("SM_GraveKeeper_Lantern", 0.96), "HungryGhost_prop0": ("SM_HungryGhost_Bowl", 0.02),
     "OkonoreYaa_prop0": ("SM_OkonoreYaa_Shuttle", 0.5), "OwuoHerald_prop0": ("SM_OwuoHerald_Drum", 0.5),
     "OwuoHerald_prop1": ("SM_OwuoHerald_Rattle", 0.9), "OwuoHunter_prop0": ("SM_OwuoHunter_Blade", 0.86),
-    "Owuo_prop0": ("SM_Owuo_Ladder", 0.5), "YaNsia_prop0": ("SM_YaNsia_WalkingStick", 0.92)}
+    "Owuo_prop0": ("SM_Owuo_Ladder", 0.5), "YaNsia_prop0": ("SM_YaNsia_WalkingStick", 0.92),
+    "Onini_prop0": ("SM_Onini_Spear", 0.45)}
+if os.environ.get("ONLY"): PROPS = {k: v for k, v in PROPS.items() if k == os.environ["ONLY"]}
 OUT = os.path.join(ROOT, "export", "PROPS"); os.makedirs(OUT, exist_ok=True)
 for stem, (name, g) in PROPS.items():
     bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, "blend", f"GEN_{stem}.blend"))
