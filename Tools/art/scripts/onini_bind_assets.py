@@ -12,7 +12,7 @@ from alib import *
 clear_scene()
 R = 0.42
 # colours from Onini's generated texture: back (dark) and belly (gold) taken as robust percentiles
-src = bpy.data.images.load(os.path.join(ROOT, "blend", "textures", "T_Onini_BASE COLOR.png"))
+src = bpy.data.images.load(os.path.join(ROOT, "textures", "T_Onini_D.png"))
 px = np.array(src.pixels[:], np.float32).reshape(-1, 4)[:, :3]
 lum = px @ np.array([0.3, 0.59, 0.11])
 dark = np.median(px[lum < np.percentile(lum, 35)], axis=0)
