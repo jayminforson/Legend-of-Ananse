@@ -288,7 +288,7 @@ void AAnanseCharacter::PlayStaffSwing(int32 ComboStep)
 
 // In-hand staff placement relative to Manny's hand_r socket (tunable live with Ananse.StaffHand)
 static FVector GStaffHandOffset(0.f, 0.f, 0.f);
-static FRotator GStaffHandRotation(0.f, 0.f, 0.f);
+static FRotator GStaffHandRotation(-90.f, 0.f, 0.f); // the staff's foot (-Z) down along the arm
 static float GStaffGrip = 55.f; // cm from the staff's foot to the hand
 
 void AAnanseCharacter::AttachStaffArt(USkeletalMeshComponent* Body)
