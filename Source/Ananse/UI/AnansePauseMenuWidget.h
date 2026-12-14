@@ -201,6 +201,8 @@ private:
 
 	int32 StyledFocus = -2;
 	int32 PendingFocus = 0;
+	int32 LastFocusedRow = 0;
+	float RefocusWait = 0.f;
 
 	/** Controls page: row being remapped, and whether it waits for a pad button (else a key) */
 	int32 CaptureRow = INDEX_NONE;

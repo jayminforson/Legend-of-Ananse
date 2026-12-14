@@ -288,11 +288,30 @@ void UAnansePauseMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDel
 		if (APlayerController* PC = GetOwningPlayer()) { Buttons[0]->SetUserFocus(PC); }
 		Buttons[0]->SetKeyboardFocus();
 	}
+	// Never leave the pad without a row: if focus went elsewhere (the game window came up behind another app, or a
+	// mouse click on empty space), give it back to the row that last had it
+	const int32 Row = GetFocusedRow();
+	if (Row != INDEX_NONE)
+	{
+		LastFocusedRow = Row;
+		RefocusWait = 0.f;
+	}
+	else if (PendingFocus == 0 && Buttons.Num() > 0 && (RefocusWait += InDeltaTime) > 0.2f)
+	{
+		RefocusWait = 0.f;
+		UAnanseMenuButton* Target = Buttons.IsValidIndex(LastFocusedRow) && Buttons[LastFocusedRow] ? Buttons[LastFocusedRow] : Buttons[0];
+		if (Target)
+		{
+			if (APlayerController* PC = GetOwningPlayer()) { Target->SetUserFocus(PC); }
+			Target->SetKeyboardFocus();
+		}
+	}
 	StyleRows();
 }
 
 void UAnansePauseMenuWidget::ShowPage(EAnanseMenuPage NewPage)
 {
+	LastFocusedRow = 0;
 	Page = NewPage;
 	CaptureRow = INDEX_NONE;
 	StyledFocus = -2;
