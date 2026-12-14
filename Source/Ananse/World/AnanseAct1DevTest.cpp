@@ -180,6 +180,37 @@ namespace AnanseAct1Test
 			const float Pushed = G->Player->GetActorLocation().Y - G->SavedLoc.Y;
 			Check(Pushed > 300.f, FString::Printf(TEXT("the river current sweeps Ananse downstream (%.0f cm)"), Pushed));
 		});
+		// Fall in mid-fight: the river throws Ananse back onto the bank he came from, a little hurt, never over the falls
+		Step(1.6f, []() { Place(FVector(3800.f, 900.f, 100.f), FVector(4450.f, 900.f, 0.f)); });
+		Step(2.5f, []()
+		{
+			G->Player->SetGodMode(false); // the river's Health cost is the point here
+			G->Saved = Attr(G->Player.Get(), UAnanseAttributeSet::GetHealthAttribute());
+			Place(FVector(4450.f, 900.f, 0.f), FVector(4450.f, 2000.f, 0.f));
+		});
+		Step(0.3f, []()
+		{
+			const FVector At = G->Player->GetActorLocation();
+			const float Lost = G->Saved - Attr(G->Player.Get(), UAnanseAttributeSet::GetHealthAttribute());
+			Check(At.X < 4000.f && FVector::Dist2D(At, FVector(3800.f, 900.f, 0.f)) < 300.f && At.Z > -20.f,
+				FString::Printf(TEXT("swept to the falls, the river throws Ananse back onto the bank he came from (at %s)"), *At.ToCompactString()));
+			Check(Lost > 0.f && Lost < 30.f && Attr(G->Player.Get(), UAnanseAttributeSet::GetHealthAttribute()) > 0.f, FString::Printf(TEXT("the river costs a little Health (%.0f), not a life"), Lost));
+		});
+		// At 5 Health the river still mustn't kill him: it leaves at least 1
+		Step(1.6f, []() { Place(FVector(3800.f, 900.f, 100.f), FVector(4450.f, 900.f, 0.f)); });
+		Step(2.5f, []()
+		{
+			G->Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(), 5.f);
+			Place(FVector(4450.f, 900.f, 0.f), FVector(4450.f, 2000.f, 0.f));
+		});
+		Step(0.3f, []()
+		{
+			const float Health = Attr(G->Player.Get(), UAnanseAttributeSet::GetHealthAttribute());
+			Check(Health >= 1.f && G->Player->GetActorLocation().X < 4000.f, FString::Printf(TEXT("at 5 Health the river throws Ananse back alive (%.0f Health left)"), Health));
+			G->Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UAnanseAttributeSet::GetHealthAttribute(),
+				Attr(G->Player.Get(), UAnanseAttributeSet::GetMaxHealthAttribute()));
+			G->Player->SetGodMode(true);
+		});
 		Step(0.3f, []()
 		{
 			Place(FVector(3700.f, 0.f, 100.f), FVector(4400.f, 0.f, 600.f));

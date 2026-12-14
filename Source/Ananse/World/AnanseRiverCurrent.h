@@ -33,6 +33,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="River", meta=(Units="cm"))
 	float SurfaceOffset = 10.f;
 
+	/** Ananse swept within this distance of the downstream end (the falls) is thrown back onto the bank instead */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="River", meta=(Units="cm"))
+	float WashAshoreMargin = 450.f;
+
+	/** Health the river costs Ananse when it throws him onto the bank (before the difficulty scale) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="River")
+	float WashAshoreDamage = 15.f;
+
+	/** The river throws Ananse back onto the bank he went in from, a little hurt (not a death) */
+	void WashAshore(class AAnanseCharacter* Ananse, const TCHAR* Why);
+
 	UFUNCTION(BlueprintCallable, Category="Current")
 	void SetExtent(const FVector& HalfExtent);
 
