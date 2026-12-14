@@ -403,7 +403,7 @@ void AAnanseCharacter::UpdateSafeGround()
 		return;
 	}
 	const UCharacterMovementComponent* Move = GetCharacterMovement();
-	if (!Move || !Move->IsMovingOnGround() || !Move->CurrentFloor.IsWalkableFloor() || IsGodMode())
+	if (!Move || !Move->IsMovingOnGround() || !Move->CurrentFloor.IsWalkableFloor())
 	{
 		return;
 	}
