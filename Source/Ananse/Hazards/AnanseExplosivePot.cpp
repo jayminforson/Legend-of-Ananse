@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseExplosivePot.h"
+#include "AnansePropPhysics.h"
 #include "AnanseNoise.h"
 #include "AnanseArt.h"
 #include "AnanseCharacter.h"
@@ -185,6 +186,13 @@ void AAnanseExplosivePot::Explode(AActor* SetOffBy)
 	{
 		const float Dist = FVector::Dist(Player->GetActorLocation(), Center);
 		Player->AddCameraShake(FMath::GetMappedRangeValueClamped(FVector2D(300.f, 2500.f), FVector2D(18.f, 0.f), Dist));
+	}
+
+	// The pot shatters into shards that tumble and settle; loose props nearby are thrown about
+	if (UAnansePropPhysics* Props = UAnansePropPhysics::Get(this))
+	{
+		Props->Shatter(Center, PotMesh->GetMaterial(0), 10, 700.f, FMath::Max(0.6f, PotMesh->Bounds.BoxExtent.GetMax() / 45.f));
+		Props->Blast(Center, BlastRadius * 1.2f);
 	}
 
 	// Hide the pot, show the blast

@@ -51,3 +51,16 @@ Content/ThirdParty/
 /Content/__ExternalActors__/Variant_*/
 /Content/__ExternalObjects__/ThirdPerson/
 /Content/__ExternalObjects__/Variant_*/
+
+# UnrealJolt (spike): build output, and the parts of Jolt the build doesn't use
+Plugins/UnrealJolt/Binaries/
+Plugins/UnrealJolt/Intermediate/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/lib-*/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/JoltPhysics/Assets/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/JoltPhysics/Docs/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/JoltPhysics/Samples/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/JoltPhysics/UnitTests/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/JoltPhysics/TestFramework/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/JoltPhysics/HelloWorld/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/JoltPhysics/PerformanceTest/
+Plugins/UnrealJolt/Source/ThirdParty/UnrealJoltLibrary/JoltPhysics/JoltViewer/
