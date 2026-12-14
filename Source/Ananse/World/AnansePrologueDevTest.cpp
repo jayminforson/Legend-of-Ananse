@@ -16,6 +16,9 @@
 #include "Ananse.h"
 #include "AnanseAttributeSet.h"
 #include "AnanseCharacter.h"
+#include "AnanseStaffComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "AnanseDevTools.h"
 #include "AnanseGameMode.h"
 #include "AnanseOwuoHerald.h"
@@ -106,6 +109,24 @@ namespace AnansePrologueTest
 			Check(G->Player.IsValid() && Mode() != nullptr, TEXT("Ananse and the Ananse game mode in Lvl_Prologue"));
 			G->Player->SetGodMode(true);
 			IConsoleManager::Get().FindConsoleVariable(TEXT("Ananse.DebugSilk"))->Set(1);
+		});
+
+		// --- The cast v2 staff in Ananse's hand follows throw and recall: hidden while thrown, back on the catch
+		Step(0.3f, []()
+		{
+			UStaticMeshComponent* Held = G->Player->GetHeldStaffMesh();
+			Check(Held && Held->GetStaticMesh() && Held->GetStaticMesh()->GetName() == TEXT("SM_Ananse_Staff") && Held->IsVisible(),
+				FString::Printf(TEXT("SM_Ananse_Staff shows in Ananse's hand (%s)"), Held && Held->GetStaticMesh() ? *Held->GetStaticMesh()->GetName() : TEXT("none")));
+			Check(G->Player->GetStaffComponent()->ThrowStaff(), TEXT("throw the staff"));
+		});
+		Step(2.5f, []()
+		{
+			Check(!G->Player->GetStaffComponent()->HasStaffInHand() && !G->Player->GetHeldStaffMesh()->IsVisible(), TEXT("hand staff hidden while the staff is thrown"));
+			Check(G->Player->GetStaffComponent()->RecallStaff(), TEXT("recall the staff"));
+		});
+		Step(0.1f, []()
+		{
+			Check(G->Player->GetStaffComponent()->HasStaffInHand() && G->Player->GetHeldStaffMesh()->IsVisible(), TEXT("hand staff back on the catch"));
 		});
 
 		// --- A: village tutorials and the first shrine

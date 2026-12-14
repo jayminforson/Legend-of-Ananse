@@ -257,6 +257,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Staff")
 	UAnanseStaffComponent* GetStaffComponent() const { return StaffComponent; }
+	/** The staff mesh in Ananse's hand (hidden while the staff is thrown) */
+	UStaticMeshComponent* GetHeldStaffMesh() const { return HeldStaffMesh; }
 
 	UFUNCTION(BlueprintPure, Category="Silk")
 	UAnanseSilkPullComponent* GetSilkPullComponent() const { return SilkPullComponent; }
