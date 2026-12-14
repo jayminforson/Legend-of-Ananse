@@ -68,16 +68,16 @@ void AAnanseGraveKeeper::BeginPlay()
 void AAnanseGraveKeeper::OnArtMeshApplied()
 {
 	// The grave lantern in the left hand (its green light comes with it), the burial hoe in the right
-	if (UStaticMesh* Lantern = AnanseArt::LoadProp(TEXT("SM_GraveKeeperLantern")))
+	// Cast v2 props from the hand-prop table: the scythe in the right hand, the lantern (its green light comes with it)
+	// in the left. The lantern reuses LanternMesh so the light stays on it
+	for (const AnanseArt::FHandProp* Prop : AnanseArt::HandPropsOf(TEXT("GraveKeeper")))
 	{
-		LanternMesh->SetStaticMesh(Lantern);
-		LanternMesh->EmptyOverrideMaterials();
-		LanternMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_l"));
-		LanternMesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -30.f), FRotator::ZeroRotator);
-		LanternMesh->SetRelativeScale3D(FVector(1.f));
-		LanternLight->SetRelativeLocation(FVector(0.f, 0.f, 15.f));
+		const bool bLantern = FCString::Strstr(Prop->Mesh, TEXT("Lantern")) != nullptr;
+		if (AnanseArt::AttachHandProp(GetMesh(), *Prop, bLantern ? LanternMesh.Get() : nullptr) && bLantern)
+		{
+			LanternLight->SetRelativeLocation(FVector(0.f, 0.f, -25.f));
+		}
 	}
-	AttachHandProp(TEXT("SM_GraveKeeperHoe"), TEXT("hand_r"), FVector(0.f, 0.f, -60.f), FRotator::ZeroRotator);
 }
 
 int32 AAnanseGraveKeeper::GetAttackClip() const

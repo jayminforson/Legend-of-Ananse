@@ -344,6 +344,8 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseCastShotsCommand(TEXT("Ananse.
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		const bool bQuit = Args.Contains(TEXT("quit"));
+		float Near = 260.f; // camera distance; a number argument comes closer, for checking hand props
+		for (const FString& A : Args) { if (A.IsNumeric()) { Near = FCString::Atof(*A); } }
 		struct FShot { FString Name; TFunction<AActor*(UWorld*, const FVector&, const FRotator&)> Make; };
 		auto Figure = [](EAnanseFigureKind Kind) { return [Kind](UWorld* W, const FVector& L, const FRotator& R) -> AActor*
 			{
@@ -372,7 +374,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseCastShotsCommand(TEXT("Ananse.
 			{ TEXT("RiverSpirit"), Enemy(AAnanseRiverSpirit::StaticClass()) },
 			{ TEXT("OniniBrood"), Enemy(AAnanseYoungSnake::StaticClass()) } });
 		TWeakObjectPtr<UWorld> WeakWorld(World);
-		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, Shots, bQuit, T = 0.f, Index = 0, Phase = 0, Current = TWeakObjectPtr<AActor>()](float Dt) mutable
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, Shots, bQuit, Near, T = 0.f, Index = 0, Phase = 0, Current = TWeakObjectPtr<AActor>()](float Dt) mutable
 		{
 			UWorld* W = WeakWorld.Get();
 			APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
@@ -396,7 +398,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseCastShotsCommand(TEXT("Ananse.
 				if (S.Make)
 				{
 					PC->SetControlRotation(FRotator(-6.f, Yaw.Yaw, 0.f));
-					const FVector Front = Me->GetActorLocation() + Yaw.Vector() * 260.f;
+					const FVector Front = Me->GetActorLocation() + Yaw.Vector() * Near;
 					Current = S.Make(W, Front, FRotator(0.f, Yaw.Yaw + 180.f, 0.f));
 				}
 				else
