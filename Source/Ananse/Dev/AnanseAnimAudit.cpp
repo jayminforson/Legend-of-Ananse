@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Ananse.h"
+#include "Misc/Paths.h"
 #include "AnanseArt.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
@@ -381,7 +382,9 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseMoveShotsCommand(TEXT("Ananse.
 			}
 			if (St->T < 0.7f) { return true; }
 			UE_LOG(LogAnanse, Display, TEXT("MOVESHOT %s_%d"), S.Name, St->Frame);
-			PC->ConsoleCommand(TEXT("shot"), true);
+			// Named files (Saved/MoveShots/<Move>_<frame>.png), so a dropped or late shot can't shift the labels
+			PC->ConsoleCommand(FString::Printf(TEXT("HighResShot 1 filename=\"%s\""),
+				*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("MoveShots") / FString::Printf(TEXT("%s_%d.png"), S.Name, St->Frame))), true);
 			St->T = 0.f;
 			++St->Frame;
 			return true;
