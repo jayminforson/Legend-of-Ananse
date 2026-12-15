@@ -100,6 +100,10 @@ void UAnanseGA_LightAttack::ActivateAbility(const FGameplayAbilitySpecHandle Han
 	{
 		Ananse->LaunchCharacter(FVector(0.f, 0.f, -1400.f), false, true); // drive down into the slam
 	}
+	else if (Move.Clip == AnanseArt::EMove::Kick)
+	{
+		Ananse->LaunchCharacter(Ananse->GetActorForwardVector() * 1600.f, true, false); // spring back in off the slip
+	}
 
 	const FVector Forward = Ananse->GetActorForwardVector();
 	const FVector Start = Ananse->GetActorLocation() + Forward * 40.f;
