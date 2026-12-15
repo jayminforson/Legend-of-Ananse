@@ -171,6 +171,12 @@ namespace AnanseOniniBot
 			P->InputKey(FInputKeyParams(EKeys::Gamepad_LeftY, (double)G->Stick.Y, Dt, 1, true));
 			G->SentStick = G->Stick;
 		}
+		// Any stretch of the run where the stick alone has Ananse walking counts (he may already be at the lagoon's
+		// edge when the walk-in stage starts)
+		if (!G->Stick.IsNearlyZero() && G->Player.IsValid() && G->Player->GetVelocity().Size2D() > 150.f)
+		{
+			G->bStickMoved = true;
+		}
 	}
 
 	static AActor* Locked() { return G->Player->GetLockOnComponent()->GetLockedTarget(); }

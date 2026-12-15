@@ -1,7 +1,8 @@
 """Import the Mixamo combat clips and retarget them onto SK_Mannequin (the cast's skeleton).
 
 Run inside the editor (no UI needed):
-  UnrealEditor Ananse.uproject -run=pythonscript -script="Tools/anim/import_mixamo.py"
+  ANANSE_QUIT=1 UnrealEditor Ananse.uproject -ExecutePythonScript="$PWD/Tools/anim/import_mixamo.py" -unattended
+(the FBX import needs Slate, so run it in the editor rather than the pythonscript commandlet)
 with the FBXs from Docs/animation/mixamo_clips.md in ANANSE_MIXAMO_DIR
 (default ~/Desktop/Legend of Ananse/ArtSource/mixamo).
 
@@ -81,6 +82,9 @@ def main():
     fbxs = sorted(f for f in os.listdir(SRC) if f.lower().endswith(".fbx"))
     log("%d FBX files in %s" % (len(fbxs), SRC))
 
+    # Interchange drops skin-less FBX clips ("no data to import"); the classic FBX importer honours FbxImportUI's skeleton
+    unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
+
     # 1. Y Bot + its skeleton from the skinned clip, then every clip on that skeleton
     import_fbx(os.path.join(SRC, SKIN_CLIP), RAW, "YBot")
     ybot = next(find(RAW, unreal.SkeletalMesh), None)
@@ -91,10 +95,15 @@ def main():
     for f in fbxs:
         import_fbx(os.path.join(SRC, f), RAW, clip_name(f), skel)
     raw = [a for a in find(RAW, unreal.AnimSequence)]
-    # The skinned import names its clip after the mesh; rename it like the others
+    # The skinned import's own clip (named after the mesh) duplicates the clip imported on its own; drop it, and drop
+    # any importer suffix from the rest
     for a in raw:
         if a.get_name().startswith("YBot"):
-            lib.rename_asset(a.get_path_name(), RAW + "/" + clip_name(SKIN_CLIP))
+            lib.delete_asset(a.get_path_name())
+        elif "_Take_" in a.get_name():
+            lib.delete_asset(a.get_path_name())  # the skinned file's empty extra take
+        elif "_Anim" in a.get_name():
+            lib.rename_asset(a.get_path_name(), RAW + "/" + a.get_name().split("_Anim")[0])
     raw = [a for a in find(RAW, unreal.AnimSequence)]
     log("%d raw clips on %s" % (len(raw), skel.get_name()))
 
@@ -116,7 +125,8 @@ def main():
     r.set_ik_rig(unreal.RetargetSourceOrTarget.TARGET, rigs["IK_MannyCast"])
     r.set_preview_mesh(unreal.RetargetSourceOrTarget.SOURCE, ybot)
     r.set_preview_mesh(unreal.RetargetSourceOrTarget.TARGET, manny)
-    r.add_default_ops()
+    if r.get_num_retarget_ops() == 0:  # the factory already adds the default stack
+        r.add_default_ops()
     r.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.SOURCE, rigs["IK_Mixamo"])
     r.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.TARGET, rigs["IK_MannyCast"])
     r.auto_map_chains(unreal.AutoMapChainType.FUZZY, True)
@@ -132,7 +142,8 @@ def main():
     ri.set_ik_rig(unreal.RetargetSourceOrTarget.TARGET, rigs["IK_MannyCast"])
     ri.set_preview_mesh(unreal.RetargetSourceOrTarget.SOURCE, ybot)
     ri.set_preview_mesh(unreal.RetargetSourceOrTarget.TARGET, manny)
-    ri.add_default_ops()
+    if ri.get_num_retarget_ops() == 0:
+        ri.add_default_ops()
     ri.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.SOURCE, rigs["IK_Mixamo"])
     ri.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.TARGET, rigs["IK_MannyCast"])
     ri.auto_map_chains(unreal.AutoMapChainType.FUZZY, True)
@@ -172,4 +183,8 @@ def main():
     log("DONE %d clips retargeted" % len(out))
 
 
-main()
+try:
+    main()
+finally:
+    if os.environ.get("ANANSE_QUIT"):
+        unreal.SystemLibrary.quit_editor()

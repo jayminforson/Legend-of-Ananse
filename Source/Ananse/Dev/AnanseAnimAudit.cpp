@@ -362,6 +362,13 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseMoveShotsCommand(TEXT("Ananse.
 				M->SetPlayRate(0.f);
 				St->Frame = 0; St->T = 0.f; return true;
 			}
+			if (St->Frame >= 3)
+			{
+				// The screenshot is taken when the next frame renders, so the pose and camera stay until it has
+				if (St->T < 0.3f) { return true; }
+				++St->Index; St->Frame = -1; St->Body->Destroy(); St->Body.Reset(); St->Cam->Destroy(); St->Cam.Reset(); St->T = 0.f;
+				return true;
+			}
 			if (St->T < 0.35f) { return true; }
 			if (St->T < 0.4f)
 			{
@@ -376,7 +383,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseMoveShotsCommand(TEXT("Ananse.
 			UE_LOG(LogAnanse, Display, TEXT("MOVESHOT %s_%d"), S.Name, St->Frame);
 			PC->ConsoleCommand(TEXT("shot"), true);
 			St->T = 0.f;
-			if (++St->Frame >= 3) { ++St->Index; St->Frame = -1; St->Body->Destroy(); St->Body.Reset(); St->Cam->Destroy(); St->Cam.Reset(); St->T = 0.f; }
+			++St->Frame;
 			return true;
 		}));
 	}));

@@ -219,7 +219,21 @@ void AAnanseCharacter::TwistPressed()
 {
 	if (!UAnanseGA_Twist::FindTwistTarget(this) && TryHeavyAttack())
 	{
-		// Nothing to Twist: Triangle is the heavy that ends a staff string (AnanseCombo)
+		// Nothing to Twist: Triangle is the heavy that ends a staff string (AnanseCombo). A broken boss that can't be
+		// Twisted still says what to do instead.
+		for (TActorIterator<AAnanseEnemyBase> It(GetWorld()); It; ++It)
+		{
+			const UAbilitySystemComponent* EnemyASC = It->GetAbilitySystemComponent();
+			if (!It->IsDefeated() && EnemyASC && EnemyASC->GetNumericAttribute(UAnanseAttributeSet::GetComposureAttribute()) <= 0.f
+				&& !It->GetNotTwistableHint().IsEmpty() && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 1500.f)
+			{
+				if (AAnansePlayerController* PC = Cast<AAnansePlayerController>(GetController()))
+				{
+					PC->ShowPrompt(It->GetNotTwistableHint(), 5.f);
+				}
+				break;
+			}
+		}
 		UE_LOG(LogAnanse, Log, TEXT("INPUT Twist (heavy)"));
 		return;
 	}
