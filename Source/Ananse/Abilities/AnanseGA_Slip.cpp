@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseGA_Slip.h"
+#include "AnanseArt.h"
 #include "AnanseCharacter.h"
 #include "AnanseGameplayEffects.h"
 #include "AnanseGameplayTags.h"
@@ -80,6 +81,15 @@ void UAnanseGA_Slip::ActivateAbility(const FGameplayAbilitySpecHandle Handle, co
 	Direction = Direction.GetSafeNormal2D();
 
 	Ananse->NotifySlipStarted();
+	{
+		// The body dodges the way the slip goes: back, left, right, or a roll when moving forward
+		const FVector Local = Ananse->GetActorRotation().UnrotateVector(Direction);
+		AnanseArt::EMove Dodge = AnanseArt::EMove::SlipBack;
+		if (Local.X > 0.5f) { Dodge = AnanseArt::EMove::SlipForward; }
+		else if (Local.Y > 0.5f) { Dodge = AnanseArt::EMove::SlipRight; }
+		else if (Local.Y < -0.5f) { Dodge = AnanseArt::EMove::SlipLeft; }
+		AnanseArt::PlayMove(Ananse, Dodge, SlipDuration + 0.25f, 1, 0.05f, 0.2f);
+	}
 	AnanseEffects::ApplyTimedTag(ASC, ASC, AnanseGameplayTags::State_Invulnerable, InvulnerableTime);
 	AnanseEffects::ApplyTimedTag(ASC, ASC, AnanseGameplayTags::State_Slip_Perfect, PerfectWindow);
 
