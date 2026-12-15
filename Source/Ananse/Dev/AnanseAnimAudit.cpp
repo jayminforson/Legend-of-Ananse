@@ -180,7 +180,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseFightShotsCommand(TEXT("Ananse
 				St->Step = 8; St->T = 0.f; return true;
 			case 8:
 				if (St->T < 0.45f) { return true; }
-				PC->SetControlRotation(FRotator(-5.f, Me->GetActorRotation().Yaw + 150.f, 0.f));
+				PC->SetControlRotation(FRotator(-22.f, Me->GetActorRotation().Yaw + 150.f, 0.f));
 				St->Step = 9; St->T = 0.f; return true;
 			case 9: if (St->T < 0.05f) { return true; } Shot(TEXT("ananse_punch")); St->Step = 10; St->T = 0.f; return true;
 			default:

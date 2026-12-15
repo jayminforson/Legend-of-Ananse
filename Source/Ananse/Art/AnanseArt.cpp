@@ -305,8 +305,22 @@ namespace AnanseArt
 		{
 			return;
 		}
-		const float Rate = Duration > 0.05f ? FMath::Clamp(Seq->GetPlayLength() / Duration, 0.3f, 3.f) : 1.f;
-		Anim->PlaySlotAnimationAsDynamicMontage(Seq, TEXT("DefaultSlot"), 0.08f, 0.2f, Rate);
+		// Fitting a 1-1.8 s clip into a 0.45 s hit used to play it up to 3x: arms snapped unnaturally fast. Short hits now
+		// skip the slow anticipation at the start (up to a fifth of the clip) and play at most 1.8x; the follow-through
+		// just runs on and blends out
+		const float Length = Seq->GetPlayLength();
+		float Start = 0.f, Rate = 1.f;
+		if (Duration > 0.05f)
+		{
+			Rate = Length / Duration;
+			if (Rate > 1.8f)
+			{
+				Start = FMath::Min(0.2f * Length, Length - 1.8f * Duration);
+				Rate = FMath::Clamp((Length - Start) / Duration, 0.3f, 1.8f);
+			}
+			Rate = FMath::Clamp(Rate, 0.3f, 1.8f);
+		}
+		Anim->PlaySlotAnimationAsDynamicMontage(Seq, TEXT("DefaultSlot"), 0.1f, 0.2f, Rate, 1, -1.f, Start);
 	}
 
 	void StopAttack(ACharacter* Character, float BlendOut)
