@@ -173,7 +173,7 @@ def main():
                 if lib.does_asset_exist(dest):
                     lib.delete_asset(dest)
                 lib.rename_asset(a.get_path_name(), dest)
-    travels = re.compile(r"Dodge|Roll|JumpAttack|KnockedDown|GettingUp")
+    travels = re.compile(r"Dodge|Roll|JumpAttack|KnockedDown|GettingUp|GreatSword")
     retarget([a for a in raw if not travels.search(a.get_name())], rtg)
     retarget([a for a in raw if travels.search(a.get_name())], rtg_ip)
     out = list(find(OUT, unreal.AnimSequence))
