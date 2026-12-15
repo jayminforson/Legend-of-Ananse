@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseStoryFigure.h"
+#include "Misc/Paths.h"
 #include "AnanseArt.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -70,11 +71,10 @@ void AAnanseStoryFigure::BeginPlay()
 		}
 		return;
 	}
-	if (Figure == EAnanseFigureKind::OwuoHerald)
-	{
-		AttachProp(TEXT("SM_HeraldDrumstick_L"), TEXT("hand_l"));
-		AttachProp(TEXT("SM_HeraldDrumstick_R"), TEXT("hand_r"));
-	}
+	// What this figure carries (Ya Nsia's walking stick, Okonore Yaa's shuttle, Owuo's ladder on his back, the herald's
+	// drum and rattle, the hunter's blade), by its art folder (.../Characters/<Owner>/SKM_<Owner>)
+	const FString Owner = FPaths::GetBaseFilename(FPaths::GetPath(FString(Path)));
+	AnanseArt::AttachHandProps(Body, *Owner);
 }
 
 void AAnanseStoryFigure::AttachProp(const TCHAR* PropName, FName Socket)

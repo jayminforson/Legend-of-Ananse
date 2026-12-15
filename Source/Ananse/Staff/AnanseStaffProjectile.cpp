@@ -103,16 +103,22 @@ void AAnanseStaffProjectile::Launch(UAnanseStaffComponent* InOwnerComponent, con
 		SilkMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.92f, 0.8f));
 	}
 
-	// Blender staff (foot at its pivot, 153 cm along +Z): laid along -X behind the tip; no placeholder hook
-	const bool bArtStaff = !!AnanseArt::LoadProp(TEXT("SM_AnanseStaff"));
-	if (UStaticMesh* Staff = AnanseArt::LoadProp(TEXT("SM_AnanseStaff")))
+	// The same staff as in Ananse's hand (cast v2: pivot at the grip; older: at the foot), long axis +Z:
+	// laid along -X with its top at the tip; no placeholder hook
+	const TArray<const AnanseArt::FHandProp*> Props = AnanseArt::HandPropsOf(TEXT("Ananse"));
+	UStaticMesh* Staff = Props.Num() > 0 ? AnanseArt::LoadProp(Props[0]->Mesh) : nullptr;
+	Staff = Staff ? Staff : AnanseArt::LoadProp(TEXT("SM_AnanseStaff"));
+	const bool bArtStaff = Staff != nullptr;
+	if (Staff)
 	{
-		const float Length = Staff->GetBoundingBox().GetSize().Z;
+		const FBox Bounds = Staff->GetBoundingBox();
+		const float Length = Bounds.GetSize().Z;
+		const float Scale = StaffLength / FMath::Max(1.f, Length);
 		ShaftMesh->SetStaticMesh(Staff);
 		ShaftMesh->EmptyOverrideMaterials();
 		ShaftMesh->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		ShaftMesh->SetRelativeLocation(FVector(-StaffLength, 0.f, 0.f));
-		ShaftMesh->SetRelativeScale3D(FVector(StaffLength / FMath::Max(1.f, Length)));
+		ShaftMesh->SetRelativeLocation(FVector(-StaffLength - Bounds.Min.Z * Scale, 0.f, 0.f)); // foot at -StaffLength
+		ShaftMesh->SetRelativeScale3D(FVector(Scale));
 		HookMesh->SetVisibility(false);
 	}
 	for (UStaticMeshComponent* Mesh : { ShaftMesh.Get(), HookMesh.Get() })

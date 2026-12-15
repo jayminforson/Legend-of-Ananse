@@ -94,6 +94,7 @@ void AAnanseOnini::BeginPlay()
 			Materials.Add(Rim);
 		}
 		bArtBody = true;
+		AnanseArt::AttachHandProps(MeshComp, TEXT("Onini")); // his spear (Onini v2 is modelled empty-handed)
 		PlayClip(TEXT("Idle"), true);
 		UE_LOG(LogAnanse, Log, TEXT("Onini: art body with %d clips"), Clips.Num());
 	}
