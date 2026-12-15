@@ -29,7 +29,16 @@ for n in CAST:
     if eal.does_asset_exist(pa):
         sk.set_editor_property("physics_asset", unreal.load_asset(pa))
     eal.save_loaded_asset(sk, only_if_is_dirty=False)
+    # two-sided: the slivers left between the arm/torso caps never read as see-through holes
+    for sm in sk.materials:
+        mi = sm.material_interface
+        base = mi.get_base_material() if mi else None
+        if base and not base.get_editor_property("two_sided"):
+            base.set_editor_property("two_sided", True)
+            unreal.MaterialEditingLibrary.recompile_material(base); eal.save_loaded_asset(base)
     log(f"{n} skel={sk.skeleton.get_name()} mats={[m.material_interface.get_name() if m.material_interface else None for m in sk.materials]} h={sk.get_bounds().box_extent.z * 2:.0f}")
 eal.save_directory("/Game/Ananse/Art", only_if_is_dirty=True, recursive=True)
 log("DONE")
-unreal.SystemLibrary.quit_editor()
+import builtins
+if not getattr(builtins, "ANANSE_CHAIN", False):
+    unreal.SystemLibrary.quit_editor()
