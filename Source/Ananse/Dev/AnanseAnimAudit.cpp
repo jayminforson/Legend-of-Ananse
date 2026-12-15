@@ -21,6 +21,9 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "AIController.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 
 #if !UE_BUILD_SHIPPING
 namespace
@@ -188,6 +191,104 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseFightShotsCommand(TEXT("Ananse
 				UE_LOG(LogAnanse, Display, TEXT("FIGHTSHOT DONE"));
 				if (bQuit) { FPlatformMisc::RequestExit(false); }
 				return false;
+			}
+		}));
+	}));
+// Ananse.CloseShots [quit]: close-ups of each humanoid's hands (rest pose) and mid-punch (MM_Attack_01 frozen at its
+// strike), each on its own posed mesh with its own camera. CLOSESHOT lines name the screenshots in order.
+static FAutoConsoleCommandWithWorldAndArgs GAnanseCloseShotsCommand(TEXT("Ananse.CloseShots"),
+	TEXT("Ananse.CloseShots [quit]: hand and mid-punch close-ups of the humanoid cast"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const bool bQuit = Args.Contains(TEXT("quit"));
+		struct FCast { const TCHAR* Name; const TCHAR* Path; };
+		TSharedRef<TArray<FCast>> Cast_ = MakeShared<TArray<FCast>>(TArray<FCast>{
+			{ TEXT("Ananse"), AnanseArt::Ananse }, { TEXT("OkonoreYaa"), AnanseArt::OkonoreYaa }, { TEXT("YaNsia"), AnanseArt::YaNsia },
+			{ TEXT("Ntikuma"), AnanseArt::Ntikuma }, { TEXT("HungryGhost"), AnanseArt::HungryGhost }, { TEXT("GraveKeeper"), AnanseArt::GraveKeeper },
+			{ TEXT("OwuoHerald"), AnanseArt::OwuoHerald } });
+		TWeakObjectPtr<UWorld> WeakWorld(World);
+		struct FState { float T = 0.f; int32 Index = 0; int32 Phase = 0; TWeakObjectPtr<ASkeletalMeshActor> Body; TWeakObjectPtr<ACameraActor> Cam; };
+		TSharedRef<FState> St = MakeShared<FState>();
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, Cast_, St, bQuit](float Dt)
+		{
+			UWorld* W = WeakWorld.Get();
+			APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+			APawn* Me = PC ? PC->GetPawn() : nullptr;
+			St->T += Dt;
+			if (!Me) { return St->T < 30.f; }
+			if (St->Phase == 0 && St->T < 3.f) { return true; }
+			if (St->Index >= Cast_->Num())
+			{
+				UE_LOG(LogAnanse, Display, TEXT("CLOSESHOT DONE"));
+				if (bQuit) { FPlatformMisc::RequestExit(false); }
+				return false;
+			}
+			const FCast& C = (*Cast_)[St->Index];
+			float SunYaw = Me->GetActorRotation().Yaw;
+			for (TActorIterator<ADirectionalLight> L(W); L; ++L) { SunYaw = L->GetActorForwardVector().Rotation().Yaw; }
+			const FRotator Yaw(0.f, SunYaw, 0.f);
+			const FVector Base = Me->GetActorLocation() + Yaw.Vector() * 400.f - FVector(0.f, 0.f, 90.f);
+			auto Aim = [&](const FVector& From, const FVector& At)
+			{
+				if (!St->Cam.IsValid()) { St->Cam = W->SpawnActor<ACameraActor>(From, (At - From).Rotation()); }
+				St->Cam->SetActorLocationAndRotation(From, (At - From).Rotation());
+				St->Cam->GetCameraComponent()->SetFieldOfView(40.f);
+				PC->SetViewTarget(St->Cam.Get());
+			};
+			switch (St->Phase)
+			{
+			case 0:
+			{
+				Me->SetActorHiddenInGame(true);
+				if (St->Body.IsValid()) { St->Body->Destroy(); }
+				FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				ASkeletalMeshActor* A = W->SpawnActor<ASkeletalMeshActor>(Base, FRotator(0.f, Yaw.Yaw + 180.f - 90.f, 0.f), P);
+				USkeletalMeshComponent* M = A->GetSkeletalMeshComponent();
+				M->SetMobility(EComponentMobility::Movable);
+				AnanseArt::ApplySkeletalMesh(M, C.Path, 1.f);
+				M->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				if (UAnimSequence* Idle = Cast<UAnimSequence>(AnanseArt::LoadIfPresent(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle"))))
+				{
+					M->PlayAnimation(Idle, true);
+				}
+				St->Body = A; St->Phase = 1; St->T = 0.f; return true;
+			}
+			case 1:
+			{
+				if (St->T < 0.6f) { return true; }
+				USkeletalMeshComponent* M = St->Body->GetSkeletalMeshComponent();
+				const FVector Hand = M->GetSocketLocation(TEXT("hand_r"));
+				Aim(Hand + Yaw.Vector() * -95.f + FVector(0.f, 0.f, 15.f), Hand);
+				St->Phase = 2; St->T = 0.f; return true;
+			}
+			case 2:
+				if (St->T < 0.3f) { return true; }
+				UE_LOG(LogAnanse, Display, TEXT("CLOSESHOT hands_%s"), C.Name);
+				PC->ConsoleCommand(TEXT("shot"), true);
+				St->Phase = 3; St->T = 0.f; return true;
+			case 3:
+			{
+				if (St->T < 0.3f) { return true; }
+				USkeletalMeshComponent* M = St->Body->GetSkeletalMeshComponent();
+				if (UAnimSequence* Punch = Cast<UAnimSequence>(AnanseArt::LoadIfPresent(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01.MM_Attack_01"))))
+				{
+					M->PlayAnimation(Punch, false);
+					M->SetPosition(Punch->GetPlayLength() * 0.42f, false);
+					M->SetPlayRate(0.f);
+				}
+				const FVector Chest = M->GetSocketLocation(TEXT("spine_05"));
+				const FVector Side = FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y);
+				Aim(Chest - Yaw.Vector() * 230.f + Side * 120.f + FVector(0.f, 0.f, 10.f), Chest);
+				St->Phase = 4; St->T = 0.f; return true;
+			}
+			case 4:
+				if (St->T < 0.4f) { return true; }
+				UE_LOG(LogAnanse, Display, TEXT("CLOSESHOT punch_%s"), C.Name);
+				PC->ConsoleCommand(TEXT("shot"), true);
+				St->Phase = 5; St->T = 0.f; return true;
+			default:
+				if (St->T < 0.3f) { return true; }
+				++St->Index; St->Phase = 0; St->T = 0.f; return true;
 			}
 		}));
 	}));
