@@ -303,7 +303,10 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseMoveShotsCommand(TEXT("Ananse.
 		using AnanseArt::EMove;
 		struct FShot { EMove Move; const TCHAR* Name; bool bEnemy; };
 		TSharedRef<TArray<FShot>> Shots = MakeShared<TArray<FShot>>(TArray<FShot>{
-			{ EMove::LightA, TEXT("LightA"), false }, { EMove::LightB, TEXT("LightB"), false }, { EMove::LightC, TEXT("LightC"), false },
+			{ EMove::LightA, TEXT("L1"), false }, { EMove::LightB, TEXT("L2"), false }, { EMove::LightC, TEXT("L3"), false },
+			{ EMove::ComboEnder, TEXT("L4"), false }, { EMove::HeavySlash, TEXT("H0"), false }, { EMove::Spin360, TEXT("H1"), false },
+			{ EMove::LLHFinisher, TEXT("H2"), false }, { EMove::Launcher, TEXT("H3"), false }, { EMove::Whirlwind, TEXT("H4"), false },
+			{ EMove::AirStrike, TEXT("A1"), false }, { EMove::AirSlam, TEXT("A2"), false }, { EMove::Kick, TEXT("K1"), false },
 			{ EMove::SlipBack, TEXT("SlipBack"), false }, { EMove::SlipLeft, TEXT("SlipLeft"), false }, { EMove::SlipRight, TEXT("SlipRight"), false },
 			{ EMove::SlipForward, TEXT("SlipForward"), false }, { EMove::Throw, TEXT("Throw"), false }, { EMove::Catch, TEXT("Catch"), false },
 			{ EMove::GhostClaw, TEXT("GhostClaw"), true }, { EMove::Swipe, TEXT("Swipe"), true }, { EMove::HeavyPunch, TEXT("HeavyPunch"), true },

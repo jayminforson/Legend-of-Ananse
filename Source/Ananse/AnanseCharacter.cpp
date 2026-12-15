@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
 #include "AnanseArt.h"
+#include "AnanseCombo.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -112,6 +113,7 @@ AAnanseCharacter::AAnanseCharacter()
 
 	SlipAbilityClass = UAnanseGA_Slip::StaticClass();
 	LightAttackAbilityClass = UAnanseGA_LightAttack::StaticClass();
+	HeavyAttackAbilityClass = UAnanseGA_HeavyAttack::StaticClass();
 	TwistAbilityClass = UAnanseGA_Twist::StaticClass();
 
 	// Close over-the-shoulder framing (re-applied in BeginPlay so Blueprint/asset values win)
@@ -146,7 +148,7 @@ void AAnanseCharacter::GrantDefaultAbilities()
 	bAbilitiesGranted = true;
 	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UAnanseAttributeSet::GetHealthAttribute())
 		.AddUObject(this, &AAnanseCharacter::HandleHealthChanged);
-	for (const TSubclassOf<UGameplayAbility>& AbilityClass : { SlipAbilityClass, LightAttackAbilityClass, TwistAbilityClass })
+	for (const TSubclassOf<UGameplayAbility>& AbilityClass : { SlipAbilityClass, LightAttackAbilityClass, HeavyAttackAbilityClass, TwistAbilityClass })
 	{
 		if (AbilityClass)
 		{
@@ -173,6 +175,11 @@ void AAnanseCharacter::HandleHealthChanged(const FOnAttributeChangeData& Data)
 			GameMode->HandleAnanseDeath(this, false);
 		}
 	}
+}
+
+bool AAnanseCharacter::TryHeavyAttack()
+{
+	return AbilitySystemComponent && HeavyAttackAbilityClass && AbilitySystemComponent->TryActivateAbilityByClass(HeavyAttackAbilityClass);
 }
 
 bool AAnanseCharacter::TryLightAttack()
@@ -210,6 +217,12 @@ void AAnanseCharacter::LightAttackPressed()
 
 void AAnanseCharacter::TwistPressed()
 {
+	if (!UAnanseGA_Twist::FindTwistTarget(this) && TryHeavyAttack())
+	{
+		// Nothing to Twist: Triangle is the heavy that ends a staff string (AnanseCombo)
+		UE_LOG(LogAnanse, Log, TEXT("INPUT Twist (heavy)"));
+		return;
+	}
 	if (!UAnanseGA_Twist::FindTwistTarget(this))
 	{
 		// Say why nothing happened: a boss that can't be Twisted says what to do instead
@@ -241,6 +254,7 @@ void AAnanseCharacter::NotifySlipStarted()
 {
 	AnanseNoise::Report(this, GetActorLocation(), 700.f);
 	SlipStartLocation = GetActorLocation();
+	LastSlipTime = GetWorld()->GetTimeSeconds();
 	AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Slip);
 
 	// The dodge itself: a quick step back on the body (a template clip until the Mixamo dodges arrive)
@@ -252,7 +266,13 @@ void AAnanseCharacter::NotifySlipStarted()
 		const float Side = FVector::DotProduct(In, GetActorRightVector());
 		const TCHAR* Clip = In.IsNearlyZero() || Fwd < -0.5f ? TEXT("Bwd") : (Fwd > 0.5f ? TEXT("Fwd") : (Side > 0.f ? TEXT("Right") : TEXT("Left")));
 		const FString Path = FString::Printf(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_%s.MF_Unarmed_Jog_%s"), Clip, Clip);
-		if (UAnimSequence* Step = Cast<UAnimSequence>(AnanseArt::LoadIfPresent(*Path)))
+		// Mixamo's dodges (back, left, right; a roll going forward), pinned in place at import, when they're there
+		const AnanseArt::EMove Dodge = Clip[0] == TEXT('B') ? AnanseArt::EMove::SlipBack : Clip[0] == TEXT('F') ? AnanseArt::EMove::SlipForward
+			: Clip[0] == TEXT('R') ? AnanseArt::EMove::SlipRight : AnanseArt::EMove::SlipLeft;
+		if (AnanseArt::PlayMove(this, Dodge, 0.55f, 1, 0.05f, 0.2f))
+		{
+		}
+		else if (UAnimSequence* Step = Cast<UAnimSequence>(AnanseArt::LoadIfPresent(*Path)))
 		{
 			const TEnumAsByte<ERootMotionMode::Type> Before = Anim->RootMotionMode;
 			Anim->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
@@ -277,6 +297,18 @@ void AAnanseCharacter::NotifySlipStarted()
 				Echo->CopyFrom(GetMesh());
 			}
 		}), 0.001f + i * 0.1f, false);
+	}
+}
+
+void AAnanseCharacter::PlayComboMove(const FAnanseComboMove& Move)
+{
+	if (bStaffInHandSocket && !AnanseArt::PlayMove(this, Move.Clip, Move.Duration))
+	{
+		AnanseArt::PlayAttack(this, Move.FallbackClip, Move.Duration); // Manny's clips when Mixamo's aren't imported
+	}
+	else if (!bStaffInHandSocket)
+	{
+		PlayStaffSwing(FMath::Clamp(Move.TuningStep, 0, 2));
 	}
 }
 

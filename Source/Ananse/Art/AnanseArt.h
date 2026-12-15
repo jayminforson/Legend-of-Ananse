@@ -100,6 +100,7 @@ namespace AnanseArt
 		Throw, Catch,
 		HitFront, HitHead, HitLeft, HitRight, HitBack,
 		Knockdown, GetUp, Stunned,
+		ComboEnder, HeavySlash, Spin360, LLHFinisher, Whirlwind, Launcher, AirStrike, AirSlam, Kick,  // the combo table
 		Num
 	};
 
