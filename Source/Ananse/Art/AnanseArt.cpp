@@ -326,6 +326,9 @@ namespace AnanseArt
 			TEXT("Throw"), TEXT("ReceiverCatch"),
 			TEXT("HitReaction"), TEXT("HeadHit"), TEXT("BigSideHit"), TEXT("BigSideHitMirrored"), TEXT("BigKidneyHit"),
 			TEXT("KnockedDown"), TEXT("GettingUp"), TEXT("Stunned"),
+			TEXT("StandingMeleeComboAttackVer1"), TEXT("GreatSwordSlash"), TEXT("StandingMeleeAttack360High"),
+			TEXT("StandingMeleeComboAttackVer2"), TEXT("GreatSwordHighSpinAttack"), TEXT("Uppercut"),
+			TEXT("StandingMeleeRunJumpAttack"), TEXT("GreatSwordJumpAttack"), TEXT("SwordAndShieldKick"),
 		};
 		static_assert(UE_ARRAY_COUNT(Names) == (int32)EMove::Num, "one clip per move");
 		const int32 Index = (int32)Move;
