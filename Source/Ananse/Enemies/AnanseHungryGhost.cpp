@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseHungryGhost.h"
+#include "AnanseFeedback.h"
 #include "Misc/Paths.h"
 #include "Kismet/GameplayStatics.h"
 #include "Animation/AnimInstance.h"
@@ -138,6 +139,8 @@ void AAnanseHungryGhost::OnAttackPhaseChanged(EAnanseEnemyAttackPhase NewPhase)
 {
 	if (bUsingArtMesh && NewPhase == EAnanseEnemyAttackPhase::Telegraph)
 	{
+		// The telegraph is heard, not glowed: a low wind-up whoosh with the clip's wind-up
+		AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Swing, 0.45f);
 		// The wind-up and swing of the clip span the telegraph and the hit window
 		AnanseArt::PlayAttack(this, GetAttackClip(), TelegraphTime + HitWindowTime + 0.25f);
 		++SwingCount;
@@ -229,15 +232,26 @@ void AAnanseHungryGhost::RefreshColor()
 	{
 		Color = FLinearColor::White;
 	}
-	// The art body's rim is off when calm (it washed the models out); a soft rim only shows a state
-	const bool bState = IsOpenToTwist() || IsHitFlashing() || GetAttackPhase() == EAnanseEnemyAttackPhase::Telegraph
-		|| (ASC && ASC->HasMatchingGameplayTag(AnanseGameplayTags::State_Pinned)) || GhostState == EAnanseGhostState::Stunned;
+	// The art body stays natural: no outline glow for wind-ups, pins or stuns (the attack clip's wind-up and a whoosh
+	// read the telegraph). A hit is a brief, faint warm tint; only "open to Twist" (a move the player must see) keeps
+	// a faint rim
+	float ArtStrength = 0.f;
+	FLinearColor ArtColor = Color;
+	if (IsHitFlashing())
+	{
+		ArtStrength = 0.18f;
+		ArtColor = FLinearColor(1.f, 0.85f, 0.7f);
+	}
+	else if (IsOpenToTwist())
+	{
+		ArtStrength = 0.25f;
+	}
 	for (UMaterialInstanceDynamic* MID : Materials)
 	{
-		MID->SetVectorParameterValue(TEXT("Color"), Color);
+		MID->SetVectorParameterValue(TEXT("Color"), bUsingArtMesh ? ArtColor : Color);
 		if (bUsingArtMesh)
 		{
-			MID->SetScalarParameterValue(TEXT("Strength"), bState ? (IsHitFlashing() ? 1.2f : 0.9f) : 0.f);
+			MID->SetScalarParameterValue(TEXT("Strength"), ArtStrength);
 		}
 	}
 }
