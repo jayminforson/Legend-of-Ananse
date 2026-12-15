@@ -1,6 +1,7 @@
 // Legend of Ananse
 
 #include "AnanseHungryGhost.h"
+#include "Misc/Paths.h"
 #include "Kismet/GameplayStatics.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
@@ -177,8 +178,10 @@ void AAnanseHungryGhost::ResetEnemy()
 
 void AAnanseHungryGhost::OnArtMeshApplied()
 {
-	// A hungry ghost still carries its begging bowl
-	AttachHandProp(TEXT("SM_GhostBowl"), TEXT("hand_l"), FVector(0.f, 8.f, 0.f), FRotator(0.f, 0.f, 90.f));
+	// Whatever this character carries (a hungry ghost: its begging bowl; the herald: drum and rattle), by the art
+	// folder its mesh comes from (.../Characters/<Owner>/SKM_<Owner>)
+	const FString Owner = FPaths::GetBaseFilename(FPaths::GetPath(ArtMesh.GetLongPackageName()));
+	AnanseArt::AttachHandProps(GetMesh(), *Owner);
 }
 
 int32 AAnanseHungryGhost::GetAttackClip() const

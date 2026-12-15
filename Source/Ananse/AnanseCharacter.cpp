@@ -289,7 +289,7 @@ void AAnanseCharacter::PlayStaffSwing(int32 ComboStep)
 
 // In-hand staff placement relative to Manny's hand_r socket (tunable live with Ananse.StaffHand)
 static FVector GStaffHandOffset(0.f, 0.f, 0.f);
-static FRotator GStaffHandRotation(0.f, 0.f, 0.f);
+static FRotator GStaffHandRotation(-90.f, 0.f, 0.f); // the staff's foot (-Z) down along the arm
 static float GStaffGrip = 55.f; // cm from the staff's foot to the hand
 
 void AAnanseCharacter::AttachStaffArt(USkeletalMeshComponent* Body)
@@ -298,7 +298,11 @@ void AAnanseCharacter::AttachStaffArt(USkeletalMeshComponent* Body)
 	{
 		return;
 	}
-	if (UStaticMesh* Staff = AnanseArt::LoadProp(TEXT("SM_AnanseStaff")))
+	// The cast v2 staff (pivot at the grip) from the hand-prop table; the older staff (pivot at its foot) if that's missing
+	const TArray<const AnanseArt::FHandProp*> Props = AnanseArt::HandPropsOf(TEXT("Ananse"));
+	UStaticMesh* Staff = Props.Num() > 0 ? AnanseArt::LoadProp(Props[0]->Mesh) : nullptr;
+	Staff = Staff ? Staff : AnanseArt::LoadProp(TEXT("SM_AnanseStaff"));
+	if (Staff)
 	{
 		HeldStaffMesh->SetStaticMesh(Staff);
 		HeldStaffMesh->EmptyOverrideMaterials();
@@ -316,9 +320,11 @@ void AAnanseCharacter::ApplyStaffHandPlacement()
 		return;
 	}
 	StaffPivot->SetRelativeLocationAndRotation(GStaffHandOffset, GStaffHandRotation);
-	// The art staff's pivot is its foot; the placeholder cylinder's is its middle
-	const bool bArtStaff = HeldStaffMesh->GetStaticMesh() && !HeldStaffMesh->GetStaticMesh()->GetName().Contains(TEXT("Cylinder"));
-	HeldStaffMesh->SetRelativeLocation(FVector(0.f, 0.f, bArtStaff ? -GStaffGrip : 45.f - GStaffGrip));
+	// The v2 staff's pivot is the grip; the older art staff's is its foot; the placeholder cylinder's is its middle
+	const UStaticMesh* Mesh = HeldStaffMesh->GetStaticMesh();
+	const bool bGripPivot = Mesh && Mesh->GetName() == TEXT("SM_Ananse_Staff");
+	const bool bArtStaff = Mesh && !Mesh->GetName().Contains(TEXT("Cylinder"));
+	HeldStaffMesh->SetRelativeLocation(FVector(0.f, 0.f, bGripPivot ? 0.f : (bArtStaff ? -GStaffGrip : 45.f - GStaffGrip)));
 }
 
 #if !UE_BUILD_SHIPPING

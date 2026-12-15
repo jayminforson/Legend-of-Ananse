@@ -1,0 +1,88 @@
+{
+ "Ananse": {
+  "who": "this lean, bald Akan man",
+  "remove": "the wooden staff and anything held in his hands",
+  "props": [
+   "the tall carved wooden staff he is holding"
+  ]
+ },
+ "Ntikuma": {
+  "who": "this young Akan boy",
+  "remove": "the small object in his hand"
+ },
+ "OkonoreYaa": {
+  "who": "this Akan woman",
+  "remove": "the wooden object in her hand",
+  "props": [
+   "the carved wooden weaving shuttle she is holding"
+  ]
+ },
+ "YaNsia": {
+  "who": "this old Akan woman",
+  "remove": "the walking stick",
+  "props": [
+   "the twisted wooden walking stick"
+  ]
+ },
+ "HungryGhost": {
+  "who": "this gaunt grey ghost",
+  "remove": "the wooden bowl",
+  "props": [
+   "the wooden bowl he is holding"
+  ]
+ },
+ "OwuoHunter": {
+  "who": "this masked, hooded hunter",
+  "remove": "both curved blades",
+  "props": [
+   "one of the curved blades he is holding"
+  ]
+ },
+ "GraveKeeper": {
+  "who": "this hooded wraith in dark armour",
+  "remove": "the scythe and the glowing lantern",
+  "props": [
+   "the large bone-and-iron scythe",
+   "the glowing skull lantern hanging from his hand"
+  ]
+ },
+ "OwuoHerald": {
+  "who": "this skeletal herald",
+  "remove": "the drum, the drumstick and the rattle",
+  "props": [
+   "the hide drum with its strap",
+   "the rattle"
+  ]
+ },
+ "Owuo": {
+  "who": "this tall, thin, bald figure",
+  "remove": "the wooden ladder on his back",
+  "props": [
+   "the wooden ladder he carries on his back"
+  ]
+ },
+ "Onini": {
+  "front_prompt": "Remove the spear from his hand and leave his hand open and empty. Change nothing else: keep the cobra head, hood, scales, armour, pose, coiled tail and all colours exactly the same. Plain flat light-grey background, soft even lighting.",
+  "skip": [
+   "back"
+  ]
+ },
+ "OniniBrood": {
+  "who": "this lizard-like creature",
+  "remove": "anything held in the hands"
+ },
+ "RiverSpirit": {
+  "who": "this river spirit creature",
+  "remove": "anything held in the hands"
+ },
+ "OwuoHeraldRattle": {
+  "src": "OwuoHerald",
+  "skip": [
+   "front",
+   "back"
+  ],
+  "props": [
+   "the small gourd rattle with beads (a shaker), not the drum"
+  ]
+ }
+}
