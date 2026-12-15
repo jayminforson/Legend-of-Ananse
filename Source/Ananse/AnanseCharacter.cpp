@@ -160,6 +160,11 @@ void AAnanseCharacter::HandleHealthChanged(const FOnAttributeChangeData& Data)
 	if (Data.NewValue < Data.OldValue)
 	{
 		LastDamageTime = GetWorld()->GetTimeSeconds();
+		if (Data.NewValue > 0.f)
+		{
+			// Ananse flinches from the front (a hard hit snaps the head back)
+			AnanseArt::PlayMove(this, Data.OldValue - Data.NewValue >= 20.f ? AnanseArt::EMove::HitHead : AnanseArt::EMove::HitFront, 0.f, 1, 0.05f, 0.25f);
+		}
 	}
 	if (Data.NewValue <= 0.f && Data.OldValue > 0.f)
 	{
@@ -807,9 +812,9 @@ void AAnanseCharacter::ThrowStaffPressed()
 {
 	AnanseNoise::Report(this, GetActorLocation(), 1000.f);
 	UE_LOG(LogAnanse, Log, TEXT("INPUT ThrowStaff"));
-	if (StaffComponent)
+	if (StaffComponent && StaffComponent->ThrowStaff())
 	{
-		StaffComponent->ThrowStaff();
+		AnanseArt::PlayMove(this, AnanseArt::EMove::Throw, 0.6f, 1, 0.05f, 0.25f);
 	}
 }
 

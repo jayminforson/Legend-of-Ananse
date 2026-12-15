@@ -15,6 +15,7 @@
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "AnanseFeedback.h"
+#include "AnanseArt.h"
 
 AAnanseEnemyBase::AAnanseEnemyBase()
 {
@@ -173,6 +174,12 @@ void AAnanseEnemyBase::ReactToHit(const FVector& From, float Knockback)
 	HitFlashUntil = GetWorld()->GetTimeSeconds() + 0.12;
 	OnHitFlashChanged();
 	GetWorldTimerManager().SetTimer(HitFlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { OnHitFlashChanged(); }), 0.13f, false);
+
+	// The body takes the blow (front, head, side or back), unless it's mid-swing or dazed
+	if (!IsAttacking() && !IsImmobilised() && !IsOpenToTwist())
+	{
+		AnanseArt::PlayHitReaction(this, From, Knockback >= 400.f);
+	}
 
 	// A shove along the ground (no launch: being airborne counts as stunned and would cancel attacks);
 	// nothing shoves an enemy mid-swing
@@ -594,6 +601,11 @@ void AAnanseEnemyBase::HandleComposureChanged(const FOnAttributeChangeData& Data
 		CancelAttack();
 		AnanseFeedback::PlaySfx(this, AnanseFeedback::ESfx::Broken);
 		AnanseFeedback::AddNumber(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 170.f), TEXT("BROKEN"), FLinearColor(1.f, 0.75f, 0.05f), 1.4f);
+		AnanseArt::PlayMove(this, AnanseArt::EMove::Stunned, 0.f, 0, 0.2f, 0.3f); // dazed until the Composure recovers
+	}
+	else if (bWasBroken)
+	{
+		AnanseArt::StopAttack(this, 0.3f);
 	}
 
 	OnComposureBrokenChanged.Broadcast(this, bIsBroken);

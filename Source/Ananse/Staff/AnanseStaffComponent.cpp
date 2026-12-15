@@ -1,6 +1,8 @@
 // Legend of Ananse
 
 #include "AnanseStaffComponent.h"
+#include "AnanseArt.h"
+#include "GameFramework/Character.h"
 #include "AnanseStaffProjectile.h"
 #include "AnanseLockOnComponent.h"
 #include "AnanseGameplayEffects.h"
@@ -185,5 +187,6 @@ void UAnanseStaffComponent::NotifyStaffCaught(AAnanseStaffProjectile* Staff)
 		ActiveStaff.Reset();
 	}
 	UE_LOG(LogAnanse, Log, TEXT("Staff caught"));
+	AnanseArt::PlayMove(Cast<ACharacter>(GetOwner()), AnanseArt::EMove::Catch, 0.5f, 1, 0.05f, 0.25f);
 	OnStaffCaught.Broadcast();
 }
