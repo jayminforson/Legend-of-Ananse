@@ -169,7 +169,7 @@ def main():
         for d in made:
             a = d.get_asset()
             if isinstance(a, unreal.AnimSequence):
-                dest = OUT + "/" + a.get_name().replace("_Manny", "")
+                dest = OUT + "/" + a.get_name().replace("_Manny", "").split("_Anim")[0]
                 if lib.does_asset_exist(dest):
                     lib.delete_asset(dest)
                 lib.rename_asset(a.get_path_name(), dest)
