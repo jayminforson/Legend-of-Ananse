@@ -7,8 +7,8 @@ For each persistent map:
   - adds its art sublevel as Always Loaded (idempotent)
   - hides the grey-box floors in game (their collision and nav stay exactly as they are; nothing moves)
 For each art sublevel:
-  - makes every art mesh NoCollision, so art never blocks a play path, the Onini branch, the river or the arena
-    (the grey box keeps all gameplay collision)
+  - any art mesh that blocks a pawn stops blocking pawns (camera / visibility collision stays), so art never blocks a
+    play path, the Onini branch, the river or the arena (the grey box keeps all gameplay collision)
   - logs the heaviest meshes (triangles x instances), for the art thread's budget
 Logs ARTSUB lines.
 """
@@ -46,10 +46,12 @@ def tidy_art(art_path):
     for a in eas.get_all_level_actors():
         for c in a.get_components_by_class(unreal.StaticMeshComponent):
             total += 1
-            if c.get_collision_enabled() != unreal.CollisionEnabled.NO_COLLISION:
+            # Only a mesh that blocks a pawn changes (it stops blocking pawns); camera / visibility-only collision stays
+            if c.get_collision_enabled() != unreal.CollisionEnabled.NO_COLLISION and \
+                    c.get_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN) == unreal.CollisionResponseType.ECR_BLOCK:
                 blocked += 1
-                c.set_collision_profile_name("NoCollision")
-                c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+                c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN, unreal.CollisionResponseType.ECR_IGNORE)
+                log("unblocked pawn: %s %s" % (a.get_actor_label(), c.get_name()))
             m = c.get_editor_property("static_mesh")
             if m:
                 n = 1
@@ -58,7 +60,7 @@ def tidy_art(art_path):
                 k = m.get_path_name()
                 t, i = counts.get(k, (tris(m), 0))
                 counts[k] = (t, i + n)
-    log("%s: %d mesh components, %d had collision -> NoCollision" % (art_path, total, blocked))
+    log("%s: %d mesh components, %d blocked pawns -> pawn Ignore" % (art_path, total, blocked))
     heavy = sorted(counts.items(), key=lambda kv: -kv[1][0] * kv[1][1])
     sum_tris = sum(t * i for t, i in counts.values())
     log("%s: %.2fM triangles placed" % (art_path, sum_tris / 1e6))
