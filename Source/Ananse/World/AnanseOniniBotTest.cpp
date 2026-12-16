@@ -171,6 +171,12 @@ namespace AnanseOniniBot
 			P->InputKey(FInputKeyParams(EKeys::Gamepad_LeftY, (double)G->Stick.Y, Dt, 1, true));
 			G->SentStick = G->Stick;
 		}
+		// Any stretch of the run where the stick alone has Ananse walking counts (he may already be at the lagoon's
+		// edge when the walk-in stage starts)
+		if (!G->Stick.IsNearlyZero() && G->Player.IsValid() && G->Player->GetVelocity().Size2D() > 150.f)
+		{
+			G->bStickMoved = true;
+		}
 	}
 
 	static AActor* Locked() { return G->Player->GetLockOnComponent()->GetLockedTarget(); }
@@ -295,8 +301,14 @@ namespace AnanseOniniBot
 			return;
 		}
 
-		if (SlipIfNeeded(O) || !LockOnto(O))
+		if (SlipIfNeeded(O))
 		{
+			return;
+		}
+		if (!LockOnto(O))
+		{
+			// Too far to lock on (e.g. back from the shrine after a death): walk back to him rather than stand there
+			if (Dist > 1200.f) { Face(O->GetActorLocation()); StickToward(O->GetActorLocation()); }
 			return;
 		}
 		switch (Phase)
@@ -335,6 +347,8 @@ namespace AnanseOniniBot
 			{
 				Press(EKeys::Gamepad_RightShoulder); G->LastThrow = G->Clock; break;
 			}
+			// Close enough that the bind reaches him wherever he thrashes
+			if (Dist > 900.f) { StickToward(O->GetActorLocation()); break; }
 			G->Stick = FVector2D::ZeroVector;
 			if (G->Clock - G->LastBind > 1.5f) { Press(EKeys::Gamepad_LeftTrigger); G->LastBind = G->Clock; }
 			break;

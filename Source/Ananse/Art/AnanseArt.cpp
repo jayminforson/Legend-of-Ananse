@@ -290,20 +290,14 @@ namespace AnanseArt
 		return MID;
 	}
 
-	void PlayAttack(ACharacter* Character, int32 Which, float Duration)
+	static bool PlaySequence(ACharacter* Character, UAnimSequence* Seq, float Duration, int32 Loops, float BlendIn, float BlendOut)
 	{
-		static const TCHAR* const Clips[] = {
-			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01.MM_Attack_01"),
-			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_02.MM_Attack_02"),
-			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_03.MM_Attack_03"),
-			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_ChargedAttack.MM_ChargedAttack"),
-		};
 		USkeletalMeshComponent* MeshComp = Character ? Character->GetMesh() : nullptr;
 		UAnimInstance* Anim = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
-		UAnimSequence* Seq = Anim ? Cast<UAnimSequence>(LoadIfPresent(Clips[FMath::Clamp(Which, 0, 3)])) : nullptr;
-		if (!Seq)
+		const USkeletalMesh* Mesh = MeshComp ? MeshComp->GetSkeletalMeshAsset() : nullptr;
+		if (!Seq || !Anim || !Mesh || Mesh->GetSkeleton() != Seq->GetSkeleton())
 		{
-			return;
+			return false;
 		}
 		// Fitting a 1-1.8 s clip into a 0.45 s hit used to play it up to 3x: arms snapped unnaturally fast. Short hits now
 		// skip the slow anticipation at the start (up to a fifth of the clip) and play at most 1.8x; the follow-through
@@ -320,7 +314,70 @@ namespace AnanseArt
 			}
 			Rate = FMath::Clamp(Rate, 0.3f, 1.8f);
 		}
-		Anim->PlaySlotAnimationAsDynamicMontage(Seq, TEXT("DefaultSlot"), 0.1f, 0.2f, Rate, 1, -1.f, Start);
+		return Anim->PlaySlotAnimationAsDynamicMontage(Seq, TEXT("DefaultSlot"), BlendIn, BlendOut, Rate, Loops, -1.f, Start) != nullptr;
+	}
+
+	UAnimSequence* MoveClip(EMove Move)
+	{
+		static const TCHAR* const Names[] = {
+			TEXT("StandingMeleeAttackHorizontal"), TEXT("StandingMeleeAttackBackhand"), TEXT("StandingMeleeAttackDownward"),
+			TEXT("ZombieAttack"), TEXT("MutantSwiping"), TEXT("MutantPunch"),
+			TEXT("StandingDodgeBackward"), TEXT("StandingDodgeLeft"), TEXT("StandingDodgeRight"), TEXT("QuickRollToRun"),
+			TEXT("Throw"), TEXT("ReceiverCatch"),
+			TEXT("HitReaction"), TEXT("HeadHit"), TEXT("BigSideHit"), TEXT("BigSideHitMirrored"), TEXT("BigKidneyHit"),
+			TEXT("KnockedDown"), TEXT("GettingUp"), TEXT("Stunned"),
+			TEXT("StandingMeleeComboAttackVer1"), TEXT("GreatSwordSlash"), TEXT("StandingMeleeAttack360High"),
+			TEXT("StandingMeleeComboAttackVer2"), TEXT("GreatSwordHighSpinAttack"), TEXT("Uppercut"),
+			TEXT("StandingMeleeRunJumpAttack"), TEXT("GreatSwordJumpAttack"), TEXT("SwordAndShieldKick"),
+		};
+		static_assert(UE_ARRAY_COUNT(Names) == (int32)EMove::Num, "one clip per move");
+		const int32 Index = (int32)Move;
+		if (Index < 0 || Index >= (int32)EMove::Num)
+		{
+			return nullptr;
+		}
+		const FString Path = FString::Printf(TEXT("/Game/ThirdParty/Mixamo/Manny/MX_%s.MX_%s"), Names[Index], Names[Index]);
+		return Cast<UAnimSequence>(LoadIfPresent(*Path));
+	}
+
+	bool PlayMove(ACharacter* Character, EMove Move, float Duration, int32 Loops, float BlendIn, float BlendOut)
+	{
+		return PlaySequence(Character, MoveClip(Move), Duration, Loops, BlendIn, BlendOut);
+	}
+
+	bool PlayHitReaction(ACharacter* Character, const FVector& From, bool bHeavy)
+	{
+		if (!Character)
+		{
+			return false;
+		}
+		FVector To = From - Character->GetActorLocation();
+		To.Z = 0.f;
+		const FVector Local = Character->GetActorRotation().UnrotateVector(To.GetSafeNormal());
+		EMove Move = bHeavy ? EMove::HitHead : EMove::HitFront;
+		if (Local.X < -0.5f) { Move = EMove::HitBack; }
+		else if (Local.Y > 0.6f) { Move = EMove::HitRight; }
+		else if (Local.Y < -0.6f) { Move = EMove::HitLeft; }
+		return PlayMove(Character, Move, 0.f, 1, 0.05f, 0.25f);
+	}
+
+	void PlayAttack(ACharacter* Character, int32 Which, float Duration)
+	{
+		static const TCHAR* const Clips[] = {
+			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01.MM_Attack_01"),
+			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_02.MM_Attack_02"),
+			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_03.MM_Attack_03"),
+			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_ChargedAttack.MM_ChargedAttack"),
+		};
+		Which = FMath::Clamp(Which, 0, 3);
+		static const EMove PlayerMoves[] = { EMove::LightA, EMove::LightB, EMove::LightC, EMove::LightC };
+		static const EMove EnemyMoves[] = { EMove::GhostClaw, EMove::Swipe, EMove::Swipe, EMove::HeavyPunch };
+		const bool bPlayer = Character && Character->IsPlayerControlled();
+		if (PlayMove(Character, bPlayer ? PlayerMoves[Which] : EnemyMoves[Which], Duration))
+		{
+			return;
+		}
+		PlaySequence(Character, Cast<UAnimSequence>(LoadIfPresent(Clips[Which])), Duration, 1, 0.1f, 0.2f);
 	}
 
 	void StopAttack(ACharacter* Character, float BlendOut)

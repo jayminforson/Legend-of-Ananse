@@ -328,7 +328,7 @@ if os.environ.get("WEIGHTS", "capsule") == "capsule":
                 n = sgi[gidx]
                 if n.startswith(HN): hw[n[-1]] += w
             sd = max(hw, key=hw.get)
-            if hw[sd] < float(os.environ.get("HANDW", "0.15")): drop.append(v); continue
+            if hw[sd] < float(os.environ.get("HANDW", "0.08")): drop.append(v); continue
             M = arm.data.bones[f"hand_{sd}"].matrix_local @ HAND_INIT[sd].inverted()
             v.co = gen.matrix_world.inverted() @ arm.matrix_world @ (M @ (MWi @ (Mw0 @ v.co)))
             v.tag = False; side_of[v.index] = (sd, hw[sd])
@@ -367,8 +367,12 @@ if os.environ.get("WEIGHTS", "capsule") == "capsule":
         gm, gn = base_img(gen); sm, sn = base_img(src2)
         if gm and sm:
             la = [idx["lowerarm_l"], idx["lowerarm_r"]]
-            wr = np.nonzero(np.isin(best, la))[0]
-            c_gen = sample(gen, gn.image, wr[:4000]); c_src = sample(src2, sn.image, range(len(src2.data.vertices)))
+            hh = np.array([P("hand_l"), P("hand_r")])
+            dh = np.min(np.linalg.norm(V[:, None, :] - hh[None], axis=2), 1)
+            wr = np.nonzero(np.isin(best, la) & (dh < 0.08 * H / 1.8))[0]
+            c_gen = sample(gen, gn.image, wr); sg2 = {g.index: g.name for g in src2.vertex_groups}
+            band2 = [v.index for v in src2.data.vertices if sum(g.weight for g in v.groups if sg2[g.group].startswith(HN)) < 0.6]
+            c_src = sample(src2, sn.image, band2 or range(len(src2.data.vertices)))
             if c_gen is not None and c_src is not None:
                 ratio = np.clip(c_gen / np.maximum(c_src, 1e-3), 0.2, 3.0); print("HAND_TINT", c_gen.round(3), c_src.round(3), ratio.round(2), flush=True)
                 im = sn.image.copy(); im.name = f"T_{OUTNAME}_Hands_D"

@@ -124,6 +124,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Abilities")
 	TSubclassOf<class UGameplayAbility> LightAttackAbilityClass;
 
+	/** Triangle when there's nothing to Twist: the heavy end of a staff string */
+	UPROPERTY(EditAnywhere, Category="Abilities")
+	TSubclassOf<class UGameplayAbility> HeavyAttackAbilityClass;
+
 	UPROPERTY(EditAnywhere, Category="Abilities")
 	TSubclassOf<class UGameplayAbility> TwistAbilityClass;
 
@@ -273,6 +277,9 @@ public:
 	/** Swing the held staff for combo step 0, 1 or 2 (visual only) */
 	void PlayStaffSwing(int32 ComboStep);
 
+	/** The body plays a combo move (Mixamo clip, else Manny's) */
+	void PlayComboMove(const struct FAnanseComboMove& Move);
+
 	/**
 	 * Swaps the placeholder staff for the Blender staff (if present) and puts it in Body's right hand.
 	 * Attacks then play Manny's attack clips instead of the placeholder swing arc.
@@ -295,6 +302,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Melee")
 	bool TryLightAttack();
 
+	/** Heavy staff attack (Triangle with nothing to Twist). Returns false if not allowed right now */
+	UFUNCTION(BlueprintCallable, Category="Melee")
+	bool TryHeavyAttack();
+
 	/** Twist finisher on a nearby broken enemy. Returns false if there is none */
 	UFUNCTION(BlueprintCallable, Category="Twist")
 	bool TryTwist();
@@ -310,8 +321,11 @@ public:
 
 	/** Melee combo bookkeeping for UAnanseGA_LightAttack */
 	int32 MeleeComboIndex = 0;
+	int32 LightsInString = 0;
 	double LastMeleeTime = -1000.0;
+	double LastSlipTime = -1000.0;
 	int32 LastMeleeHits = 0;
+	FString LastMoveId;
 
 	/** What the last Twist did (for UI and tests) */
 	UPROPERTY(BlueprintReadOnly, Category="Twist")

@@ -85,10 +85,37 @@ namespace AnanseArt
 	UMaterialInstanceDynamic* AddRimOverlay(ACharacter* Character, const FLinearColor& Color, float Strength = 3.f);
 
 	/**
-	 * Plays a Manny unarmed attack clip on the character's DefaultSlot, stretched to last Duration seconds.
-	 * Which: 0..2 = MM_Attack_01..03, 3 = MM_ChargedAttack. No-op if the clip or anim instance is missing.
+	 * Plays an attack on the character's DefaultSlot, stretched to last Duration seconds. With the Mixamo clips imported,
+	 * the player's Which 0..2 is the staff string (LightA..C) and an enemy's 0 claw, 1-2 swipe, 3 heavy punch; without
+	 * them, Manny's MM_Attack_01..03 / MM_ChargedAttack. No-op if the clip or anim instance is missing.
 	 */
 	void PlayAttack(ACharacter* Character, int32 Which, float Duration);
+
+	/** Mixamo moves retargeted onto SK_Mannequin (Tools/anim/import_mixamo.py, gitignored /Game/ThirdParty/Mixamo/Manny) */
+	enum class EMove : uint8
+	{
+		LightA, LightB, LightC,                 // Ananse's staff string
+		GhostClaw, Swipe, HeavyPunch,           // enemy attacks
+		SlipBack, SlipLeft, SlipRight, SlipForward,
+		Throw, Catch,
+		HitFront, HitHead, HitLeft, HitRight, HitBack,
+		Knockdown, GetUp, Stunned,
+		ComboEnder, HeavySlash, Spin360, LLHFinisher, Whirlwind, Launcher, AirStrike, AirSlam, Kick,  // the combo table
+		Num
+	};
+
+	/** The move's clip, or nullptr when the Mixamo clips aren't imported (callers then fall back to Manny's clips) */
+	class UAnimSequence* MoveClip(EMove Move);
+
+	/**
+	 * Plays a move on the character's DefaultSlot. Duration > 0 fits it like PlayAttack; <= 0 plays it at its own speed.
+	 * Loops > 1 repeats it (0 = until stopped). Returns false (and plays nothing) if the clip is missing or the mesh isn't
+	 * on SK_Mannequin.
+	 */
+	bool PlayMove(ACharacter* Character, EMove Move, float Duration = 0.f, int32 Loops = 1, float BlendIn = 0.1f, float BlendOut = 0.2f);
+
+	/** A hit reaction from the direction of From: front, head (heavy), left, right or back */
+	bool PlayHitReaction(ACharacter* Character, const FVector& From, bool bHeavy);
 
 	/** Stops any slot attack clip */
 	void StopAttack(ACharacter* Character, float BlendOut = 0.15f);

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Ananse.h"
+#include "Misc/Paths.h"
 #include "AnanseArt.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
@@ -292,4 +293,102 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseCloseShotsCommand(TEXT("Ananse
 			}
 		}));
 	}));
+// Ananse.MoveShots [quit]: every Mixamo move (AnanseArt::EMove) on a posed body, frozen at 25%, 45% and 65% of the clip,
+// seen from the side: Ananse for his moves, a hungry ghost for the enemy attacks and reactions. MOVESHOT lines name the
+// screenshots in order; MOVESHOT MISSING when a clip isn't imported.
+static FAutoConsoleCommandWithWorldAndArgs GAnanseMoveShotsCommand(TEXT("Ananse.MoveShots"),
+	TEXT("Ananse.MoveShots [quit]: side views of every imported Mixamo move"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const bool bQuit = Args.Contains(TEXT("quit"));
+		using AnanseArt::EMove;
+		struct FShot { EMove Move; const TCHAR* Name; bool bEnemy; };
+		TSharedRef<TArray<FShot>> Shots = MakeShared<TArray<FShot>>(TArray<FShot>{
+			{ EMove::LightA, TEXT("L1"), false }, { EMove::LightB, TEXT("L2"), false }, { EMove::LightC, TEXT("L3"), false },
+			{ EMove::ComboEnder, TEXT("L4"), false }, { EMove::HeavySlash, TEXT("H0"), false }, { EMove::Spin360, TEXT("H1"), false },
+			{ EMove::LLHFinisher, TEXT("H2"), false }, { EMove::Launcher, TEXT("H3"), false }, { EMove::Whirlwind, TEXT("H4"), false },
+			{ EMove::AirStrike, TEXT("A1"), false }, { EMove::AirSlam, TEXT("A2"), false }, { EMove::Kick, TEXT("K1"), false },
+			{ EMove::SlipBack, TEXT("SlipBack"), false }, { EMove::SlipLeft, TEXT("SlipLeft"), false }, { EMove::SlipRight, TEXT("SlipRight"), false },
+			{ EMove::SlipForward, TEXT("SlipForward"), false }, { EMove::Throw, TEXT("Throw"), false }, { EMove::Catch, TEXT("Catch"), false },
+			{ EMove::GhostClaw, TEXT("GhostClaw"), true }, { EMove::Swipe, TEXT("Swipe"), true }, { EMove::HeavyPunch, TEXT("HeavyPunch"), true },
+			{ EMove::HitFront, TEXT("HitFront"), true }, { EMove::HitHead, TEXT("HitHead"), true }, { EMove::HitLeft, TEXT("HitLeft"), true },
+			{ EMove::HitRight, TEXT("HitRight"), true }, { EMove::HitBack, TEXT("HitBack"), true }, { EMove::Stunned, TEXT("Stunned"), true },
+			{ EMove::Knockdown, TEXT("Knockdown"), true }, { EMove::GetUp, TEXT("GetUp"), true } });
+		TWeakObjectPtr<UWorld> WeakWorld(World);
+		struct FState { float T = 0.f; int32 Index = 0; int32 Frame = 0; TWeakObjectPtr<ASkeletalMeshActor> Body; TWeakObjectPtr<ACameraActor> Cam; };
+		TSharedRef<FState> St = MakeShared<FState>();
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, Shots, St, bQuit](float Dt)
+		{
+			static const float Fractions[] = { 0.25f, 0.45f, 0.65f };
+			UWorld* W = WeakWorld.Get();
+			APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+			APawn* Me = PC ? PC->GetPawn() : nullptr;
+			St->T += Dt;
+			if (!Me) { return St->T < 30.f; }
+			if (St->Index == 0 && St->Frame == 0 && !St->Body.IsValid() && St->T < 3.f) { return true; }
+			if (St->Index >= Shots->Num())
+			{
+				UE_LOG(LogAnanse, Display, TEXT("MOVESHOT DONE"));
+				if (bQuit) { FPlatformMisc::RequestExit(false); }
+				return false;
+			}
+			const FShot& S = (*Shots)[St->Index];
+			UAnimSequence* Clip = AnanseArt::MoveClip(S.Move);
+			if (!Clip)
+			{
+				UE_LOG(LogAnanse, Display, TEXT("MOVESHOT MISSING %s"), S.Name);
+				++St->Index; St->Frame = 0; return true;
+			}
+			float SunYaw = Me->GetActorRotation().Yaw;
+			for (TActorIterator<ADirectionalLight> L(W); L; ++L) { SunYaw = L->GetActorForwardVector().Rotation().Yaw; }
+			const FRotator Yaw(0.f, SunYaw, 0.f);
+			const FVector Base = Me->GetActorLocation() + Yaw.Vector() * 400.f - FVector(0.f, 0.f, 90.f);
+			if (!St->Body.IsValid())
+			{
+				Me->SetActorHiddenInGame(true);
+				FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				St->Body = W->SpawnActor<ASkeletalMeshActor>(Base, FRotator(0.f, Yaw.Yaw + 180.f - 90.f, 0.f), P);
+				St->Body->GetSkeletalMeshComponent()->SetMobility(EComponentMobility::Movable);
+				St->Cam = W->SpawnActor<ACameraActor>(Base, FRotator::ZeroRotator);
+				St->Cam->GetCameraComponent()->SetFieldOfView(50.f);
+				PC->SetViewTarget(St->Cam.Get());
+				St->T = 0.f; St->Frame = -1;
+			}
+			USkeletalMeshComponent* M = St->Body->GetSkeletalMeshComponent();
+			if (St->Frame == -1)
+			{
+				AnanseArt::ApplySkeletalMesh(M, S.bEnemy ? AnanseArt::HungryGhost : AnanseArt::Ananse, 1.f);
+				M->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				M->PlayAnimation(Clip, false);
+				M->SetPlayRate(0.f);
+				St->Frame = 0; St->T = 0.f; return true;
+			}
+			if (St->Frame >= 3)
+			{
+				// The screenshot is taken when the next frame renders, so the pose and camera stay until it has
+				if (St->T < 0.3f) { return true; }
+				++St->Index; St->Frame = -1; St->Body->Destroy(); St->Body.Reset(); St->Cam->Destroy(); St->Cam.Reset(); St->T = 0.f;
+				return true;
+			}
+			if (St->T < 0.35f) { return true; }
+			if (St->T < 0.4f)
+			{
+				M->SetPosition(Clip->GetPlayLength() * Fractions[St->Frame], false);
+				const FVector Chest = Base + FVector(0.f, 0.f, 100.f);
+				const FVector Side = FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y);
+				const FVector From = Chest - Yaw.Vector() * 150.f + Side * 380.f;
+				St->Cam->SetActorLocationAndRotation(From, (Chest - From).Rotation());
+				St->T = 0.4f; return true;
+			}
+			if (St->T < 0.7f) { return true; }
+			UE_LOG(LogAnanse, Display, TEXT("MOVESHOT %s_%d"), S.Name, St->Frame);
+			// Named files (Saved/MoveShots/<Move>_<frame>.png), so a dropped or late shot can't shift the labels
+			PC->ConsoleCommand(FString::Printf(TEXT("HighResShot 1 filename=\"%s\""),
+				*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("MoveShots") / FString::Printf(TEXT("%s_%d.png"), S.Name, St->Frame))), true);
+			St->T = 0.f;
+			++St->Frame;
+			return true;
+		}));
+	}));
 #endif
+
