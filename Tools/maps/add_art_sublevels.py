@@ -7,8 +7,8 @@ For each persistent map:
   - adds its art sublevel as Always Loaded (idempotent)
   - hides the grey-box floors in game (their collision and nav stay exactly as they are; nothing moves)
 For each art sublevel:
-  - any art mesh that blocks a pawn stops blocking pawns (camera / visibility collision stays), so art never blocks a
-    play path, the Onini branch, the river or the arena (the grey box keeps all gameplay collision)
+  - art meshes collide with the camera only (or nothing): ground traces, the thrown staff and pawns pass through, so
+    art never blocks a play path, the Onini branch, the river or the arena (the grey box keeps all gameplay collision)
   - logs the heaviest meshes (triangles x instances), for the art thread's budget
 Logs ARTSUB lines.
 """
@@ -46,12 +46,20 @@ def tidy_art(art_path):
     for a in eas.get_all_level_actors():
         for c in a.get_components_by_class(unreal.StaticMeshComponent):
             total += 1
-            # Only a mesh that blocks a pawn changes (it stops blocking pawns); camera / visibility-only collision stays
-            if c.get_collision_enabled() != unreal.CollisionEnabled.NO_COLLISION and \
-                    c.get_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN) == unreal.CollisionResponseType.ECR_BLOCK:
-                blocked += 1
-                c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN, unreal.CollisionResponseType.ECR_IGNORE)
-                log("unblocked pawn: %s %s" % (a.get_actor_label(), c.get_name()))
+            # Art is scenery: the grey box carries every gameplay collision. Ground traces (spawns, tests, shrines),
+            # the thrown staff and pawns all go through the art; only the camera still collides with it
+            if c.get_collision_enabled() != unreal.CollisionEnabled.NO_COLLISION:
+                cam = c.get_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA)
+                if c.get_collision_profile_name() != "Custom" or any(
+                        c.get_collision_response_to_channel(ch) != unreal.CollisionResponseType.ECR_IGNORE
+                        for ch in (unreal.CollisionChannel.ECC_PAWN, unreal.CollisionChannel.ECC_VISIBILITY,
+                                   unreal.CollisionChannel.ECC_WORLD_STATIC, unreal.CollisionChannel.ECC_WORLD_DYNAMIC)):
+                    blocked += 1
+                c.set_collision_profile_name("NoCollision")
+                if cam == unreal.CollisionResponseType.ECR_BLOCK:
+                    c.set_collision_enabled(unreal.CollisionEnabled.QUERY_ONLY)
+                    c.set_collision_response_to_all_channels(unreal.CollisionResponseType.ECR_IGNORE)
+                    c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA, unreal.CollisionResponseType.ECR_BLOCK)
             m = c.get_editor_property("static_mesh")
             if m:
                 n = 1
@@ -60,7 +68,7 @@ def tidy_art(art_path):
                 k = m.get_path_name()
                 t, i = counts.get(k, (tris(m), 0))
                 counts[k] = (t, i + n)
-    log("%s: %d mesh components, %d blocked pawns -> pawn Ignore" % (art_path, total, blocked))
+    log("%s: %d mesh components, %d made camera-only / NoCollision" % (art_path, total, blocked))
     heavy = sorted(counts.items(), key=lambda kv: -kv[1][0] * kv[1][1])
     sum_tris = sum(t * i for t, i in counts.values())
     log("%s: %.2fM triangles placed" % (art_path, sum_tris / 1e6))
