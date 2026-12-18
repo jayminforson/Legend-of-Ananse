@@ -27,6 +27,7 @@ def mesh(name):
 
 
 def collide(comp, mode):
+    mode = "none"   # gameplay (2026-12-16): any art collision caught traces, the thrown staff and the camera
     if mode == "none":
         comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     elif mode == "block":
@@ -197,6 +198,14 @@ def build_prologue():
     put("SM_VIL_ClothAwning_4m", (9700, 1250, 0), -90, 1.0, "none", "Funeral_Awning_0", "Art/Funeral")
     put("SM_VIL_ClothAwning_4m", (1300, 1300, 0), -90, 1.0, "none", "Village_Awning_0", "Art/Village")
     put("SM_VIL_Funeral_DrumStand", (10900, 1350, 0), 15, 1.0, "none", "Funeral_DrumStand", "Art/Funeral")
+    put("SM_VIL_Drums_Hero", (11250, 1300, 0), -20, 1.0, "none", "Funeral_Drums", "Art/Funeral")
+    put("SM_VIL_DrumStand_Hero", (2150, 1250, 0), 30, 1.0, "none", "Village_DrumStand", "Art/Village")
+    # village life just inside the compound walls, well off the walking line (y -350..450)
+    for i, (x, y, yaw) in enumerate([(-450, 1250, 10), (1400, -1300, 60), (2650, -1250, -30), (5200, 520, 0)]):
+        put("SM_VIL_Pots_Hero", (x, y, 0), yaw, 1.0, "none", f"Village_Pots_{i}", "Art/Village")
+    for i, (x, y, yaw) in enumerate([(300, -1150, 15), (1150, 1250, -70)]):
+        put("SM_VIL_Stool_Hero", (x, y, 0), yaw, 1.0, "none", f"Village_Stool_{i}", "Art/Village")
+    put("SM_VIL_Loom_Hero", (1950, -1250, 0), 90, 1.0, "none", "Village_Loom", "Art/Village")
     for i, (x, y) in enumerate([(-1500, 0), (3200, 1200), (8100, 1600), (12100, 1900)]):
         put("SM_VIL_GroundPatch_8m", (x, y, -2), i * 37, 1.0, "none", f"GroundPatch_{i}", "Art/Ground")
     # sky road: cloud-stone platforms on the climb towers, a gate arch at the top, Nyame's court floating beyond
@@ -211,10 +220,8 @@ def build_prologue():
         put("SM_SKY_DebrisRock_01", (x, y, z), i * 70, s, "none", f"Sky_Debris_{i}", "Art/SkyRoad")
     put("SM_SKY_StoneArch_Gate", (15130, 0, 2000), 0, 1.0, "none", "Sky_Gate", "Art/SkyRoad")
     put("SM_SKY_CloudStone_Platform_Large", (17600, 0, 2600), 0, 1.0, "none", "Sky_Court_Island", "Art/SkyRoad")
-    put("SM_SKY_ThroneDais", (17600, 0, 2600), 180, 1.0, "none", "Sky_Court_Dais", "Art/SkyRoad")
-    put("SM_SKY_NyameThrone", (17720, 0, 2705), 180, 1.0, "none", "Sky_Court_Throne", "Art/SkyRoad")
-    for s in (-1, 1):
-        put("SM_SKY_GiantAxe", (17680, s * 240, 2705), 90, 1.0, "none", f"Sky_Court_Axe_{s}", "Art/SkyRoad")
+    put("SM_SKY_Throne_Hero", (17600, 0, 2600), 180, 1.0, "none", "Sky_Court_Throne", "Art/SkyRoad")
+    put("SM_SKY_Hook_Hero", (15000, 380, 2000), 20, 1.0, "none", "Sky_Gate_Hook", "Art/SkyRoad")
     put("SM_SKY_CloudStone_Platform_01", (16300, -300, 2250), 25, 1.0, "none", "Sky_Platform_Approach", "Art/SkyRoad")
     # vegetation outside the walls
     area = (-9000, 16000, -9000, 9000)
@@ -234,7 +241,7 @@ def build_prologue():
     # village torches at dusk: small warm point lights by the doorways (the persistent map keeps sun, sky and fog)
     for i, (x, y) in enumerate([(-250, 600), (700, 680), (900, -680), (1700, 730), (2300, -630), (10600, 800), (11900, 850)]):
         L = eas.spawn_actor_from_class(unreal.PointLight, unreal.Vector(x, y, 230))
-        L.light_component.set_intensity(1600.0); L.light_component.set_light_color(unreal.LinearColor(1.0, 0.55, 0.25, 1))
+        L.light_component.set_intensity(60.0); L.light_component.set_light_color(unreal.LinearColor(1.0, 0.55, 0.25, 1))
         L.light_component.set_attenuation_radius(700.0); L.light_component.set_cast_shadows(False)
         L.set_actor_label(f"Torch_{i}"); L.set_folder_path("Art/Lights")
     log(f"prologue scatter {n}")
@@ -257,12 +264,14 @@ def build_act1():
         put("SM_TAN_StiltHouse_B" if i % 2 == 0 else "SM_TAN_StiltHouse_A", (5550, y - 400, 0), 180, 1.0, "camera", f"Stilt_E_{i}", "Art/Village")
         for k in range(2):
             put("SM_TAN_Plank_Walkway_2m", (3870 + k * 200, y, -70), 0, 1.0, "none", f"Walk_W_{i}_{k}", "Art/Village")
-        put("SM_TAN_Canoe_Dugout", (4450 + (i % 2) * 120, y + 300, -45), 80 + i * 15, 1.0, "none", f"Canoe_{i}", "Art/Village")
-        put("SM_TAN_FishTrap_Woven", (4100, y - 200, -40), 30 * i, 1.0, "none", f"FishTrap_{i}", "Art/Village")
+        put("SM_TAN_Canoe_Hero", (4450 + (i % 2) * 120, y + 300, -45), 80 + i * 15, 1.0, "none", f"Canoe_{i}", "Art/Village")
+        put("SM_TAN_FishTrap_Hero", (4100, y - 200, -40), 30 * i, 1.0, "none", f"FishTrap_{i}", "Art/Village")
     put("SM_TAN_NetRack", (700, 1750, 0), 0, 1.0, "none", "Camp_NetRack", "Art/Village")
-    put("SM_TAN_Canoe_Dugout", (3800, 1600, 0), 20, 1.0, "none", "Bank_Canoe", "Art/Village")
+    put("SM_TAN_Canoe_Hero", (3800, 1600, 0), 20, 1.0, "none", "Bank_Canoe", "Art/Village")
     put("SM_TAN_Ladder_2m", (3330, -2420, -60), 90, 1.0, "none", "Stilt_Ladder", "Art/Village")
     # Tano's island shrine: the act's landmark, visible from the start across the lagoon
+    put("SM_TAN_StonePlinth_Hero", (11450, 260, -20), 0, 1.0, "none", "Shrine_Plinth", "Art/Shrine")
+    put("SM_TAN_FallenPalm_Hero", (9700, -1450, 10), 25, 1.0, "none", "Grove_FallenPalm", "Art/Grove")
     put("SM_TAN_IslandShrine", (12200, 0, -20), 180, 1.0, "camera", "Landmark_TanoShrine", "Art/Shrine")
     # river stones along the banks
     for i in range(18):
@@ -295,15 +304,16 @@ def build_hub():
     new_art_level("Lvl_Hub_Art")
     put("SM_HUB_Terrain", (0, 0, 0), 0, 1.0, "none", "Terrain_Hub", "Art/Terrain")
     put("SM_HUB_SilkCottonTree", (0, 0, 0), 0, 1.0, "block", "Hub_SilkCottonTree", "Art/Tree")
+    put("SM_HUB_SilkCottonCanopy", (0, 0, 0), 0, 1.0, "none", "Hub_SilkCottonCanopy", "Art/Tree", cull=0)
     put("SM_HUB_SkyStair_Spiral", (0, 0, 0), 0, 1.0, "block", "Hub_SkyStair_Spiral", "Art/Tree")
     a0 = math.radians(200); rr = 5.6 * 100
     ex, ey = math.cos(a0) * rr, math.sin(a0) * rr; tx, ty = -math.sin(a0), math.cos(a0); L = int(11.5 / 0.2) * 30
     # Blender +Y is Unreal -Y: mirror the kit's own layout
     put("SM_HUB_SkyStair_Flight", (ex - tx * L, -(ey - ty * L), 0), -math.degrees(math.atan2(ty, tx)), 1.0, "block", "Hub_SkyStair_Flight", "Art/Tree")
-    put("SM_HUB_Forge", (-1500, 1100, 0), -35, 1.0, "block", "Hub_Forge", "Art/Court")
-    put("SM_HUB_WebAltar", (900, 300, 0), 15, 1.0, "block", "Hub_WebAltar", "Art/Court")
+    put("SM_HUB_Forge_Hero", (-1500, 1100, 0), -35, 1.0, "block", "Hub_Forge", "Art/Court")
+    put("SM_HUB_WebAltar_Hero", (900, 300, 0), 15, 1.0, "block", "Hub_WebAltar", "Art/Court")
     put("SM_HUB_AnchorPost_Silk", (1800, -700, 0), -90, 1.0, "block", "Hub_AnchorPost", "Art/Court")
-    put("SM_HUB_Plinth_01", (-900, 1500, 0), -120, 1.0, "block", "Hub_Plinth", "Art/Court")
+    put("SM_HUB_Plinth_Hero", (-900, 1500, 0), -120, 1.0, "block", "Hub_Plinth", "Art/Court")
     put("SM_HUB_RootLedge_A", (900, 1300, 0), -140, 1.0, "block", "Hub_RootLedge_A", "Art/Court")
     put("SM_HUB_RootLedge_B", (-600, -1100, 0), -60, 1.0, "block", "Hub_RootLedge_B", "Art/Court")
     area = (-15000, 15000, -15000, 15000)
@@ -334,7 +344,7 @@ if "levels" in STEPS:
     log("levels built")
 
 # ======================================================================= screenshots (persistent + art, nothing saved)
-P_CAMS = [((-450, -300, 260), (0, 25, 0)), ((2600, -900, 500), (-12, 150, 0)), ((8800, 600, 700), (-14, 10, 0)), ((12900, -1500, 1800), (2, 40, 0))]
+P_CAMS = [((10650, 650, 260), (-8, 45, 0)), ((1450, -600, 260), (-10, -55, 0)), ((16200, -1100, 3000), (-8, 35, 0)), ((-450, -300, 260), (0, 25, 0)), ((2600, -900, 500), (-12, 150, 0)), ((8800, 600, 700), (-14, 10, 0)), ((12900, -1500, 1800), (2, 40, 0))]
 A_CAMS = [((-300, -800, 400), (-8, 30, 0)), ((4450, -1700, 300), (-6, -90, 0)), ((7200, -1200, 700), (-10, 20, 0))]
 SHOTS = {   # group: (streamed levels, temporary light or None, cameras)
     "Prologue": (["Lvl_Prologue_Art"], ((-14, 215), (1.0, 0.62, 0.38), 5.0, 0.02), P_CAMS),
@@ -342,9 +352,10 @@ SHOTS = {   # group: (streamed levels, temporary light or None, cameras)
     "Act1": (["Lvl_Act1_Art"], ((-38, 150), (1.0, 0.93, 0.82), 7.0, 0.015), A_CAMS),
     "Act1Check": (["Lvl_Act1_Tano", "Lvl_Act1_Art"], None, A_CAMS[:2]),
     "Chars": ([], ((-35, 200), (1.0, 0.95, 0.9), 6.0, 0.0), [((0, 450, 95), (-2, -90, 0)), ((0, -450, 95), (-2, 90, 0)), ((320, 320, 120), (-6, -135, 0))]),
-    "Hub": (["Lvl_Hub_Art"], None, [((3200, -2600, 600), (-4, 140, 0)), ((1800, -200, 250), (0, 175, 0))]),
+    "Hub": (["Lvl_Hub_Art"], None, [((6500, -6500, 1200), (8, 135, 0)), ((-600, 400, 260), (-6, 140, 0)), ((3200, -2600, 600), (-4, 140, 0)), ((1800, -200, 250), (0, 175, 0))]),
 }
 if "shots" in STEPS:
+    import time
     queue = [(g, loc, rot) for g, (_, _, cams) in SHOTS.items() for loc, rot in cams]
     state = {"t": 0.0, "i": 0, "phase": 0, "g": None, "n": 0}
     def _tick(dt):
@@ -360,7 +371,7 @@ if "shots" in STEPS:
         if state["g"] != g:
             # a throwaway /Temp world that streams the levels in: nothing real gets dirty
             subs, light, _ = SHOTS[g]
-            les.new_level(f"/Temp/EnvShots_{state['n']}", False); state["n"] += 1
+            les.new_level(f"/Temp/EnvShots_{int(time.time())}_{state['n']}", False); state["n"] += 1
             w = unreal.EditorLevelLibrary.get_editor_world()
             for sub in subs:
                 unreal.EditorLevelUtils.add_level_to_world(w, f"{MAPS}/{sub}", unreal.LevelStreamingAlwaysLoaded)
@@ -387,6 +398,19 @@ if "shots" in STEPS:
             state["phase"] = 1
         else:
             unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), f"HighResShot 1920x1080 filename=env_{g}_{state['i']}")
+            # also a scene capture: it renders even when the editor window is in the background
+            try:
+                w = unreal.EditorLevelLibrary.get_editor_world()
+                rt = unreal.RenderingLibrary.create_render_target2d(w, 1600, 900, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+                cap = eas.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(*loc), unreal.Rotator(pitch=rot[0], yaw=rot[1], roll=0))
+                cc = cap.capture_component2d
+                cc.set_editor_property("texture_target", rt); cc.set_editor_property("fov_angle", 90.0)
+                cc.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
+                cc.capture_scene()
+                unreal.RenderingLibrary.export_render_target(w, rt, os.path.join(ROOT, "renders", "ue"), f"cap_{g}_{state['i']}.png")
+                cap.destroy_actor()
+            except Exception as e:
+                log(f"capture failed {e}")
             state["phase"] = 0; state["i"] += 1
     unreal.register_slate_post_tick_callback(_tick)
     log("shots queued")

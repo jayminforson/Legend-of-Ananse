@@ -12,7 +12,7 @@ def camel(s):
     return "".join(w.capitalize() for w in s.split("_"))
 SKIP = ("island_tree_01", "island_tree_02", "island_tree_03")
 def target(mid):
-    for keys, n in ((("grass", "fern", "moss", "weed", "nettle"), 4000), (("shrub",), 10000), (("pachira", "tree_0"), 40000),
+    for keys, n in ((("grass", "fern", "moss", "weed", "nettle"), 4000), (("shrub",), 3500), (("pachira", "tree_0"), 12000),
                     (("pot", "basket", "stool", "fire_pit"), 4000)):
         if any(k in mid for k in keys):
             return n
