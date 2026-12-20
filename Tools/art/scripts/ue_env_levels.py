@@ -300,6 +300,9 @@ def build_act1():
 
 
 # ======================================================================= HUB (no persistent map yet: carries its own light)
+HUB_EMBER_CD = 80.0
+
+
 def build_hub():
     new_art_level("Lvl_Hub_Art")
     put("SM_HUB_Terrain", (0, 0, 0), 0, 1.0, "none", "Terrain_Hub", "Art/Terrain")
@@ -331,7 +334,8 @@ def build_hub():
     fog.component.set_editor_property("fog_density", 0.025)
     for i, (x, y) in enumerate([(-1350, 900), (950, 250)]):
         L = eas.spawn_actor_from_class(unreal.PointLight, unreal.Vector(x, y, 120))
-        L.light_component.set_intensity(2500.0); L.light_component.set_light_color(unreal.LinearColor(1.0, 0.5, 0.2, 1)); L.light_component.set_attenuation_radius(600.0)
+        # warm ember glow (2500 cd blew the forge and altar out to white)
+        L.light_component.set_intensity(HUB_EMBER_CD); L.light_component.set_light_color(unreal.LinearColor(1.0, 0.5, 0.2, 1)); L.light_component.set_attenuation_radius(500.0)
         L.set_folder_path("Art/Lights")
     log(f"hub scatter {n}")
     les.save_current_level()
@@ -344,7 +348,9 @@ if "levels" in STEPS:
     log("levels built")
 
 # ======================================================================= screenshots (persistent + art, nothing saved)
-P_CAMS = [((10650, 650, 260), (-8, 45, 0)), ((1450, -600, 260), (-10, -55, 0)), ((16200, -1100, 3000), (-8, 35, 0)), ((-450, -300, 260), (0, 25, 0)), ((2600, -900, 500), (-12, 150, 0)), ((8800, 600, 700), (-14, 10, 0)), ((12900, -1500, 1800), (2, 40, 0))]
+# P_CAMS[0] = funeral ground: from the pit ledge looking north, so the canopy, bier, drums and grave mounds all sit in frame
+# (the old (10650, 650, 260) shot sat inside the grey-box canopy and looked at a wall)
+P_CAMS = [((11000, -1200, 520), (-8, 90, 0)), ((1450, -600, 260), (-10, -55, 0)), ((16200, -1100, 3000), (-8, 35, 0)), ((-450, -300, 260), (0, 25, 0)), ((2600, -900, 500), (-12, 150, 0)), ((8800, 600, 700), (-14, 10, 0)), ((12900, -1500, 1800), (2, 40, 0))]
 A_CAMS = [((-300, -800, 400), (-8, 30, 0)), ((4450, -1700, 300), (-6, -90, 0)), ((7200, -1200, 700), (-10, 20, 0))]
 SHOTS = {   # group: (streamed levels, temporary light or None, cameras)
     "Prologue": (["Lvl_Prologue_Art"], ((-14, 215), (1.0, 0.62, 0.38), 5.0, 0.02), P_CAMS),

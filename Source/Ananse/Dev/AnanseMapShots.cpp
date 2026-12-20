@@ -28,6 +28,8 @@ namespace AnanseMapShots
 		TWeakObjectPtr<UWorld> World;
 		TWeakObjectPtr<ACameraActor> Cam;
 		TArray<FVector> Points;
+		// Optional per-point camera (From, LookAt); a zero From means the default behind-and-above framing
+		TMap<int32, TPair<FVector, FVector>> Frames;
 		TArray<TWeakObjectPtr<AActor>> Floors;
 		Scalability::FQualityLevels Saved;
 		int32 Point = 0, Step = 0;
@@ -84,8 +86,13 @@ namespace AnanseMapShots
 		{
 		case 0: // place the camera: behind and above the path, looking along it
 		{
-			const FVector From = P + FVector(-900.f, 350.f, 550.f);
-			G->Cam->SetActorLocationAndRotation(From, (P + FVector(0.f, 0.f, 80.f) - From).Rotation());
+			FVector From = P + FVector(-900.f, 350.f, 550.f);
+			FVector LookAt = P + FVector(0.f, 0.f, 80.f);
+			if (const TPair<FVector, FVector>* F = G->Frames.Find(G->Point))
+			{
+				From = F->Key; LookAt = F->Value;
+			}
+			G->Cam->SetActorLocationAndRotation(From, (LookAt - From).Rotation());
 			PC->SetViewTarget(G->Cam.Get());
 			Scalability::FQualityLevels Low = G->Saved;
 			Low.SetFromSingleQualityLevel(0);
@@ -142,6 +149,9 @@ static FAutoConsoleCommandWithWorldAndArgs GAnanseMapShotsCommand(TEXT("Ananse.M
 		if (G->Map.Contains(TEXT("Prologue")))
 		{
 			G->Points = { FVector(1000, 0, 0), FVector(5000, 0, 0), FVector(8000, 0, 0), FVector(11000, 400, 0), FVector(13200, 400, 0) };
+			// Funeral ground: from the pit ledge looking north, so the canopy, bier, drums and grave mounds are in frame
+			// (the default framing looked south-east over the pit, away from all of them)
+			G->Frames.Add(3, TPair<FVector, FVector>(FVector(11000, -1150, 520), FVector(11000, 1150, 120)));
 		}
 		else
 		{
